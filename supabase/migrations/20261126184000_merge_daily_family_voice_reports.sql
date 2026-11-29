@@ -35,6 +35,24 @@ $$;
 REVOKE ALL ON FUNCTION private.is_legacy_daily_report_reviewed(text, boolean, jsonb, timestamptz, timestamptz)
   FROM PUBLIC, anon, authenticated, service_role;
 
+-- Dawny endpoint utrwalał komunikat dla personelu jako treść raportu.
+-- Ten literał rozpoznaje historyczny format zapisanych danych.
+CREATE OR REPLACE FUNCTION private.voice_app_report_body(p_text text, p_disclosure text)
+RETURNS text
+LANGUAGE sql
+IMMUTABLE
+SET search_path = ''
+AS $$
+  SELECT CASE
+    WHEN body = 'Brak danych do raportu.' THEN ''
+    ELSE body
+  END
+  FROM (SELECT pg_catalog.btrim(pg_catalog.replace(COALESCE(p_text, ''), p_disclosure, ''), E' \t\n\r') AS body) cleaned;
+$$;
+
+REVOKE ALL ON FUNCTION private.voice_app_report_body(text, text)
+  FROM PUBLIC, anon, authenticated, service_role;
+
 -- Backfill istniejących raportów sprzed migracji (najnowszy wpis na parę resident_id + dzień w Europe/Warsaw).
 INSERT INTO public.family_voice_report_provenance
   (resident_id, report_day, report_id, last_generated_fingerprint, source_segment_ids, app_draft_entries, manually_edited)
@@ -47,20 +65,14 @@ SELECT DISTINCT ON (d.resident_id, (d.created_at AT TIME ZONE 'Europe/Warsaw')::
   CASE
     WHEN NOT private.is_legacy_daily_report_reviewed(d.status, d.ai_generated, d.content, d.created_at, d.updated_at)
          AND NULLIF(pg_catalog.btrim(COALESCE(d.content->>'draft_id', '')), '') IS NOT NULL
-         AND pg_catalog.btrim(pg_catalog.replace(
-               COALESCE(d.content->>'text', ''),
-               'Podsumowanie generowane przy wsparciu AI, zatwierdzone przez personel placówki',
-               ''
-             )) <> ''
+         AND private.voice_app_report_body(d.content->>'text',
+               'Podsumowanie generowane przy wsparciu AI, zatwierdzone przez personel placówki') <> ''
     THEN pg_catalog.jsonb_build_array(
       pg_catalog.jsonb_build_object(
         'draft_id', pg_catalog.btrim(d.content->>'draft_id'),
         'author_id', d.author_id,
-        'body', pg_catalog.btrim(pg_catalog.replace(
-          COALESCE(d.content->>'text', ''),
-          'Podsumowanie generowane przy wsparciu AI, zatwierdzone przez personel placówki',
-          ''
-        ))
+        'body', private.voice_app_report_body(d.content->>'text',
+          'Podsumowanie generowane przy wsparciu AI, zatwierdzone przez personel placówki')
       )
     )
     ELSE '[]'::jsonb
@@ -151,7 +163,7 @@ BEGIN
       END IF;
 
       v_old_draft_id := NULLIF(pg_catalog.btrim(COALESCE(OLD.content->>'draft_id', '')), '');
-      v_old_body := pg_catalog.btrim(pg_catalog.replace(COALESCE(OLD.content->>'text', ''), c_disclosure, ''));
+      v_old_body := private.voice_app_report_body(OLD.content->>'text', c_disclosure);
       IF v_old_draft_id IS NOT NULL AND v_old_draft_id IS DISTINCT FROM v_draft_id AND v_old_body <> '' THEN
         v_updated_entries := pg_catalog.jsonb_build_array(
           pg_catalog.jsonb_build_object('draft_id', v_old_draft_id, 'author_id', OLD.author_id, 'body', v_old_body)
@@ -374,112 +386,125 @@ BEGIN
         RETURNING id INTO v_log_id;
     END IF;
 
-    -- 3. Wybierz kanoniczny raport dobowy, niezależnie od autora pierwszego źródła.
-    -- Opublikowany raport zamyka dobę także wtedy, gdy istnieje starszy drugi szkic.
-    SELECT d.id, d.status, d.content
-    INTO v_report_id, v_existing_report_status, v_existing_report_content
-    FROM public.daily_reports d
-    LEFT JOIN public.family_voice_report_provenance p
-      ON p.resident_id = d.resident_id AND p.report_day = v_report_day
-    WHERE d.resident_id = p_resident_id
-      AND d.created_at >= v_day_start AND d.created_at < v_day_end
-    ORDER BY (d.status = 'PUBLISHED') DESC, (d.id = p.report_id) DESC NULLS LAST, d.created_at DESC, d.id DESC
-    LIMIT 1
-    FOR UPDATE OF d;
-
-    IF v_report_id IS NOT NULL AND v_existing_report_status = 'PUBLISHED' THEN
-        RAISE EXCEPTION 'Cannot overwrite published daily report' USING ERRCODE = '42501';
-    END IF;
-
-    -- Ochronę ręcznej edycji egzekwuje atomowo trigger SECURITY DEFINER private.sync_app_voice_family_provenance()
-    -- podczas UPDATE na public.daily_reports (również dla szkiców sprzed migracji, bez otwierania schematu private dla authenticated).
     v_new_raw_text := COALESCE(p_report_content->>'text', '');
     v_new_has_disclosure := position(c_disclosure in v_new_raw_text) > 0;
-    v_new_clean_body := btrim(replace(v_new_raw_text, c_disclosure, ''));
+    v_new_clean_body := private.voice_app_report_body(v_new_raw_text, c_disclosure);
 
-    PERFORM set_config('sc.voice_auto_merge', 'true', true);
-    PERFORM set_config('sc.voice_current_draft_id', p_draft_id::text, true);
-    PERFORM set_config('sc.voice_current_draft_body', v_new_clean_body, true);
+    -- Zapis brudnopisu jest niezależny od tego, czy szkic dla bliskich można uzupełnić.
+    <<family_report>>
+    BEGIN
+        EXIT family_report WHEN v_new_clean_body = '';
 
-    IF v_report_id IS NOT NULL THEN
-        v_is_same_single_draft :=
-            (v_existing_report_content->>'draft_id') = p_draft_id::text
-            AND jsonb_array_length(COALESCE(v_existing_report_content->'draft_ids', '[]'::jsonb)) <= 1
-            AND NOT (COALESCE(v_existing_report_content, '{}'::jsonb) ? 'source_segment_ids');
+        -- 3. Wybierz kanoniczny raport dobowy, niezależnie od autora pierwszego źródła.
+        -- Opublikowany raport zamyka dobę także wtedy, gdy istnieje starszy drugi szkic.
+        SELECT d.id, d.status, d.content
+        INTO v_report_id, v_existing_report_status, v_existing_report_content
+        FROM public.daily_reports d
+        LEFT JOIN public.family_voice_report_provenance p
+          ON p.resident_id = d.resident_id AND p.report_day = v_report_day
+        WHERE d.resident_id = p_resident_id
+          AND d.created_at >= v_day_start AND d.created_at < v_day_end
+        ORDER BY (d.status = 'PUBLISHED') DESC, (d.id = p.report_id) DESC NULLS LAST, d.created_at DESC, d.id DESC
+        LIMIT 1
+        FOR UPDATE OF d;
 
-        IF v_is_same_single_draft THEN
-            v_combined_text := v_new_raw_text;
-        ELSE
-            v_prev_raw_text := COALESCE(v_existing_report_content->>'text', '');
-            v_prev_has_disclosure := position(c_disclosure in v_prev_raw_text) > 0;
-            v_prev_clean_body := btrim(replace(v_prev_raw_text, c_disclosure, ''));
-
-            IF v_prev_clean_body = '' THEN
-                v_combined_text := v_new_clean_body;
-            ELSIF v_new_clean_body = '' OR position(v_new_clean_body in v_prev_clean_body) > 0 THEN
-                v_combined_text := v_prev_clean_body;
-            ELSE
-                v_combined_text := v_prev_clean_body || E'\n\n' || v_new_clean_body;
-            END IF;
-
-            IF (v_prev_has_disclosure OR v_new_has_disclosure) AND v_combined_text <> '' THEN
-                v_combined_text := v_combined_text || E'\n\n' || c_disclosure;
-            END IF;
+        IF v_existing_report_status = 'PUBLISHED' THEN
+            v_report_id := NULL;
+            EXIT family_report;
         END IF;
 
-        SELECT COALESCE(jsonb_agg(val ORDER BY min_ord), jsonb_build_array(p_draft_id::text))
-        INTO v_draft_ids
-        FROM (
-            SELECT val, MIN(ord) AS min_ord
+        -- Ochronę ręcznej edycji egzekwuje atomowo trigger SECURITY DEFINER private.sync_app_voice_family_provenance()
+        -- podczas UPDATE na public.daily_reports (również dla szkiców sprzed migracji, bez otwierania schematu private dla authenticated).
+        PERFORM set_config('sc.voice_auto_merge', 'true', true);
+        PERFORM set_config('sc.voice_current_draft_id', p_draft_id::text, true);
+        PERFORM set_config('sc.voice_current_draft_body', v_new_clean_body, true);
+
+        IF v_report_id IS NOT NULL THEN
+            v_is_same_single_draft :=
+                (v_existing_report_content->>'draft_id') = p_draft_id::text
+                AND jsonb_array_length(COALESCE(v_existing_report_content->'draft_ids', '[]'::jsonb)) <= 1
+                AND NOT (COALESCE(v_existing_report_content, '{}'::jsonb) ? 'source_segment_ids');
+
+            IF v_is_same_single_draft THEN
+                v_combined_text := v_new_raw_text;
+            ELSE
+                v_prev_raw_text := COALESCE(v_existing_report_content->>'text', '');
+                v_prev_has_disclosure := position(c_disclosure in v_prev_raw_text) > 0;
+                v_prev_clean_body := private.voice_app_report_body(v_prev_raw_text, c_disclosure);
+
+                IF v_prev_clean_body = '' THEN
+                    v_combined_text := v_new_clean_body;
+                ELSIF v_new_clean_body = '' OR position(v_new_clean_body in v_prev_clean_body) > 0 THEN
+                    v_combined_text := v_prev_clean_body;
+                ELSE
+                    v_combined_text := v_prev_clean_body || E'\n\n' || v_new_clean_body;
+                END IF;
+
+                IF (v_prev_has_disclosure OR v_new_has_disclosure) AND v_combined_text <> '' THEN
+                    v_combined_text := v_combined_text || E'\n\n' || c_disclosure;
+                END IF;
+            END IF;
+
+            SELECT COALESCE(jsonb_agg(val ORDER BY min_ord), jsonb_build_array(p_draft_id::text))
+            INTO v_draft_ids
             FROM (
-                SELECT elem #>> '{}' AS val, ord
-                FROM jsonb_array_elements(COALESCE(v_existing_report_content->'draft_ids', '[]'::jsonb)) WITH ORDINALITY AS e(elem, ord)
-                UNION ALL
-                SELECT v_existing_report_content->>'draft_id', 999998
-                WHERE NULLIF(v_existing_report_content->>'draft_id', '') IS NOT NULL
-                UNION ALL
-                SELECT p_draft_id::text, 999999
-            ) raw_ids
-            WHERE val IS NOT NULL AND val <> ''
-            GROUP BY val
-        ) dedup_ids;
+                SELECT val, MIN(ord) AS min_ord
+                FROM (
+                    SELECT elem #>> '{}' AS val, ord
+                    FROM jsonb_array_elements(COALESCE(v_existing_report_content->'draft_ids', '[]'::jsonb)) WITH ORDINALITY AS e(elem, ord)
+                    UNION ALL
+                    SELECT v_existing_report_content->>'draft_id', 999998
+                    WHERE NULLIF(v_existing_report_content->>'draft_id', '') IS NOT NULL
+                    UNION ALL
+                    SELECT p_draft_id::text, 999999
+                ) raw_ids
+                WHERE val IS NOT NULL AND val <> ''
+                GROUP BY val
+            ) dedup_ids;
 
-        v_req_review := COALESCE((v_existing_report_content->>'requires_staff_review')::boolean, false)
-            OR COALESCE((p_report_content->>'requires_staff_review')::boolean, false);
+            v_req_review := COALESCE((v_existing_report_content->>'requires_staff_review')::boolean, false)
+                OR COALESCE((p_report_content->>'requires_staff_review')::boolean, false);
 
-        v_final_content := COALESCE(v_existing_report_content, '{}'::jsonb)
-            || jsonb_build_object(
-                'text', v_combined_text,
-                'draft_id', p_draft_id::text,
-                'draft_ids', v_draft_ids,
-                'requires_staff_review', v_req_review
+            v_final_content := COALESCE(v_existing_report_content, '{}'::jsonb)
+                || jsonb_build_object(
+                    'text', v_combined_text,
+                    'draft_id', p_draft_id::text,
+                    'draft_ids', v_draft_ids,
+                    'requires_staff_review', v_req_review
+                );
+
+            UPDATE public.daily_reports
+            SET content = v_final_content,
+                status = 'DRAFT',
+                updated_at = NOW()
+            WHERE id = v_report_id
+              AND status <> 'PUBLISHED';
+        ELSE
+            v_final_content := jsonb_build_object(
+                'text', v_new_raw_text,
+                'draft_id', p_draft_id,
+                'draft_ids', jsonb_build_array(p_draft_id),
+                'requires_staff_review', COALESCE((p_report_content->>'requires_staff_review')::boolean, false)
             );
 
-        UPDATE public.daily_reports
-        SET content = v_final_content,
-            status = 'DRAFT',
-            updated_at = NOW()
-        WHERE id = v_report_id
-          AND status <> 'PUBLISHED';
-    ELSE
-        v_final_content := jsonb_build_object(
-            'text', v_new_raw_text,
-            'draft_id', p_draft_id,
-            'draft_ids', jsonb_build_array(p_draft_id),
-            'requires_staff_review', COALESCE((p_report_content->>'requires_staff_review')::boolean, false)
-        );
+            INSERT INTO public.daily_reports (
+                resident_id, author_id, content, status, ai_generated,
+                ai_model, ai_prompt_version, ai_generated_at, created_at, updated_at
+            ) VALUES (
+                p_resident_id, p_nurse_id, v_final_content, 'DRAFT', true,
+                p_ai_model, p_ai_prompt_version, v_effective_ts, v_effective_ts, v_effective_ts
+            )
+            RETURNING id INTO v_report_id;
+        END IF;
 
-        INSERT INTO public.daily_reports (
-            resident_id, author_id, content, status, ai_generated,
-            ai_model, ai_prompt_version, ai_generated_at, created_at, updated_at
-        ) VALUES (
-            p_resident_id, p_nurse_id, v_final_content, 'DRAFT', true,
-            p_ai_model, p_ai_prompt_version, v_effective_ts, v_effective_ts, v_effective_ts
-        )
-        RETURNING id INTO v_report_id;
-    END IF;
+        PERFORM set_config('sc.voice_auto_merge', '', true);
 
-    PERFORM set_config('sc.voice_auto_merge', '', true);
+    EXCEPTION WHEN check_violation THEN
+        IF SQLERRM <> 'VOICE_FAMILY_DRAFT_ALREADY_REVIEWED' THEN
+            RAISE;
+        END IF;
+        v_report_id := NULL;
+    END family_report;
 
     -- 4. Aktualizacja voice_draft_notes do PROCESSED
     UPDATE public.voice_draft_notes
@@ -493,7 +518,10 @@ BEGIN
         'idempotent', false,
         'log_id', v_log_id,
         'report_id', v_report_id
-    );
+    ) || CASE WHEN v_report_id IS NULL
+        THEN jsonb_build_object('report_content', NULL)
+        ELSE '{}'::jsonb
+    END;
 END;
 $$;
 
@@ -604,7 +632,7 @@ BEGIN
       v_generated_fingerprint := pg_catalog.md5(COALESCE(v_existing_content->>'text', ''));
       v_manually_edited := false;
       v_legacy_draft_id := NULLIF(pg_catalog.btrim(COALESCE(v_existing_content->>'draft_id', '')), '');
-      v_legacy_body := pg_catalog.btrim(pg_catalog.replace(COALESCE(v_existing_content->>'text', ''), c_disclosure, ''));
+      v_legacy_body := private.voice_app_report_body(v_existing_content->>'text', c_disclosure);
       IF v_legacy_draft_id IS NOT NULL AND v_legacy_body <> '' THEN
         v_app_entries := pg_catalog.jsonb_build_array(
           pg_catalog.jsonb_build_object('draft_id', v_legacy_draft_id, 'author_id', v_report_author, 'body', v_legacy_body)

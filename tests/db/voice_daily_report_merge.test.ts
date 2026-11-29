@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { NO_FAMILY_REPORT_DATA } from '../../packages/contracts/src/prompts'
 import postgres from 'postgres'
 import { afterAll, describe, expect, it } from 'vitest'
 
@@ -96,7 +97,9 @@ describe('Mergowanie raportów dobowych z notatki ogólnej i notatki podopieczne
         VALUES (${resident}, ${appAuthor}, 'local-pending-storage', 'Odnotowano odmowę przyjęcia leków.') RETURNING id`
       const [medical] = await tx`SELECT public.process_voice_draft_atomic(
         ${medicalDraft.id}, ${resident}, ${appAuthor},
-        '{"medication_event":"refused"}'::jsonb, '{"text":""}'::jsonb, 'test', 'test', ${generatedAt}
+        '{"medication_event":"refused"}'::jsonb,
+        ${tx.json({ text: generalFirst ? `${NO_FAMILY_REPORT_DATA}\n\n${AI_DISCLOSURE}` : '' })},
+        'test', 'test', ${generatedAt}
       ) AS result`
       expect(medical.result).toMatchObject({ success: true, log_id: expect.any(String), report_id: null })
       if (!generalFirst) {
@@ -147,6 +150,7 @@ describe('Mergowanie raportów dobowych z notatki ogólnej i notatki podopieczne
       expect(text).toContain('Zjadła całe śniadanie.')
       expect(text).toContain('Po południu spacerowała po ogrodzie.')
       expect(text).toContain('Wieczorem rozmawiała z bliskimi.')
+      expect(text).not.toContain(NO_FAMILY_REPORT_DATA)
       expect(text.split(AI_DISCLOSURE).length - 1).toBe(1)
 
       await tx`UPDATE public.daily_reports SET status = 'PUBLISHED' WHERE id = ${reportId}`
