@@ -29,12 +29,14 @@ function VoiceNoteContent() {
   const draftIdRef = useRef<string | null>(null)
   const [isGenerating, setIsGenerating] = useState(false)
   const [finalReport, setFinalReport] = useState<string | null>(null)
+  const [reportNotice, setReportNotice] = useState<string | null>(null)
   const [taskNote, setTaskNote] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [followupQuestion, setFollowupQuestion] = useState<string | null>(null)
   const [medicationEvent, setMedicationEvent] = useState<string | null>(null)
   const [requiresMedConfirm, setRequiresMedConfirm] = useState(false)
   const supabase = createClient()
+  const completed = Boolean(finalReport || reportNotice)
 
   const updateDraftId = (id: string | null) => {
     draftIdRef.current = id
@@ -43,7 +45,7 @@ function VoiceNoteContent() {
 
   const resetNote = () => {
     updateDraftId(null); setTranscription(null); setFollowupQuestion(null)
-    setFinalReport(null); setTaskNote(false); setError(null); setMedicationEvent(null); setRequiresMedConfirm(false); recorder.reset()
+    setFinalReport(null); setReportNotice(null); setTaskNote(false); setError(null); setMedicationEvent(null); setRequiresMedConfirm(false); recorder.reset()
   }
 
   useEffect(() => {
@@ -112,7 +114,8 @@ function VoiceNoteContent() {
         if (data.taskNote) { resetNote(); setTaskNote(true) }
         else if (data.needsFollowup) setFollowupQuestion(data.question)
         else {
-          setFinalReport(data.report)
+          setFinalReport(data.report ?? null)
+          setReportNotice(data.reportNotice ?? null)
           setMedicationEvent(data.medication_event || null)
           setRequiresMedConfirm(Boolean(data.medication_alert_requires_confirmation))
           setFollowupQuestion(null)
@@ -174,7 +177,7 @@ function VoiceNoteContent() {
             <p className="text-sm text-muted-foreground">Nagraj notatkę o podopiecznym lub o wykonanych zadaniach zmiany.</p>
           </div>
 
-          {!finalReport && (
+          {!completed && (
             <div className="flex flex-col items-center justify-center w-full mt-4 space-y-3">
               {!recorder.isRecording ? (
                 <button onClick={handleStartRecord} disabled={recorder.isTranscribing || isGenerating} className="group relative flex h-20 w-20 sm:h-24 sm:w-24 items-center justify-center rounded-full bg-primary/10 text-primary transition-all hover:scale-105 disabled:opacity-50">
@@ -217,13 +220,13 @@ function VoiceNoteContent() {
           )}
 
           {taskNote && <p role="status" className="text-sm">Zapisano notatkę o zadaniach zmiany.</p>}
-          {transcription && !finalReport && !isGenerating && (
+          {transcription && !completed && !isGenerating && (
             <VoiceTranscriptionEditor transcription={transcription} setTranscription={setTranscription} followupQuestion={followupQuestion}
               onGenerateReport={generateAIReport} onResetNote={resetNote} isGenerating={isGenerating} isBusy={recorder.isTranscribing || recorder.isRecording} />
           )}
 
-          {finalReport && (
-            <VoiceReportReview finalReport={finalReport} onResetNote={resetNote}
+          {completed && (
+            <VoiceReportReview finalReport={finalReport} notice={reportNotice} onResetNote={resetNote}
               medicationEvent={medicationEvent} requiresMedicationConfirmation={requiresMedConfirm} />
           )}
         </CardContent>

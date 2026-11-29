@@ -165,7 +165,7 @@ export function useVoiceRecorder(options: UseVoiceRecorderOptions = {}) {
     await sendAudio(blob, ext)
   }, [fallbackAudioBlob, sendAudio])
 
-  const startRecording = useCallback(async () => {
+  const beginRecording = useCallback(async (automatic = false) => {
     if (pendingStartRef.current || mediaRecorderRef.current?.state === 'recording') return
     if (typeof window === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       const msg = 'Twoja przeglądarka nie wspiera nagrywania dźwięku.'
@@ -203,9 +203,10 @@ export function useVoiceRecorder(options: UseVoiceRecorderOptions = {}) {
       clientUuidRef.current = null
       recorder.start(1000); setState('recording'); setDuration(0)
       timerRef.current = setInterval(() => setDuration((prev) => prev + 1), 1000)
-    } catch {
+    } catch (error) {
       if (pendingStartRef.current !== request) return
       cleanup()
+      if (automatic && error instanceof DOMException && error.name === 'NotAllowedError') return
       const msg = 'Brak dostępu do mikrofonu. Upewnij się, że przyznano uprawnienia.'
       setError(msg); setState('error'); onError?.(msg)
     } finally {
@@ -222,11 +223,13 @@ export function useVoiceRecorder(options: UseVoiceRecorderOptions = {}) {
       if (pathname + hash !== GENERAL_VOICE_BOARD_HREF || Date.now() >= generalVoiceRequestedUntil) return
       generalVoiceRequestedUntil = 0
       window.history.replaceState(null, '', pathname + search)
-      void startRecording()
+      void beginRecording(true)
     }, 0)
 
     return () => window.clearTimeout(timer)
-  }, [purpose, startRecording])
+  }, [purpose, beginRecording])
+
+  const startRecording = useCallback(() => beginRecording(), [beginRecording])
 
   const stopRecording = useCallback(() => {
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
