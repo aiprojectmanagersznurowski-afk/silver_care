@@ -8,6 +8,7 @@ import { ViewToggle } from '@/components/patterns/ViewToggle'
 import { buttonVariants } from '@/components/ui/button'
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
+import { GENERAL_VOICE_BOARD_HREF, requestGeneralVoiceRecording } from '@/hooks/useVoiceRecorder'
 
 export type StaffBoardViewMode = 'table' | 'rounds' | 'standard'
 
@@ -40,7 +41,8 @@ export function StaffBoardHeader({
           <Tooltip>
             <TooltipTrigger asChild>
               <Link
-                href="/voice/general"
+                href={GENERAL_VOICE_BOARD_HREF}
+                onNavigate={requestGeneralVoiceRecording}
                 aria-label="Nagranie ogólne"
                 className={cn(
                   buttonVariants({ variant: 'outline', size: 'icon' }),
