@@ -4,6 +4,24 @@ import { totp } from './OrganizationFeatureFlagsPage'
 export class StaffMfaPage {
   constructor(private readonly page: Page) {}
 
+  async openProfile() {
+    await this.page.goto('/settings/profile')
+    await expect(this.page.getByRole('heading', { name: 'Profil i bezpieczeństwo konta' })).toBeVisible()
+  }
+
+  async expectProfileMfa(stage: 'setup' | 'verify' | 'active') {
+    const setup = this.page.getByRole('button', { name: 'Skonfiguruj uwierzytelnianie' })
+    const verify = this.page.getByRole('button', { name: 'Wpisz kod uwierzytelniający' })
+    if (stage === 'active') {
+      await expect(this.page.getByRole('status').filter({ hasText: 'Uwierzytelnianie dwuskładnikowe jest aktywne.' })).toBeVisible()
+      await expect(setup).toHaveCount(0)
+      await expect(verify).toHaveCount(0)
+    } else {
+      await expect(stage === 'setup' ? setup : verify).toBeVisible()
+      await expect(this.page.getByText(/aby zmienić moduły placówki/)).toHaveCount(0)
+    }
+  }
+
   async openAudit() {
     await this.page.goto('/admin/audit?scope=shift')
   }
