@@ -58,28 +58,28 @@ flowchart TD
     A["SMS albo zgłoszenie: urządzenie nie wróciło do stacji"] --> B["Kierownik zmiany: szukanie do końca zmiany"]
     B -->|znalezione| C["Odłożenie do stacji i notatka w raporcie zmiany"]
     A -.->|rozsądna pewność naruszenia, np. potwierdzone wyniesienie| W["W: start 72 h z art. 33 RODO, zapis godziny"]
-    B -->|nie znalezione albo kradzież| D["Kierownik placówki stwierdza zaginięcie (S); W najpóźniej teraz"]
+    B -->|nie znalezione albo kradzież| D["Kierownik placówki stwierdza zaginięcie (S) i ustala faktyczną chwilę W, także wstecz"]
     D --> E["Unieważnienie urządzenia w panelu"]
     E --> F["Zgłoszenie do Silver Care i IOD placówki"]
     F --> G["Silver Care: karta faktów w ciągu 24 h"]
-    G --> H{"Urządzenie zabezpieczone w trybie produkcyjnym?"}
-    H -->|tak, bez sygnałów ataku| I["Wpis w rejestrze naruszeń"]
-    H -->|nie albo są sygnały ataku| J["Ocena IOD i zgłoszenie do UODO bez zbędnej zwłoki, w miarę możliwości do W + 72 h"]
+    G --> H{"Ocena ryzyka: placówka z IOD, poufność i dostępność (sekcja 8)"}
+    H -->|ryzyko| J["Zgłoszenie do UODO bez zbędnej zwłoki, w miarę możliwości do W + 72 h"]
+    H -->|brak ryzyka| I["Wpis w rejestrze naruszeń z uzasadnieniem oceny"]
+    J --> I
     I --> K["Hasło sieci, urządzenie zastępcze, wnioski"]
-    J --> K
 ```
 
 | Kiedy | Kto | Co |
 |---|---|---|
 | **T0:** SMS albo zgłoszenie | kierownik zmiany | rozpoczyna szukanie (6.1) |
 | do końca bieżącej zmiany, najpóźniej 12 h od T0 | kierownik zmiany | szuka i przekazuje wynik Kierownikowi placówki |
-| **W:** rozsądna pewność naruszenia | kierownik zmiany albo Kierownik placówki, kto pierwszy | zapisuje datę i godzinę; **od tej chwili biegnie 72 h z art. 33 ust. 1 RODO**. W może nastąpić przed S, np. przy potwierdzonym wyniesieniu albo kradzieży urządzenia z danymi albo po informacji od Silver Care (7.5), najpóźniej w chwili S |
-| **S:** stwierdzenie zaginięcia | Kierownik placówki | zapisuje datę i godzinę; od S liczą się terminy operacyjne poniżej. Jeśli W nie zapisano wcześniej, W = S |
+| **W:** rozsądna pewność naruszenia | kierownik zmiany albo Kierownik placówki, kto pierwszy | zapisuje datę i godzinę; **od tej chwili biegnie 72 h z art. 33 ust. 1 RODO**. W może nastąpić przed S, np. przy potwierdzonym wyniesieniu albo kradzieży urządzenia z danymi albo po informacji od Silver Care (7.5). Chwilę W ustala się według faktów, także później i wstecz |
+| **S:** stwierdzenie zaginięcia | Kierownik placówki | zapisuje datę i godzinę; od S liczą się terminy operacyjne poniżej. Jeśli W nie zapisano wcześniej, **ustala i zapisuje faktyczną chwilę W** (6.2). Brak wcześniejszego zapisu nie oznacza, że W = S |
 | S + 1 h | Kierownik placówki | unieważnia urządzenie w panelu |
 | S + 4 h | Kierownik placówki | zgłasza sprawę do Silver Care i IOD placówki |
 | zgłoszenie + 4 h robocze | Silver Care | potwierdza przyjęcie zgłoszenia |
 | zgłoszenie + 24 h | Silver Care | przekazuje kartę faktów |
-| bez zbędnej zwłoki, w miarę możliwości do W + 72 h | IOD placówki i placówka | decyzja: wpis w rejestrze albo zgłoszenie do UODO; zgłoszenie po 72 h z uzasadnieniem opóźnienia (art. 33 ust. 1) |
+| bez zbędnej zwłoki, w miarę możliwości do W + 72 h | IOD placówki i placówka | ocena ryzyka dla poufności i dostępności (sekcja 8); zgłoszenie do UODO, jeśli wynik oceny tego wymaga, a zgłoszenie po 72 h z uzasadnieniem opóźnienia (art. 33 ust. 1); wpis w rejestrze zawsze |
 | S + 7 dni | placówka i Silver Care | zamknięcie: hasło sieci, urządzenie zastępcze, wnioski |
 
 Terminy są rekomendacją do wpisania w umowie powierzenia [nr umowy, załącznik o incydentach].
@@ -110,7 +110,9 @@ Sprawdź po kolei:
 ### 6.2 Stwierdzenie zaginięcia i unieważnienie (Kierownik placówki)
 
 1. Kierownik placówki stwierdza zaginięcie (S), gdy szukanie nie przyniosło wyniku, a przy kradzieży od razu. **Zapisz datę i godzinę S** — od niej liczą się terminy operacyjne z tabeli w sekcji 5.
-2. **Zapisz osobno chwilę W**, gdy placówka uzyskała rozsądną pewność naruszenia. To od W biegnie 72 godziny z art. 33 RODO. Jeśli wcześniej było wiadomo, że urządzenie z danymi opuściło placówkę albo zostało skradzione, W jest wcześniejsze niż S i liczy się od tamtej chwili. Jeśli nie, W = S.
+2. **Ustal i zapisz osobno chwilę W**, gdy placówka uzyskała rozsądną pewność naruszenia. To od W biegnie 72 godziny z art. 33 RODO. Jeśli wcześniej było wiadomo, że urządzenie z danymi opuściło placówkę albo zostało skradzione, W jest wcześniejsze niż S i liczy się od tamtej chwili.
+   - **Ustal W także wtedy, gdy robisz to później**, np. z relacji personelu, informacji od Silver Care (7.5) albo z ewidencji. Zapisz trzy rzeczy: godzinę W, na jakiej podstawie ją ustalono i kiedy ją ustalono.
+   - Brak wcześniejszego zapisu nie przesądza, że W = S. W = S tylko wtedy, gdy pewność naruszenia rzeczywiście pojawiła się dopiero przy stwierdzeniu zaginięcia.
 3. W panelu Silver Care: **Urządzenia → [etykieta] → Unieważnij.** Unieważnienie działa od razu, a historia urządzenia zostaje.
 4. Unieważnienie nie kasuje notatek na urządzeniu. Zostają zaszyfrowane, a jeśli urządzenie się znajdzie, można je odzyskać (sekcja 9).
 
@@ -127,9 +129,9 @@ IOD ocenia naruszenie na podstawie karty faktów od Silver Care (wzór 12.3) i w
 ### 6.5 Zmiana hasła sieci urządzeń (dział techniczny)
 
 Hasło sieci Wi-Fi urządzeń jest zapisane na każdym urządzeniu w postaci zaszyfrowanej. Zmiana hasła po zgubieniu to środek ostrożności, zalecany w ciągu 7 dni:
-1. Ustal termin z Silver Care na koniec zmiany. Do czasu wgrania nowego hasła pozostałe urządzenia nie wysyłają notatek, ale ich nie tracą.
+1. Ustal termin z Silver Care na koniec zmiany. **Przed zmianą wszystkie pozostałe urządzenia muszą wysłać notatki** (panel: 0 czekających).
 2. Zmień hasło w routerze stacji.
-3. Silver Care albo przeszkolona osoba wgrywa nowe hasło do pozostałych urządzeń przez USB.
+3. Silver Care albo przeszkolona osoba wgrywa nowe hasło do pozostałych urządzeń przez USB. [W obecnym firmware zmiana sieci wymaga resetu urządzenia i ponownej konfiguracji, a reset kasuje niewysłane notatki. Dlatego krok 1 jest konieczny, dopóki firmware nie dostanie zmiany sieci bez resetu.]
 
 ### 6.6 Informacja dla personelu
 
@@ -156,14 +158,15 @@ Zgubienie urządzenia z danymi to naruszenie ochrony danych, bo RODO obejmuje ta
 
 | Sytuacja | Poufność | Dostępność | Wskazówka |
 |---|---|---|---|
-| **Urządzenie zabezpieczone** (protokół partii: tryb produkcyjny), zgubione w placówce albo poza nią, bez sygnałów ataku | Dane nieczytelne bez klucza z chipu. Naruszenie poufności raczej nie powoduje ryzyka. | Niewysłane notatki przepadają. | Wpis w rejestrze naruszeń. Zgłoszenie do UODO zwykle niepotrzebne (art. 33 ust. 1). Zawiadomienie osób niepotrzebne (art. 34 ust. 3 lit. a). Personel odtwarza ważne informacje z pamięci w aplikacji. |
+| **Urządzenie zabezpieczone** (protokół partii: tryb produkcyjny), zgubione w placówce albo poza nią, bez sygnałów ataku | Dane nieczytelne bez klucza z chipu. Naruszenie poufności raczej nie powoduje ryzyka. | Niewysłane notatki przepadają, a urządzenie mogło mieć ich jedyną kopię. | **Ocena ryzyka przez placówkę z IOD, osobno dla dostępności:** co zawierały niewysłane notatki i czy ich brak może zaszkodzić podopiecznym (np. nieprzekazana informacja o opiece). Brak ryzyka → wpis w rejestrze z uzasadnieniem. Ryzyko → zgłoszenie do UODO (art. 33 ust. 1). Co do poufności zawiadomienie osób zwykle niepotrzebne (art. 34 ust. 3 lit. a). Personel odtwarza ważne informacje z pamięci w aplikacji. |
 | Urządzenie zabezpieczone, ale **kradzież ukierunkowana albo sygnały ataku** | Ryzyko niskie, wymaga oceny indywidualnej | jak wyżej | Ocena wspólnie z Silver Care. Rozważ zgłoszenie do UODO. |
 | **Urządzenie niezabezpieczone** (tryb testowy, przed zabezpieczeniem albo brak wpisu w protokole partii) | Dane czytelne dla osoby z wiedzą techniczną | jak wyżej | Zgłoszenie do UODO w ciągu 72 h. Ocena wysokiego ryzyka i zawiadomienia podopiecznych albo ich opiekunów prawnych (art. 34): dane o zdrowiu osób szczególnie wrażliwych. |
-| **Urządzenie zniszczone** bez dostępu osób trzecich (pralnia, upadek) | Brak naruszenia poufności | Niewysłane notatki przepadają. | Wpis w rejestrze naruszeń (naruszenie dostępności). |
+| **Urządzenie zniszczone** bez dostępu osób trzecich (pralnia, upadek) | Brak naruszenia poufności | Niewysłane notatki przepadają. | Ocena ryzyka dla dostępności z IOD, jak w pierwszym wierszu. Wpis w rejestrze naruszeń (naruszenie dostępności), a zgłoszenie do UODO, jeśli ocena wykaże ryzyko. |
 | Urządzenie **odnalezione w ciągu zmiany** na terenie placówki, w miejscu bez dostępu osób postronnych | Zwykle brak naruszenia | Brak utraty | Notatka w dzienniku incydentów. IOD ocenia, czy doszło do naruszenia. |
 
 Uwagi:
 - 72 godziny liczy się od chwili W, gdy placówka ma rozsądną pewność, że doszło do naruszenia (art. 33 ust. 1 RODO, wytyczne EDPB 9/2022, pkt 30–35). W nie musi czekać na formalne stwierdzenie zaginięcia (S): potwierdzone wyniesienie albo kradzież urządzenia z danymi, a także informacja od Silver Care jako podmiotu przetwarzającego, dają tę pewność wcześniej. Dlatego zapisujemy obie godziny, W i S. Zgłoszenie następuje bez zbędnej zwłoki, w miarę możliwości do W + 72 h; zgłoszenie późniejsze wymaga uzasadnienia opóźnienia.
+- **Zabezpieczenie urządzenia nie zwalnia z oceny ryzyka.** Szyfrowanie chroni poufność, ale nie dostępność: utrata jedynej kopii danych też może wymagać zgłoszenia (wytyczne EDPB 9/2022, pkt 79). Każda sytuacja z tabeli kończy się więc oceną placówki z IOD i wpisem w rejestrze z jej uzasadnieniem.
 - Krótki czas na szukanie (sekcja 6.1) to ustalanie faktów, które według wytycznych EDPB może poprzedzać W. Nie przedłuża jednak terminu, gdy pewność naruszenia jest już wcześniej.
 - Karta faktów podaje, ile notatek czekało na wysłanie przy ostatnim zgłoszeniu urządzenia w stacji. Liczba notatek nagranych później nie jest znana, zwykle to jedna zmiana. Pozwala to oszacować, ilu podopiecznych mogło dotyczyć zdarzenie.
 
@@ -185,7 +188,7 @@ Odłożenie unieważnionego urządzenia do stacji jest bezpieczne. Urządzenie n
 | Kradzież | Unieważnij od razu. Rozważ zgłoszenie kradzieży mienia na policję. W zgłoszeniu nie podawaj treści notatek ani danych podopiecznych. |
 | Pracownik wyniósł urządzenie do domu | Poproś o zwrot najpóźniej na najbliższej zmianie. Zwrot w ciągu [24 h] przy nienaruszonej obudowie traktuj jak odnalezienie, a IOD ocenia zdarzenie. Bez zwrotu postępuj jak przy zgubieniu. |
 | Urządzenie zabrał podopieczny | Odbierz je spokojnie i z poszanowaniem godności podopiecznego, bez wymuszania. Jeśli się nie da, postępuj jak przy zgubieniu i zaplanuj odbiór. |
-| Urządzenie zniszczone (pralnia, upadek) | Przekaż je Silver Care do utylizacji. Dane są zaszyfrowane, a utylizacja odbywa się z protokołem. Wpis w rejestrze naruszeń (dostępność). |
+| Urządzenie zniszczone (pralnia, upadek) | Przekaż je Silver Care do utylizacji. Dane są zaszyfrowane, a utylizacja odbywa się z protokołem. Ocena ryzyka dla dostępności z IOD i wpis w rejestrze naruszeń (sekcja 8). |
 | Żadne urządzenie nie wróciło | Sprawdź stację, zasilanie i router. Zgłoś awarię do Silver Care. Nie unieważniaj urządzeń, zanim ich nie policzysz. |
 | Unieważnione urządzenie zgłosiło się w stacji | Ktoś je odłożył. Sprawdź stację, zwykle to odnalezienie. Dalej według sekcji 9. |
 | Urządzenie niezabezpieczone z prawdziwymi danymi | Nie powinno się zdarzyć (warunek z sekcji 2). Jeśli jednak się zdarzy, postępuj według trzeciego wiersza tabeli w sekcji 8 i zgłoś to Silver Care jako błąd procesu. |
@@ -237,20 +240,20 @@ Osoba kontaktowa: [imię i nazwisko, telefon]
 | Notatki czekające na wysłanie przy ostatnim zgłoszeniu | [liczba] (notatki nagrane później: nieznane) |
 | Próby połączenia po unieważnieniu | brak / [daty] |
 | Ocena techniczna | czy dane są czytelne bez klucza z chipu, sygnały ataku |
-| Rekomendacja Silver Care | [np. wpis w rejestrze, bez zgłoszenia do UODO] (decyzja należy do placówki) |
+| Rekomendacja Silver Care | [ocena techniczna dla poufności; dla dostępności: ile notatek czekało na wysłanie] — ocenę ryzyka i decyzję o zgłoszeniu do UODO podejmuje placówka z IOD |
 
 ### 12.4 Wpis do rejestru naruszeń placówki
 
 | Pole | Do wpisania |
 |---|---|
-| Data uzyskania rozsądnej pewności naruszenia (W) | [data, godzina] — od niej 72 h z art. 33 ust. 1 |
+| Data uzyskania rozsądnej pewności naruszenia (W) | [data, godzina] — od niej 72 h z art. 33 ust. 1; podstawa ustalenia; [data ustalenia, jeśli W ustalono po fakcie] |
 | Data stwierdzenia zaginięcia (S) | [data, godzina] |
 | Data zgłoszenia do UODO i uzasadnienie opóźnienia | [data, godzina; uzasadnienie, jeśli po W + 72 h] / nie dotyczy |
 | Opis | zaginięcie / kradzież / zniszczenie urządzenia nagrywającego [etykieta] |
 | Kategorie danych | notatki głosowe personelu, które mogą zawierać dane o zdrowiu podopiecznych (art. 9); głos personelu |
 | Przybliżona liczba osób | podopieczni objęci notatkami zmiany [szacunek z karty faktów] |
 | Zabezpieczenia | szyfrowanie AES-256 z kluczem w chipie, Secure Boot, unieważnienie [godzina] |
-| Ocena ryzyka | [według sekcji 8] |
+| Ocena ryzyka | [według sekcji 8: osobno poufność i dostępność, z uzasadnieniem] |
 | Decyzja o zgłoszeniu do UODO i zawiadomieniu osób | [tak / nie, z uzasadnieniem] |
 | Działania naprawcze | zmiana hasła sieci, urządzenie zastępcze, [inne] |
 
