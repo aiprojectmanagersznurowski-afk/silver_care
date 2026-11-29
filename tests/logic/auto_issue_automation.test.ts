@@ -1,4 +1,9 @@
 import { describe, it, expect } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   AUTO_BRANCH_RE,
   buildAutoBranchName,
@@ -25,6 +30,29 @@ describe('Autonomous Issue Automation Core (@REQ: INFRA-EU-REGION)', () => {
     expect(branch).toMatch(AUTO_BRANCH_RE);
     expect(branch).toBe('auto/issue-245-sc-adm-10-zduplikowane-sektory-lodz-zolc');
     expect(buildAutoBranchName(305, 'A'.repeat(120)).length).toBeLessThanOrEqual(68);
+  });
+
+  it.each(['codex/fixture', 'feat/fixture'])('uses staging for the queue from %s unless the caller overrides it @REQ: INFRA-EU-REGION', (branch) => {
+    const fixture = mkdtempSync(join(tmpdir(), 'sc-auto-queue-'));
+    try {
+      const git = (...args: string[]) => execFileSync('git', args, { cwd: fixture, stdio: 'pipe' });
+      git('init', '--initial-branch', branch);
+      git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', 'commit', '--allow-empty', '-m', 'Fixture');
+      git('update-ref', `refs/remotes/origin/${branch}`, 'HEAD');
+      git('symbolic-ref', 'refs/remotes/origin/HEAD', `refs/remotes/origin/${branch}`);
+      writeFileSync(join(fixture, 'gh'), '#!/bin/sh\nprintf "[]\\n"\n', { mode: 0o755 });
+
+      const queuePath = fileURLToPath(new URL('../../tools/sc-auto-queue.mjs', import.meta.url));
+      const queue = (...args: string[]) => JSON.parse(execFileSync(process.execPath, [queuePath, '--json', ...args], {
+        encoding: 'utf8',
+        env: { ...process.env, SC_PROJECT_DIR: fixture, PATH: fixture + delimiter + process.env.PATH },
+      }));
+
+      expect(queue().baseBranch).toBe('staging');
+      expect(queue('--base', branch).baseBranch).toBe(branch);
+    } finally {
+      rmSync(fixture, { recursive: true, force: true });
+    }
   });
 
   it('parses ### and #### user stories with contract IDs and status emojis', () => {
