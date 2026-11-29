@@ -8,7 +8,7 @@ import { StaffMfaPage } from '../page-objects/StaffMfaPage';
  * @REQ: UI-ACCESSIBILITY
  *
  * Przycisk nagrania ogólnego (ikona mikrofonu z tooltipem) dostępny bezpośrednio
- * nad listą podopiecznych w tablicy dyżuru (/staff — tabela oraz szybki obchód)
+ * nad listą podopiecznych w tablicy dyżuru (/staff — Tabela, Szybki obchód oraz Karty)
  * oraz spójnie wyeksponowany na ekranie /voice.
  */
 async function withAuthenticatedNurse(
@@ -63,31 +63,52 @@ async function withAuthenticatedNurse(
 }
 
 test.describe('Nagranie ogólne — szybki dostęp z tablicy dyżuru i /voice (@REQ: VOICE-RESIDENT-ASSIGN)', () => {
-  test('@REQ: VOICE-RESIDENT-ASSIGN @REQ: UI-ACCESSIBILITY - ikona mikrofonu z tooltipem nad podopiecznymi działa w tabeli i w szybkim obchodzie', async ({
+  test('@REQ: VOICE-RESIDENT-ASSIGN @REQ: UI-ACCESSIBILITY - mikrofon uruchamia nagrywanie jednym kliknięciem w każdym widoku tablicy', async ({
     loginPage,
     staffBoardPage,
+    voiceNotePage,
     page,
   }) => {
+    await page.addInitScript(() => {
+      navigator.mediaDevices.getUserMedia = async () =>
+        new AudioContext().createMediaStreamDestination().stream;
+    });
+
     await withAuthenticatedNurse(page, loginPage, async () => {
       await staffBoardPage.goto();
       await staffBoardPage.expectStaffBoardLoaded();
 
-      // Widok domyślny (Tabela): ikona mikrofonu w nagłówku nad listą podopiecznych
-      await expect(staffBoardPage.generalVoiceButton).toBeVisible();
-      await expect(staffBoardPage.generalVoiceButton.locator('svg.lucide-mic')).toBeVisible();
+      const microphone = staffBoardPage.generalVoiceButton;
+      await expect(microphone.locator('svg.lucide-mic')).toBeVisible();
 
-      const box = await staffBoardPage.generalVoiceButton.boundingBox();
+      const box = await microphone.boundingBox();
       expect(box).not.toBeNull();
       expect(box!.width).toBeGreaterThanOrEqual(38);
       expect(box!.height).toBeGreaterThanOrEqual(38);
 
-      await staffBoardPage.generalVoiceButton.hover();
+      await microphone.hover();
       await expect(page.getByRole('tooltip')).toContainText(/Nagranie ogólne/i);
 
-      // Przełączenie na „Szybki obchód” — przycisk mikrofonu nadal widoczny i prowadzi do /voice/general
-      await staffBoardPage.switchToRounds();
-      await expect(staffBoardPage.generalVoiceButton).toBeVisible();
-      await staffBoardPage.openGeneralRecording();
+      const selectViews = [
+        () => expect(staffBoardPage.tableRows.first()).toBeVisible(),
+        () => staffBoardPage.switchToRounds(),
+        () => staffBoardPage.switchToCards(),
+      ];
+
+      for (const selectView of selectViews) {
+        await selectView();
+        await staffBoardPage.openGeneralRecording();
+        await expect(voiceNotePage.stopButton).toBeVisible();
+        await page.getByRole('button', { name: 'Anuluj', exact: true }).click();
+        await expect(voiceNotePage.recordButton).toBeEnabled();
+        await staffBoardPage.goto();
+        await staffBoardPage.expectStaffBoardLoaded();
+      }
+
+      const directLink = await microphone.getAttribute('href');
+      expect(directLink).toBeTruthy();
+      await page.goto(directLink!);
+      await expect(voiceNotePage.recordButton).toBeEnabled();
     });
   });
 
