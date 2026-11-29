@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import type { Page } from '@playwright/test';
 import { createClient } from '../../apps/web/node_modules/@supabase/supabase-js';
 import { test, expect } from '../fixtures/base-test';
+import type { LoginPage } from '../page-objects/LoginPage';
 import { StaffMfaPage } from '../page-objects/StaffMfaPage';
 
 /**
@@ -12,8 +14,8 @@ import { StaffMfaPage } from '../page-objects/StaffMfaPage';
  * oraz spójnie wyeksponowany na ekranie /voice.
  */
 async function withAuthenticatedNurse(
-  page: Parameters<typeof test>[1] extends (args: infer A) => unknown ? (A extends { page: infer P } ? P : never) : never,
-  loginPage: { goto: () => Promise<void>; login: (email: string, pass: string) => Promise<void> },
+  page: Page,
+  loginPage: LoginPage,
   fn: () => Promise<void>
 ) {
   const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL)!;
@@ -49,7 +51,11 @@ async function withAuthenticatedNurse(
 
     const mfa = new StaffMfaPage(page);
     await loginPage.goto();
-    await loginPage.login(email, password);
+    await loginPage.revealForm();
+    await loginPage.emailInput.pressSequentially(email);
+    await loginPage.fillPassword(password);
+    await expect(loginPage.emailInput).toHaveValue(email);
+    await loginPage.submit();
     await page.waitForURL(/\/(?:staff|login\/mfa)(?:[/?]|$)/, { timeout: 20000 });
     if (page.url().includes('/login/mfa')) {
       await mfa.enrollTotp();
@@ -70,8 +76,14 @@ test.describe('Nagranie ogólne — szybki dostęp z tablicy dyżuru i /voice (@
     page,
   }) => {
     await page.addInitScript(() => {
-      navigator.mediaDevices.getUserMedia = async () =>
-        new AudioContext().createMediaStreamDestination().stream;
+      let audioContext: AudioContext | undefined;
+      Object.defineProperty(Object.getPrototypeOf(navigator.mediaDevices), 'getUserMedia', {
+        configurable: true,
+        value: async () => {
+          audioContext ??= new AudioContext();
+          return audioContext.createMediaStreamDestination().stream;
+        },
+      });
     });
 
     await withAuthenticatedNurse(page, loginPage, async () => {
@@ -119,7 +131,7 @@ test.describe('Nagranie ogólne — szybki dostęp z tablicy dyżuru i /voice (@
   }) => {
     await withAuthenticatedNurse(page, loginPage, async () => {
       await voiceNotePage.goto();
-      await voiceNotePage.expectResidentSelectionVisible();
+      await expect(page.getByRole('heading', { name: 'Notatka głosowa', exact: true })).toBeVisible();
       await expect(voiceNotePage.residentButtons.first()).toBeVisible();
 
       const generalLink = page.getByRole('link', { name: 'Nagranie ogólne' });
