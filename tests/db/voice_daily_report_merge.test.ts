@@ -92,6 +92,16 @@ describe('Mergowanie raportów dobowych z notatki ogólnej i notatki podopieczne
       const firstReportId = generalFirst ? await review(segment1) : null
 
       await assumeNurse(appAuthor)
+      const [medicalDraft] = await tx`INSERT INTO public.voice_draft_notes (resident_id, nurse_id, audio_url, transcript)
+        VALUES (${resident}, ${appAuthor}, 'local-pending-storage', 'Odnotowano odmowę przyjęcia leków.') RETURNING id`
+      const [medical] = await tx`SELECT public.process_voice_draft_atomic(
+        ${medicalDraft.id}, ${resident}, ${appAuthor},
+        '{"medication_event":"refused"}'::jsonb, '{"text":""}'::jsonb, 'test', 'test', ${generatedAt}
+      ) AS result`
+      expect(medical.result).toMatchObject({ success: true, log_id: expect.any(String), report_id: null })
+      if (!generalFirst) {
+        expect(await tx`SELECT id FROM public.daily_reports WHERE resident_id = ${resident}`).toEqual([])
+      }
       const [draft] = await tx`INSERT INTO public.voice_draft_notes (resident_id, nurse_id, audio_url, transcript)
         VALUES (${resident}, ${appAuthor}, 'local-pending-storage', 'Po południu spacerowała po ogrodzie.')
         RETURNING id`
@@ -145,12 +155,16 @@ describe('Mergowanie raportów dobowych z notatki ogólnej i notatki podopieczne
       await assumeNurse(lateAuthor)
       const [lateDraft] = await tx`INSERT INTO public.voice_draft_notes (resident_id, nurse_id, audio_url, transcript)
         VALUES (${resident}, ${lateAuthor}, 'local-pending-storage', 'Jedna późna notatka.') RETURNING id`
-      await tx.savepoint(async (scope) => {
-        await expect(scope`SELECT public.process_voice_draft_atomic(
-          ${lateDraft.id}, ${resident}, ${lateAuthor}, '{}'::jsonb, '{"text":"Późna notatka"}'::jsonb, 'test', 'test', ${generatedAt}
-        )`).rejects.toMatchObject({ code: '42501', message: expect.stringContaining('published') })
-        throw rollback
-      }).catch((error: unknown) => { if (error !== rollback) throw error })
+      const [late] = await tx`SELECT public.process_voice_draft_atomic(
+        ${lateDraft.id}, ${resident}, ${lateAuthor}, '{"medication_event":"missed"}'::jsonb,
+        '{"text":"Późna notatka"}'::jsonb, 'test', 'test', ${generatedAt}
+      ) AS result`
+      expect(late.result).toMatchObject({ success: true, log_id: expect.any(String), report_id: null })
+      await tx`RESET ROLE`
+      const [lateLog] = await tx`SELECT data FROM public.daily_logs WHERE id = ${late.result.log_id}`
+      expect(lateLog.data).toMatchObject({ draft_id: lateDraft.id, medication_event: 'missed' })
+      expect(await tx`SELECT status, content FROM public.daily_reports WHERE resident_id = ${resident}`)
+        .toEqual([{ status: 'PUBLISHED', content: reports[0].content }])
 
       throw rollback
     }).catch((error: unknown) => {
@@ -226,25 +240,25 @@ describe('Mergowanie raportów dobowych z notatki ogólnej i notatki podopieczne
         VALUES (${resident}, ${author}, 'local-pending-storage', 'Popołudnie spędził na czytaniu.')
         RETURNING id`
 
-      await tx`SAVEPOINT sp_app_after_manual`
-      let appAfterManualErr: { code?: string; message?: string } | null = null
-      try {
-        await tx`SELECT public.process_voice_draft_atomic(
-          ${draft2.id},
-          ${resident},
-          ${author},
-          ${tx.json({ draft_id: draft2.id, medical: null, medication_event: 'none' })},
-          ${tx.json({
-            draft_id: draft2.id,
-            text: `Popołudnie spędził na czytaniu.\n\n${AI_DISCLOSURE}`,
-            requires_staff_review: false,
-          })}
-        )`
-      } catch (err) {
-        appAfterManualErr = err as { code?: string; message?: string }
-        await tx`ROLLBACK TO SAVEPOINT sp_app_after_manual`
-      }
-      expect(appAfterManualErr?.message).toContain('VOICE_FAMILY_DRAFT_ALREADY_REVIEWED')
+      const [followup] = await tx`SELECT public.process_voice_draft_atomic(
+        ${draft2.id},
+        ${resident},
+        ${author},
+        ${tx.json({ medical: 'Informacja tylko dla personelu.', medication_event: 'refused' })},
+        ${tx.json({
+          text: `Popołudnie spędził na czytaniu.\n\n${AI_DISCLOSURE}`,
+          requires_staff_review: false,
+        })}
+      ) AS result`
+      expect(followup.result).toMatchObject({ success: true, log_id: expect.any(String), report_id: null })
+      const [log] = await tx`SELECT data FROM public.daily_logs WHERE id = ${followup.result.log_id}`
+      expect(log.data).toMatchObject({ draft_id: draft2.id, medication_event: 'refused' })
+      const [retry] = await tx`SELECT public.process_voice_draft_atomic(
+        ${draft2.id}, ${resident}, ${author}, '{}'::jsonb, '{}'::jsonb
+      ) AS result`
+      expect(retry.result).toMatchObject({ success: true, idempotent: true, report_id: null })
+      const matchingLogs = await tx`SELECT id FROM public.daily_logs WHERE data->>'draft_id' = ${draft2.id}`
+      expect(matchingLogs).toEqual([{ id: followup.result.log_id }])
 
       // Krok 3: Akceptacja kolejnego fragmentu ogólnego — nadal musi odrzucić przebudowę i zachować ręczną korektę
       await tx`SAVEPOINT sp_general_after_manual`
