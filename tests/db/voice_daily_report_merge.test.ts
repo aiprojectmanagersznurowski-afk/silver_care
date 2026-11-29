@@ -286,7 +286,7 @@ describe('Mergowanie raportów dobowych z notatki ogólnej i notatki podopieczne
     })
   })
 
-  it('adoptuje szkice sprzed migracji (bez wpisu w family_voice_report_provenance) z zachowaniem treści, ID oraz ochrony edycji, publikacji i RLS nurse:own @REQ: REPORT-APPROVAL @REQ: VOICE-DOCK-REPORTS @REQ: VOICE-DRAFT-ISOLATION', async () => {
+  it.each(['Notatka sprzed migracji o śniadaniu.', NO_FAMILY_REPORT_DATA])('adoptuje szkice sprzed migracji (bez wpisu w family_voice_report_provenance) z zachowaniem ID oraz ochrony edycji, publikacji i RLS nurse:own (%s) @REQ: REPORT-APPROVAL @REQ: VOICE-DOCK-REPORTS @REQ: VOICE-DRAFT-ISOLATION', async (legacyText) => {
     await sql.begin(async (tx) => {
       const org = randomUUID()
       const author = randomUUID()
@@ -320,7 +320,7 @@ describe('Mergowanie raportów dobowych z notatki ogólnej i notatki podopieczne
           ${author},
           ${tx.json({
             draft_id: legacyDraftId,
-            text: `Notatka sprzed migracji o śniadaniu.\n\n${AI_DISCLOSURE}`,
+            text: `${legacyText}\n\n${AI_DISCLOSURE}`,
             requires_staff_review: true,
           })},
           'DRAFT',
@@ -422,7 +422,8 @@ describe('Mergowanie raportów dobowych z notatki ogólnej i notatki podopieczne
       expect(cleanReports[0].id).toBe(legacyClean.id)
       expect(cleanReports[0].content.draft_id).toBe(legacyDraftId)
       expect(cleanReports[0].content.requires_staff_review).toBe(true)
-      expect(String(cleanReports[0].content.text)).toContain('Notatka sprzed migracji o śniadaniu.')
+      if (legacyText !== NO_FAMILY_REPORT_DATA) expect(cleanReports[0].content.text).toContain(legacyText)
+      expect(cleanReports[0].content.text).not.toContain(NO_FAMILY_REPORT_DATA)
       expect(String(cleanReports[0].content.text)).toContain('Po południu grała w szachy.')
       expect(String(cleanReports[0].content.text).split(AI_DISCLOSURE).length - 1).toBe(1)
 
