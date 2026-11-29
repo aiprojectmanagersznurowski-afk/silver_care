@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AUTO_BRANCH_RE, buildQueueReport, parseStoriesMarkdown } from './lib/auto-issue-core.mjs';
+import { buildQueueReport, parseStoriesMarkdown } from './lib/auto-issue-core.mjs';
 
 const ROOT = process.env.SC_PROJECT_DIR || join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -23,22 +23,6 @@ function parseArgs(argv) {
     else if (argv[i] === '--json') asJson = true;
   }
   return { assignee, baseOverride, includeCodex, asJson };
-}
-
-function getBaseBranch() {
-  try {
-    const cur = execFileSync('git', ['-C', ROOT, 'branch', '--show-current'], { encoding: 'utf8' }).trim();
-    if (cur && !AUTO_BRANCH_RE.test(cur)) {
-      const hasRemote = spawnSync('git', ['-C', ROOT, 'rev-parse', '--verify', '--quiet', `refs/remotes/origin/${cur}`], { encoding: 'utf8' });
-      if (hasRemote.status === 0) return cur;
-    }
-  } catch { /* fallback to origin/HEAD */ }
-  try {
-    const ref = execFileSync('git', ['-C', ROOT, 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], { encoding: 'utf8' }).trim();
-    return ref.replace(/^origin\//, '') || 'staging';
-  } catch {
-    return 'staging';
-  }
 }
 
 function isContractWindowOpen() {
@@ -123,7 +107,7 @@ function formatMarkdown(data) {
 
 const { assignee, baseOverride, includeCodex, asJson } = parseArgs(process.argv.slice(2));
 const codex = includeCodex ? runCodexHealthcheck() : null;
-const baseBranch = baseOverride || getBaseBranch();
+const baseBranch = baseOverride || 'staging';
 const contractWindowOpen = isContractWindowOpen();
 
 const issuesRaw = execFileSync(
