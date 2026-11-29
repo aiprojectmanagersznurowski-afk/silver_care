@@ -46,23 +46,34 @@ export const POST = withAuth(async (req, { supabase, user }) => {
       return NextResponse.json({ error: draftValidation.error }, { status: 400 })
     }
 
-    // Idempotencja: ponowienie dla przetworzonego szkicu zwraca istniejący raport
+    // Ponowienie korzysta z istniejącego raportu i wpisu personelu w granicach RLS.
     if (draft.status === 'PROCESSED') {
-      const { data: existingReport } = await supabase
-        .from('daily_reports')
-        .select('content')
-        .eq('resident_id', draft.resident_id)
-        .contains('content', { draft_id: draft.id })
-        .maybeSingle()
+      const sourceFilters = [
+        `content.cs.${JSON.stringify({ draft_id: draft.id })}`,
+        `content.cs.${JSON.stringify({ draft_ids: [draft.id] })}`,
+      ]
+      const [{ data: existingReport }, { data: existingLog }] = await Promise.all([
+        supabase.from('daily_reports').select('content').eq('resident_id', draft.resident_id)
+          .or(sourceFilters.join(',')).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+        supabase.from('daily_logs').select('data').eq('resident_id', draft.resident_id)
+          .eq('nurse_id', user.id).contains('data', { draft_id: draft.id }).maybeSingle(),
+      ])
 
-      const reportText = typeof (existingReport?.content as { text?: string })?.text === 'string'
-        ? (existingReport?.content as { text: string }).text
-        : null
+      const content = existingReport?.content as { text?: unknown } | null
+      const report = typeof content?.text === 'string' ? content.text : null
+      const log = existingLog?.data as {
+        medication_event?: MedicationEvent
+        medication_alert_requires_confirmation?: boolean
+      } | null
+      const taskNote = report === null && !existingLog && omitVoiceTaskCompletion(draft.transcript ?? '') === ''
 
       return NextResponse.json({
         success: true,
-        report: reportText,
-        taskNote: reportText === null && omitVoiceTaskCompletion(draft.transcript ?? '') === '',
+        report,
+        reportNotice: report === null && existingLog ? 'Notatka dla personelu została już zapisana.' : null,
+        taskNote,
+        medication_event: log?.medication_event ?? 'none',
+        medication_alert_requires_confirmation: log?.medication_alert_requires_confirmation === true,
         idempotent: true,
         message: 'Notatka została już przetworzona (idempotent)',
       })
