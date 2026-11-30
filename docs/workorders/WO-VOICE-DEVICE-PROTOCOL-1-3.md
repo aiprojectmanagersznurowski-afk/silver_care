@@ -94,7 +94,7 @@ presence: {
   intervalMinutes: 5,      // DEV-NET-05
   inStationMinutes: 15,    // STA-05
   body: ['battery_pct', 'pending_count', 'firmware_version', 'clock_state', 'update_result'],
-  updateResults: ['NONE', 'APPLIED', 'UPDATE_HASH_MISMATCH', 'UPDATE_SIGNATURE_REJECTED', 'UPDATE_ROLLED_BACK'],
+  updateResults: ['NONE', 'APPLIED', 'UPDATE_HASH_MISMATCH', 'UPDATE_SIGNATURE_REJECTED', 'UPDATE_INTERRUPTED', 'UPDATE_FAILED', 'UPDATE_ROLLED_BACK'],  // kody z lib/fw_update (silver-care-devices#20)
 },
 wire: {
   requests: [
