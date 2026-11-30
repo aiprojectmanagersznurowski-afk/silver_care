@@ -61,11 +61,14 @@ flowchart TD
     B -->|nie znalezione albo kradzież| D["Kierownik placówki stwierdza zaginięcie (S) i ustala faktyczną chwilę W, także wstecz"]
     D --> E["Unieważnienie urządzenia w panelu"]
     E --> F["Zgłoszenie do Silver Care i IOD placówki"]
+    F --> H{"Ocena ryzyka od razu: placówka z IOD, poufność i dostępność (sekcja 8)"}
     F --> G["Silver Care: karta faktów w ciągu 24 h"]
-    G --> H{"Ocena ryzyka: placówka z IOD, poufność i dostępność (sekcja 8)"}
-    H -->|ryzyko| J["Zgłoszenie do UODO bez zbędnej zwłoki, w miarę możliwości do W + 72 h"]
+    G -.->|uzupełnienie oceny i zgłoszenia, art. 33 ust. 4| H
+    H -->|ryzyko| J["Zgłoszenie do UODO z dostępnymi informacjami, bez zbędnej zwłoki, w miarę możliwości do W + 72 h"]
     H -->|brak ryzyka| I["Wpis w rejestrze naruszeń z uzasadnieniem oceny"]
+    J -->|wysokie ryzyko dla osób| N["Także zawiadomienie podopiecznych albo opiekunów prawnych (art. 34), również przy utracie jedynej kopii notatek"]
     J --> I
+    N --> I
     I --> K["Hasło sieci, urządzenie zastępcze, wnioski"]
 ```
 
@@ -79,6 +82,7 @@ flowchart TD
 | S + 4 h | Kierownik placówki | zgłasza sprawę do Silver Care i IOD placówki |
 | zgłoszenie + 4 h robocze | Silver Care | potwierdza przyjęcie zgłoszenia |
 | zgłoszenie + 24 h | Silver Care | przekazuje kartę faktów |
+| od razu po S (albo po W, jeśli wcześniej) | IOD placówki i placówka | rozpoczęcie oceny z informacjami dostępnymi w placówce, bez czekania na kartę faktów (6.4) |
 | bez zbędnej zwłoki, w miarę możliwości do W + 72 h | IOD placówki i placówka | ocena ryzyka dla poufności i dostępności (sekcja 8); zgłoszenie do UODO, jeśli wynik oceny tego wymaga, a zgłoszenie po 72 h z uzasadnieniem opóźnienia (art. 33 ust. 1); wpis w rejestrze zawsze |
 | S + 7 dni | placówka i Silver Care | zamknięcie: hasło sieci, urządzenie zastępcze, wnioski |
 
@@ -124,7 +128,10 @@ Wyślij zgłoszenie według wzoru 12.2. **Nie wpisuj treści notatek ani danych 
 
 ### 6.4 Ocena naruszenia (IOD placówki)
 
-IOD ocenia naruszenie na podstawie karty faktów od Silver Care (wzór 12.3) i wskazówek z sekcji 8. **Każde zdarzenie trafia do rejestru naruszeń placówki** (art. 33 ust. 5 RODO), także wtedy, gdy zgłoszenie do UODO nie jest potrzebne.
+- **IOD zaczyna ocenę od razu**, z informacjami dostępnymi w placówce: które urządzenie, kiedy ostatnio stało w stacji, okoliczności zgubienia, czy urządzenie było zabezpieczone. Karta faktów od Silver Care (wzór 12.3, do 24 h) uzupełnia ocenę, ale ocena na nią nie czeka.
+- **Jeśli zgłoszenie do UODO jest wymagane, placówka składa je z dostępnymi informacjami** w terminie z art. 33 ust. 1, a brakujące informacje uzupełnia później, etapami (art. 33 ust. 4 RODO).
+- **Przy decyzji o zawiadomieniu osób (art. 34) IOD ocenia też dostępność.** Szyfrowanie zwalnia z zawiadomienia tylko co do poufności (art. 34 ust. 3 lit. a). Utrata jedynej kopii niewysłanych notatek może oznaczać wysokie ryzyko dla podopiecznych i wymagać zawiadomienia ich albo ich opiekunów prawnych.
+- Wskazówki są w sekcji 8. **Każde zdarzenie trafia do rejestru naruszeń placówki** (art. 33 ust. 5 RODO), także wtedy, gdy zgłoszenie do UODO nie jest potrzebne.
 
 ### 6.5 Zmiana hasła sieci urządzeń (dział techniczny)
 
@@ -158,7 +165,7 @@ Zgubienie urządzenia z danymi to naruszenie ochrony danych, bo RODO obejmuje ta
 
 | Sytuacja | Poufność | Dostępność | Wskazówka |
 |---|---|---|---|
-| **Urządzenie zabezpieczone** (protokół partii: tryb produkcyjny), zgubione w placówce albo poza nią, bez sygnałów ataku | Dane nieczytelne bez klucza z chipu. Naruszenie poufności raczej nie powoduje ryzyka. | Niewysłane notatki przepadają, a urządzenie mogło mieć ich jedyną kopię. | **Ocena ryzyka przez placówkę z IOD, osobno dla dostępności:** co zawierały niewysłane notatki i czy ich brak może zaszkodzić podopiecznym (np. nieprzekazana informacja o opiece). Brak ryzyka → wpis w rejestrze z uzasadnieniem. Ryzyko → zgłoszenie do UODO (art. 33 ust. 1). Co do poufności zawiadomienie osób zwykle niepotrzebne (art. 34 ust. 3 lit. a). Personel odtwarza ważne informacje z pamięci w aplikacji. |
+| **Urządzenie zabezpieczone** (protokół partii: tryb produkcyjny), zgubione w placówce albo poza nią, bez sygnałów ataku | Dane nieczytelne bez klucza z chipu. Naruszenie poufności raczej nie powoduje ryzyka. | Niewysłane notatki przepadają, a urządzenie mogło mieć ich jedyną kopię. | **Ocena ryzyka przez placówkę z IOD, osobno dla dostępności:** co zawierały niewysłane notatki i czy ich brak może zaszkodzić podopiecznym (np. nieprzekazana informacja o opiece). Brak ryzyka → wpis w rejestrze z uzasadnieniem. Ryzyko → zgłoszenie do UODO (art. 33 ust. 1). Co do poufności zawiadomienie osób zwykle niepotrzebne (art. 34 ust. 3 lit. a). **Co do dostępności art. 34 oceniany osobno:** gdy brak notatek może oznaczać wysokie ryzyko dla podopiecznych, zawiadomienie ich albo opiekunów prawnych jest potrzebne mimo szyfrowania (EDPB 9/2022, pkt 76–83). Personel odtwarza ważne informacje z pamięci w aplikacji. |
 | Urządzenie zabezpieczone, ale **kradzież ukierunkowana albo sygnały ataku** | Ryzyko niskie, wymaga oceny indywidualnej | jak wyżej | Ocena wspólnie z Silver Care. Rozważ zgłoszenie do UODO. |
 | **Urządzenie niezabezpieczone** (tryb testowy, przed zabezpieczeniem albo brak wpisu w protokole partii) | Dane czytelne dla osoby z wiedzą techniczną | jak wyżej | Zgłoszenie do UODO w ciągu 72 h. Ocena wysokiego ryzyka i zawiadomienia podopiecznych albo ich opiekunów prawnych (art. 34): dane o zdrowiu osób szczególnie wrażliwych. |
 | **Urządzenie zniszczone** bez dostępu osób trzecich (pralnia, upadek) | Brak naruszenia poufności | Niewysłane notatki przepadają. | Ocena ryzyka dla dostępności z IOD, jak w pierwszym wierszu. Wpis w rejestrze naruszeń (naruszenie dostępności), a zgłoszenie do UODO, jeśli ocena wykaże ryzyko. |
@@ -166,6 +173,7 @@ Zgubienie urządzenia z danymi to naruszenie ochrony danych, bo RODO obejmuje ta
 
 Uwagi:
 - 72 godziny liczy się od chwili W, gdy placówka ma rozsądną pewność, że doszło do naruszenia (art. 33 ust. 1 RODO, wytyczne EDPB 9/2022, pkt 30–35). W nie musi czekać na formalne stwierdzenie zaginięcia (S): potwierdzone wyniesienie albo kradzież urządzenia z danymi, a także informacja od Silver Care jako podmiotu przetwarzającego, dają tę pewność wcześniej. Dlatego zapisujemy obie godziny, W i S. Zgłoszenie następuje bez zbędnej zwłoki, w miarę możliwości do W + 72 h; zgłoszenie późniejsze wymaga uzasadnienia opóźnienia.
+- **Ocena nie czeka na kartę faktów.** Placówka zaczyna ją od razu, a wymagane zgłoszenie do UODO składa z dostępnymi informacjami i uzupełnia później (art. 33 ust. 4).
 - **Zabezpieczenie urządzenia nie zwalnia z oceny ryzyka.** Szyfrowanie chroni poufność, ale nie dostępność: utrata jedynej kopii danych też może wymagać zgłoszenia (wytyczne EDPB 9/2022, pkt 79). Każda sytuacja z tabeli kończy się więc oceną placówki z IOD i wpisem w rejestrze z jej uzasadnieniem.
 - Krótki czas na szukanie (sekcja 6.1) to ustalanie faktów, które według wytycznych EDPB może poprzedzać W. Nie przedłuża jednak terminu, gdy pewność naruszenia jest już wcześniej.
 - Karta faktów podaje, ile notatek czekało na wysłanie przy ostatnim zgłoszeniu urządzenia w stacji. Liczba notatek nagranych później nie jest znana, zwykle to jedna zmiana. Pozwala to oszacować, ilu podopiecznych mogło dotyczyć zdarzenie.
