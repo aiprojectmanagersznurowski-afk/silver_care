@@ -54,6 +54,8 @@ R('VOICE-DEVICE-RETURN-ALERT', { source: 'SC-ADM-27', domain: 'voice', risk: 'HI
     'Jeden SMS na zmianę i odbiorcę z listą brakujących urządzeń (klucz idempotencji A6)',
     'Brak zgłoszeń wszystkich urządzeń = komunikat o możliwej awarii stacji, nie o zgubieniu',
     'Do 5 numerów potwierdzonych kodem SMS; w logach i audycie identyfikator odbiorcy, nigdy numer',
+    'Numer ma rodzaj: służbowy (domyślny) albo prywatny. Prywatny wymaga osobnego, zapisanego w audycie oświadczenia pracownika o dobrowolnym podaniu numeru (art. 22¹a KP), niezależnego od kodu SMS, który potwierdza tylko dostęp do numeru',
+    'Kierownik placówki usuwa numer od razu na prośbę pracownika, bez udziału Silver Care; ustawienia mówią, że alert dotyczy sprzętu i nie ustanawia dyżuru poza czasem pracy (art. 151⁵ KP)',
     'Błąd dostawcy: ponowienie, potem e-mail do Kierownika placówki; równolegle powiadomienie w aplikacji',
     'Zgłoszenie unieważnionego urządzenia wyzwala A7',
   ] }),
@@ -193,10 +195,10 @@ Status urządzenia w rejestrze: `ACTIVE`, `RESERVE` („w rezerwie”: nie liczo
 
 | Kto | Co | Testy RED |
 |---|---|---|
-| Darek | Migracje: `voice_device_presence`, `device_alert_recipients`, `device_alert_settings`, `device_alert_dispatches`, `device_firmware_releases`, status `RESERVE` | `tests/db`: RLS według macierzy, numery niewidoczne dla `nurse` i bliskich, brak usuwania wydań |
+| Darek | Migracje: `voice_device_presence`, `device_alert_recipients` (z `phone_kind` `WORK`/`PRIVATE` i oświadczeniem dla numeru prywatnego: `private_consent_at`, `private_consent_by`), `device_alert_settings`, `device_alert_dispatches`, `device_firmware_releases`, status `RESERVE` | `tests/db`: RLS według macierzy, numery niewidoczne dla `nurse` i bliskich, brak usuwania wydań, numer prywatny bez oświadczenia odrzucony |
 | Darek | `POST /api/voice/device/checkin` i A7 | test trasy: pola zakazane, unieważnione urządzenie wyzwala A7, `server_time` w każdej odpowiedzi |
 | Darek | Panel rejestru (#326): „W stacji: X z Y”, rezerwa, odnalezione | E2E `@REQ: VOICE-DEVICE-CHECKIN` |
-| Darek | Konfiguracja SMS i zadanie cykliczne A6 | E2E Kierownika placówki, test idempotencji, szablony bez linków |
+| Darek | Konfiguracja SMS i zadanie cykliczne A6 (wymagania z Kodeksu pracy w #359) | E2E Kierownika placówki: numer służbowy domyślnie, prywatny dopiero po oświadczeniu, usunięcie numeru; test idempotencji, szablony bez linków |
 | Darek | Wydania firmware'u: przesłanie, podpis, pierścienie, oferta | test odrzucenia obrazu z innym kluczem |
 | Michał | Firmware: K6 (CHECKIN i CHECKOUT), K3 (oferta, pobranie, autotest, cofnięcie) po nowej kopii `device-protocol.json` | `test_checkin`, `test_fw_update` w silver-care-devices |
 
