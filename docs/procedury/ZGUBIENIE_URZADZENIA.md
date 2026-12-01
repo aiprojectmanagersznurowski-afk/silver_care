@@ -1,6 +1,6 @@
 # Zgubione urządzenie nagrywające: procedura dla placówki i Silver Care
 
-**Wersja:** 1.0 · **Data:** 2026-11-26 · **Status:** 📝 PROPOZYCJA (do review i zatwierdzenia przez IOD)
+**Wersja:** 1.2 · **Data:** 2026-12-01 · **Status:** 📝 PROPOZYCJA (do review i zatwierdzenia przez IOD)
 
 **Dokument bazowy.** Na jego podstawie powstają instrukcje dla klientów, np. „Urządzenie nie wróciło do stacji: co robi kierownik zmiany” albo karta postępowania dla IOD placówki. Treść w [NAWIASACH KWADRATOWYCH] uzupełnia się przy wdrożeniu w konkretnej placówce.
 
@@ -62,11 +62,11 @@ flowchart TD
     D --> E["Unieważnienie urządzenia w panelu"]
     E --> F["Zgłoszenie do Silver Care i IOD placówki"]
     F --> H{"Ocena ryzyka od razu: placówka z IOD, poufność i dostępność (sekcja 8)"}
-    F --> G["Silver Care: karta faktów w ciągu 24 h"]
+    F --> G["Silver Care: karta faktów v1 w ciągu 24 h zegarowych"]
     G -.->|uzupełnienie oceny i zgłoszenia, art. 33 ust. 4| H
     H -->|ryzyko| J["Zgłoszenie do UODO z dostępnymi informacjami, bez zbędnej zwłoki, w miarę możliwości do W + 72 h"]
+    H -->|wysokie ryzyko dla osób| N["Zawiadomienie podopiecznych albo opiekunów prawnych (art. 34) bez zbędnej zwłoki, równolegle do zgłoszenia do UODO, także przy utracie jedynej kopii notatek"]
     H -->|brak ryzyka| I["Wpis w rejestrze naruszeń z uzasadnieniem oceny"]
-    J -->|wysokie ryzyko dla osób| N["Także zawiadomienie podopiecznych albo opiekunów prawnych (art. 34), również przy utracie jedynej kopii notatek"]
     J --> I
     N --> I
     I --> K["Hasło sieci, urządzenie zastępcze, wnioski"]
@@ -75,18 +75,22 @@ flowchart TD
 | Kiedy | Kto | Co |
 |---|---|---|
 | **T0:** SMS albo zgłoszenie | kierownik zmiany | rozpoczyna szukanie (6.1) |
-| do końca bieżącej zmiany, najpóźniej 12 h od T0 | kierownik zmiany | szuka i przekazuje wynik Kierownikowi placówki |
+| do końca bieżącej zmiany, najpóźniej 12 h od T0 | kierownik zmiany | szuka i przekazuje wynik Kierownikowi placówki. **Szukanie nie wstrzymuje 72 h z art. 33 ust. 1:** jeśli W nastąpiło wcześniej, termin biegnie od W |
 | **W:** rozsądna pewność naruszenia | kierownik zmiany albo Kierownik placówki, kto pierwszy | zapisuje datę i godzinę; **od tej chwili biegnie 72 h z art. 33 ust. 1 RODO**. W może nastąpić przed S, np. przy potwierdzonym wyniesieniu albo kradzieży urządzenia z danymi albo po informacji od Silver Care (7.5). Chwilę W ustala się według faktów, także później i wstecz |
 | **S:** stwierdzenie zaginięcia | Kierownik placówki | zapisuje datę i godzinę; od S liczą się terminy operacyjne poniżej. Jeśli W nie zapisano wcześniej, **ustala i zapisuje faktyczną chwilę W** (6.2). Brak wcześniejszego zapisu nie oznacza, że W = S |
 | S + 1 h | Kierownik placówki | unieważnia urządzenie w panelu |
 | S + 4 h | Kierownik placówki | zgłasza sprawę do Silver Care i IOD placówki |
-| zgłoszenie + 4 h robocze | Silver Care | potwierdza przyjęcie zgłoszenia |
-| zgłoszenie + 24 h | Silver Care | przekazuje kartę faktów |
+| zgłoszenie + 4 h zegarowe | Silver Care | potwierdza przyjęcie zgłoszenia, także w nocy i w weekend (7.1) |
+| wykrycie przez Silver Care + 4 h zegarowe | Silver Care | informuje placówkę, gdy to Silver Care pierwsze zauważy naruszenie (7.5, art. 33 ust. 2) |
+| zgłoszenie + 24 h zegarowe | Silver Care | przekazuje kartę faktów v1, potem aktualizacje etapami (art. 33 ust. 4) |
 | od razu po S (albo po W, jeśli wcześniej) | IOD placówki i placówka | rozpoczęcie oceny z informacjami dostępnymi w placówce, bez czekania na kartę faktów (6.4) |
 | bez zbędnej zwłoki, w miarę możliwości do W + 72 h | IOD placówki i placówka | ocena ryzyka dla poufności i dostępności (sekcja 8); zgłoszenie do UODO, jeśli wynik oceny tego wymaga, a zgłoszenie po 72 h z uzasadnieniem opóźnienia (art. 33 ust. 1); wpis w rejestrze zawsze |
+| bez zbędnej zwłoki po stwierdzeniu wysokiego ryzyka | placówka | zawiadomienie podopiecznych albo opiekunów prawnych (art. 34), równolegle do zgłoszenia do UODO i bez czekania na nie (6.4) |
 | S + 7 dni | placówka i Silver Care | zamknięcie: hasło sieci, urządzenie zastępcze, wnioski |
 
-Terminy są rekomendacją do wpisania w umowie powierzenia [nr umowy, załącznik o incydentach].
+Terminy są rekomendacją do wpisania w umowie powierzenia [nr umowy, załącznik o incydentach]. Terminy Silver Care liczą się w godzinach zegarowych: zdarzenie w piątek wieczorem nie czeka do poniedziałku.
+
+**T0, W i S to trzy różne chwile.** T0 uruchamia szukanie, S zamyka je formalnie, a 72 h z art. 33 ust. 1 biegnie od W. Do 12 godzin szukania to ustalanie faktów, które może poprzedzać W, ale nie przesuwa W, gdy pewność naruszenia była wcześniej (sekcja 8).
 
 **Przy kradzieży albo podejrzeniu celowego zabrania urządzenia:** unieważnij je od razu, bez czekania na koniec szukania.
 
@@ -130,6 +134,7 @@ Wyślij zgłoszenie według wzoru 12.2. **Nie wpisuj treści notatek ani danych 
 
 - **IOD zaczyna ocenę od razu**, z informacjami dostępnymi w placówce: które urządzenie, kiedy ostatnio stało w stacji, okoliczności zgubienia, czy urządzenie było zabezpieczone. Karta faktów od Silver Care (wzór 12.3, do 24 h) uzupełnia ocenę, ale ocena na nią nie czeka.
 - **Jeśli zgłoszenie do UODO jest wymagane, placówka składa je z dostępnymi informacjami** w terminie z art. 33 ust. 1, a brakujące informacje uzupełnia później, etapami (art. 33 ust. 4 RODO).
+- **Zawiadomienie osób (art. 34) nie czeka na zgłoszenie do UODO.** Gdy ocena wykaże wysokie ryzyko dla podopiecznych, placówka zawiadamia ich albo ich opiekunów prawnych bez zbędnej zwłoki od tej chwili, równolegle do zgłoszenia do UODO. Opóźnienie zgłoszenia nie opóźnia zawiadomienia osób.
 - **Przy decyzji o zawiadomieniu osób (art. 34) IOD ocenia też dostępność.** Szyfrowanie zwalnia z zawiadomienia tylko co do poufności (art. 34 ust. 3 lit. a). Utrata jedynej kopii niewysłanych notatek może oznaczać wysokie ryzyko dla podopiecznych i wymagać zawiadomienia ich albo ich opiekunów prawnych.
 - Wskazówki są w sekcji 8. **Każde zdarzenie trafia do rejestru naruszeń placówki** (art. 33 ust. 5 RODO), także wtedy, gdy zgłoszenie do UODO nie jest potrzebne.
 
@@ -150,11 +155,11 @@ Personel nagrywa notatki w aplikacji Silver Care na telefonie służbowym, z wyb
 
 ## 7. Kroki Silver Care
 
-1. **Przyjęcie zgłoszenia.** Silver Care potwierdza je w ciągu 4 godzin roboczych i nadaje numer. Sprawdza, czy urządzenie jest unieważnione; jeśli nie, od razu przypomina o tym placówce.
-2. **Karta faktów w ciągu 24 godzin** (wzór 12.3). Dane pochodzą z rejestru urządzeń, protokołu partii i `audit_logs`. Silver Care nie zna treści niewysłanych notatek. Nie zna ich nikt poza autorem.
+1. **Przyjęcie zgłoszenia.** Silver Care potwierdza je bez zbędnej zwłoki, najpóźniej w ciągu 4 godzin zegarowych, także w nocy i w weekend, i nadaje numer. Sprawdza, czy urządzenie jest unieważnione; jeśli nie, od razu przypomina o tym placówce.
+2. **Karta faktów v1 w ciągu 24 godzin zegarowych** (wzór 12.3), a później aktualizacje etapami, gdy pojawiają się nowe fakty (art. 33 ust. 4). Dane pochodzą z rejestru urządzeń, protokołu partii i `audit_logs`. Silver Care nie zna treści niewysłanych notatek. Nie zna ich nikt poza autorem.
 3. **Obserwacja przez 90 dni.** Każda próba połączenia unieważnionym urządzeniem trafia do Kierownika placówki (powiadomienie w aplikacji i e-mail). Silver Care informuje też placówkę bezpośrednio.
 4. **Ocena incydentu bezpieczeństwa.** Zgubienie samo w sobie nie jest podatnością. Sygnały ataku ukierunkowanego to: kilka urządzeń naraz, próby użycia tokenu, ślady otwierania obudowy, zgłoszenie od osoby trzeciej. Wtedy Silver Care analizuje zdarzenie. Jeśli wykryje aktywnie wykorzystywaną podatność albo poważny incydent, zgłasza go przez platformę ENISA w ciągu 24 h (CRA art. 14, jeśli Silver Care jest producentem urządzenia).
-5. **Obowiązek podmiotu przetwarzającego.** Jeśli Silver Care pierwsze zauważy naruszenie, np. próbę połączenia unieważnionym urządzeniem albo urządzenie, które długo nie wraca, informuje placówkę bez zbędnej zwłoki (art. 33 ust. 2 RODO).
+5. **Obowiązek podmiotu przetwarzającego.** Jeśli Silver Care pierwsze zauważy naruszenie, np. próbę połączenia unieważnionym urządzeniem albo urządzenie, które długo nie wraca, informuje placówkę bez zbędnej zwłoki, najpóźniej w ciągu 4 godzin zegarowych od wykrycia (art. 33 ust. 2 RODO). Wstępna informacja nie czeka na kartę faktów.
 6. **Wewnętrzny rejestr incydentów Silver Care.** Wpis obejmuje datę, placówkę, urządzenie, tryb zabezpieczeń, przebieg i wnioski. Bez treści notatek i bez danych podopiecznych.
 7. **Urządzenie zastępcze.** Rejestracja, konfiguracja przez USB, wpis w protokole partii i dostawa w ciągu [N dni roboczych].
 8. **Wnioski.** Raz na kwartał Silver Care przegląda zdarzenia ze wszystkich placówek: ile ich było, jakie miały przyczyny (pralnia, wyniesienie, kradzież) i co poprawić (klips, smycz, uchwyt).
@@ -241,13 +246,17 @@ Osoba kontaktowa: [imię i nazwisko, telefon]
 | Numer zgłoszenia | [SC-INC-…] |
 | Urządzenie | etykieta, numer z obudowy |
 | Wersja firmware'u | [wersja] |
-| Tryb zabezpieczeń | produkcyjny (szyfrowanie XTS-AES-256, Secure Boot V2), z datą i osobą z protokołu partii / testowy / brak |
+| Tryb zabezpieczeń | produkcyjny (szyfrowanie XTS-AES-256, Secure Boot V2) / testowy / brak; ID protokołu partii, data i osoba |
+| Interfejsy odczytu i debugowania | potwierdzenie z protokołu partii: JTAG wyłączony, odczyt pamięci przez USB zablokowany (tryb Secure Download) |
 | Unieważnienie | data i godzina, kto |
 | Ostatnie zgłoszenie w stacji | data i godzina |
-| Ostatni udany zrzut nagrań | data i godzina, liczba przyjętych nagrań |
+| Ostatni udany zrzut nagrań | data i godzina (`last_successful_upload_at`), liczba przyjętych nagrań |
+| Okno danych zagrożonych | od ostatniego udanego zrzutu do wykrycia braku urządzenia: [od, do]. Notatki z tego okna mogą być na urządzeniu |
+| Kategorie danych | notatki głosowe personelu, które mogą zawierać dane o zdrowiu podopiecznych (art. 9); głos personelu; możliwy głos osób trzecich w tle (podopieczni, odwiedzający) |
 | Notatki czekające na wysłanie przy ostatnim zgłoszeniu | [liczba] (notatki nagrane później: nieznane) |
 | Próby połączenia po unieważnieniu | brak / [daty] |
-| Ocena techniczna | czy dane są czytelne bez klucza z chipu, sygnały ataku |
+| Ocena techniczna: poufność | czy dane są czytelne bez klucza z chipu; sygnały ataku. Znane ataki fizyczne na układy ESP32 (biuletyny bezpieczeństwa Espressif o wstrzykiwaniu błędów: EMFI, voltage fault injection) wymagają specjalistycznego sprzętu laboratoryjnego i fizycznego dostępu do układu. Karta podaje, czy biuletyn dotyczy ESP32-S3 i wersji w urządzeniu. Nie twierdzimy, że szyfrowania nie da się złamać |
+| Ocena techniczna: dostępność | czy niewysłane notatki miały kopię gdzie indziej (zwykle nie); szacunek liczby notatek z okna danych zagrożonych |
 | Rekomendacja Silver Care | [ocena techniczna dla poufności; dla dostępności: ile notatek czekało na wysłanie] — ocenę ryzyka i decyzję o zgłoszeniu do UODO podejmuje placówka z IOD |
 
 ### 12.4 Wpis do rejestru naruszeń placówki
@@ -258,7 +267,7 @@ Osoba kontaktowa: [imię i nazwisko, telefon]
 | Data stwierdzenia zaginięcia (S) | [data, godzina] |
 | Data zgłoszenia do UODO i uzasadnienie opóźnienia | [data, godzina; uzasadnienie, jeśli po W + 72 h] / nie dotyczy |
 | Opis | zaginięcie / kradzież / zniszczenie urządzenia nagrywającego [etykieta] |
-| Kategorie danych | notatki głosowe personelu, które mogą zawierać dane o zdrowiu podopiecznych (art. 9); głos personelu |
+| Kategorie danych | notatki głosowe personelu, które mogą zawierać dane o zdrowiu podopiecznych (art. 9); głos personelu; możliwy głos osób trzecich w tle (podopieczni, odwiedzający) |
 | Przybliżona liczba osób | podopieczni objęci notatkami zmiany [szacunek z karty faktów] |
 | Zabezpieczenia | szyfrowanie AES-256 z kluczem w chipie, Secure Boot, unieważnienie [godzina] |
 | Ocena ryzyka | [według sekcji 8: osobno poufność i dostępność, z uzasadnieniem] |
@@ -283,3 +292,4 @@ Osoba kontaktowa: [imię i nazwisko, telefon]
 |---|---|---|
 | 1.0 | 2026-11-26 | Pierwsza wersja (propozycja) |
 | 1.1 | 2026-11-27 | Po review #347: rozdzielenie W (rozsądna pewność naruszenia, start 72 h z art. 33 ust. 1) od S (formalne stwierdzenie zaginięcia, terminy operacyjne) w diagramie, tabeli, 6.2, sekcji 8 i wzorach 12.2 i 12.4 |
+| 1.2 | 2026-12-01 | Po review #347 i analizie prawnej #348 (#360, P4): zawiadomienie osób (art. 34) równolegle do zgłoszenia do UODO; terminy Silver Care w godzinach zegarowych (4 h przyjęcie i informacja, 24 h karta faktów v1, aktualizacje etapami); szukanie nie wstrzymuje 72 h; karta faktów z oknem danych zagrożonych, poufnością i dostępnością osobno, ID protokołu partii, interfejsami debugowania i formułą o atakach fizycznych; głos osób trzecich w kategoriach danych |
