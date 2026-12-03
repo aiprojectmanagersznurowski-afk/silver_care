@@ -110,3 +110,44 @@ test('@REQ: SEC-MFA-STAFF - konto testowe wchodzi do audytu i kolejki głosowej 
     await sql.end()
   }
 })
+
+
+test('@REQ: SEC-MFA-STAFF - profil rozróżnia konfigurację, aktywną sesję i potwierdzanie TOTP', async ({ page, context }) => {
+  const url = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL!)
+  if (!['127.0.0.1', 'localhost'].includes(url.hostname)) throw new Error('Tests require local Supabase')
+  const admin = createClient(url.toString(), process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+  const email = `profile-mfa-${randomUUID()}@example.test`
+  const password = `Test-${randomUUID()}!`
+  const { data: { user }, error } = await admin.auth.admin.createUser({
+    email, password, email_confirm: true, app_metadata: { role: 'super_admin' },
+  })
+  if (!user || error) throw new Error('Cannot create profile MFA test account')
+
+  const login = new LoginPage(page)
+  const mfa = new StaffMfaPage(page)
+  const signIn = async () => {
+    await login.goto()
+    await login.revealForm()
+    await login.emailInput.pressSequentially(email)
+    await login.fillPassword(password)
+    await login.submit()
+    await page.waitForURL(/\/(?:admin|login\/mfa)(?:[/?]|$)/)
+  }
+
+  try {
+    await signIn()
+    await mfa.openProfile()
+    await mfa.expectProfileMfa('setup')
+    await mfa.enrollTotp()
+    await mfa.expectProfileMfa('active')
+
+    await context.clearCookies()
+    await signIn()
+    await mfa.openProfile()
+    await mfa.expectProfileMfa('verify')
+  } finally {
+    await admin.auth.admin.deleteUser(user.id)
+  }
+})
