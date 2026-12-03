@@ -9,6 +9,15 @@ import { test, expect } from '../fixtures/base-test';
  */
 
 test.describe('Rola: Org Admin (Administrator Placówki)', () => {
+  test('@REQ: NUR-TASKS - kierownik placówki otwiera zadania zmiany z menu', async ({ loginPage, adminDashboardPage, page }) => {
+    await loginPage.loginAs('org_admin');
+
+    await adminDashboardPage.shiftTasksLink.click();
+
+    await expect(page).toHaveURL(/\/staff\/shift-tasks$/);
+    await expect(page.getByRole('heading', { name: 'Zadania zmiany', level: 1 })).toBeVisible();
+  });
+
   test('@REQ: ADM-FACILITY-OCCUPANCY - Org Admin loguje się i widzi KPI placówki oraz strukturę pokoi', async ({ loginPage, adminDashboardPage, page }) => {
     await loginPage.loginAs('org_admin');
 
