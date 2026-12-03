@@ -1,6 +1,6 @@
 # Podatności i incydenty bezpieczeństwa produktu: zgłoszenia z CRA
 
-**Wersja:** 1.0 · **Data:** 2026-12-02 · **Status:** 📝 PROPOZYCJA (do review; zakres CRA do potwierdzenia z kancelarią w #362)
+**Wersja:** 1.1 · **Data:** 2026-12-03 · **Status:** 📝 PROPOZYCJA (do review; zakres CRA do potwierdzenia z kancelarią w #362)
 
 **Powiązane:**
 - analiza prawna: #348 (komentarz Darka, pkt 4), zatwierdzenie: #362, to zadanie: #363;
@@ -21,8 +21,10 @@
 | Zgłaszamy przez platformę ENISA | Nie zgłaszamy do CSIRT (ale obsługujemy) |
 |---|---|
 | **Aktywnie wykorzystywana podatność** (art. 3 pkt 42): są wiarygodne dowody, że ktoś wykorzystał ją w złym zamiarze bez zgody właściciela systemu | Podatność znaleziona przez nas albo zgłoszona przez badacza, bez dowodu wykorzystania: naprawiamy i ujawniamy według sekcji 6 (zgłoszenie dobrowolne z art. 15 jest możliwe) |
-| **Poważny incydent** (art. 14 ust. 5): wpływa albo może wpłynąć na ochronę dostępności, autentyczności, integralności lub poufności danych albo funkcji urządzenia, lub prowadzi do uruchomienia złośliwego kodu na urządzeniu albo w sieci placówki | Zgubienie albo kradzież pojedynczego urządzenia bez śladów ataku: procedura `ZGUBIENIE_URZADZENIA.md` |
-| | Awaria, błąd albo przerwa w działaniu bez udziału atakującego |
+| **Poważny incydent** (art. 14 ust. 5): wpływa albo może wpłynąć na zdolność produktu do ochrony dostępności, autentyczności, integralności lub poufności wrażliwych albo ważnych danych lub funkcji, albo doprowadził lub może doprowadzić do wprowadzenia lub uruchomienia złośliwego kodu na urządzeniu albo w sieci placówki. Wystarczy taka możliwość, bez potwierdzenia, że kod został uruchomiony. Udział atakującego nie jest warunkiem | Zgubienie albo kradzież pojedynczego urządzenia, które po ocenie według ust. 5 nie zagraża ochronie danych ani funkcji: procedura `ZGUBIENIE_URZADZENIA.md` |
+| | Awaria, błąd albo przerwa w działaniu, które po ocenie według ust. 5 nie wpływają na ochronę dostępności, autentyczności, integralności ani poufności ważnych danych lub funkcji |
+
+**Awarii i zaginięć nie wyłączamy z góry.** Każde takie zdarzenie oceniamy według kryteriów art. 14 ust. 5, zanim zdecydujemy, że nie zgłaszamy. Ocenę i jej uzasadnienie zapisujemy w rejestrze. Przykład: błąd w wydaniu, który na wszystkich urządzeniach blokuje wysyłkę nagrań, może być poważnym incydentem bez żadnego atakującego.
 
 **Przykłady zdarzeń zgłaszanych w naszym produkcie:**
 - wyciek albo użycie klucza podpisu firmware'u (Secure Boot) poza procesem wydania;
@@ -36,6 +38,7 @@
 
 | Etap | Aktywnie wykorzystywana podatność (art. 14 ust. 2) | Poważny incydent (art. 14 ust. 4) |
 |---|---|---|
+| Kiedy wysłać | **bez zbędnej zwłoki**, gdy tylko mamy informacje potrzebne do danego etapu; 24 h i 72 h to granice, a nie czas do wykorzystania | jak obok |
 | Wczesne ostrzeżenie | ≤ 24 h od T0: co wiemy, w których państwach są nasze urządzenia | ≤ 24 h od T0: jak wyżej oraz czy podejrzewamy działanie bezprawne lub złośliwe |
 | Zgłoszenie | ≤ 72 h od T0: produkt, charakter podatności i jej wykorzystania, co zrobiliśmy, co może zrobić placówka, jak wrażliwe są przekazane informacje | ≤ 72 h od T0: charakter incydentu, wstępna ocena, co zrobiliśmy, co może zrobić placówka, jak wrażliwe są informacje |
 | Raport końcowy | ≤ 14 dni od udostępnienia poprawki albo środka zaradczego: opis i waga, informacje o sprawcy, jeśli są, szczegóły aktualizacji | ≤ 1 miesiąc od zgłoszenia 72 h: opis i waga, rodzaj zagrożenia albo przyczyna, środki wdrożone i w toku |
@@ -71,7 +74,11 @@ Decyzję o zgłoszeniu podejmują wspólnie Michał i Darek. Jeśli drugiej osob
 
    Wszystko zapisujemy w rejestrze z godziną.
 4. **Zgłoszenia ENISA** według tabeli z sekcji 3.
-5. **Informacja dla placówek** (art. 14 ust. 8). Wszystkie placówki, których urządzeń dotyczy zdarzenie, a gdy to zasadne wszystkie placówki, dostają informację o zdarzeniu i o tym, co mogą zrobić (wzór 9.2), najpóźniej razem ze zgłoszeniem 72 h. Wersja czytelna maszynowo: poradnik w formacie CSAF 2.0 (do przygotowania, sekcja 8).
+5. **Informacja dla placówek** (art. 14 ust. 8), równolegle do kroku 4, a nie po nim:
+   - Dostają ją placówki, których urządzeń dotyczy zdarzenie. Gdy to zasadne, dostają ją wszystkie placówki.
+   - **Wstępny komunikat** wysyłamy, gdy tylko rozpoznamy zdarzenie. Nie czekamy na zgłoszenie 72 h, zwłaszcza gdy placówka może od razu coś zrobić, np. odłożyć urządzenia do stacji albo zmienić hasło sieci urządzeń (wzór 9.2).
+   - **Aktualizacje** wysyłamy, gdy pojawią się nowe ustalenia albo poprawka.
+   - Wersja czytelna maszynowo: poradnik w formacie CSAF 2.0 (do przygotowania, sekcja 8).
 6. **Poprawka.** Podpisane wydanie OTA z SBOM i notą zmian, bezpłatnie i bez zbędnej zwłoki (zał. I cz. II pkt 7–8). Datę udostępnienia zapisujemy, bo od niej biegnie 14 dni na raport końcowy dla podatności.
 7. **Zamknięcie.** Raport końcowy w platformie ENISA, publikacja poradnika (sekcja 6), przegląd po zdarzeniu i zmiany w tej procedurze.
 
@@ -145,3 +152,4 @@ Te kroki wykonuje człowiek, nie agent:
 | Wersja | Data | Zmiana |
 |---|---|---|
 | 1.0 | 2026-12-02 | Pierwsza wersja (#363), na podstawie #348 pkt 4 |
+| 1.1 | 2026-12-03 | Review #364: awarie i zaginięcia oceniane według art. 14 ust. 5, zgłoszenia bez zbędnej zwłoki przed upływem 24 h i 72 h, informacja dla placówek równolegle do zgłoszeń |
