@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { detectSupportedAudioFormat } from '@/lib/voice-helpers'
+import { useGeneralVoiceRecordingRequest } from './useGeneralVoiceRecordingRequest'
 import {
   generateClientUuid,
   enqueueOfflineVoiceItem,
@@ -12,6 +13,7 @@ import {
   type VoiceQueuePurpose,
   type ResidentCaptureSyncState,
 } from '@/lib/voice-offline-queue'
+export { GENERAL_VOICE_BOARD_HREF, requestGeneralVoiceRecording } from './useGeneralVoiceRecordingRequest'
 
 export type VoiceRecorderState = 'idle' | 'recording' | 'transcribing' | 'queued' | 'error'
 
@@ -38,6 +40,7 @@ export function useVoiceRecorder(options: UseVoiceRecorderOptions = {}) {
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
+  const pendingStartRef = useRef<symbol | null>(null)
   const audioChunksRef = useRef<Blob[]>([])
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const cancelledRef = useRef(false)
@@ -54,6 +57,7 @@ export function useVoiceRecorder(options: UseVoiceRecorderOptions = {}) {
 
   useEffect(() => {
     return () => {
+      pendingStartRef.current = null
       cleanup()
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
         try { mediaRecorderRef.current.stop() } catch {}
@@ -80,12 +84,14 @@ export function useVoiceRecorder(options: UseVoiceRecorderOptions = {}) {
   }, [onSuccess, purpose])
 
   const reset = useCallback(() => {
+    pendingStartRef.current = null
     cleanup()
     audioChunksRef.current = []
     setState('idle'); setError(null); setDuration(0); setFallbackAudioBlob(null); cancelledRef.current = false
   }, [cleanup])
 
   const cancelRecording = useCallback(() => {
+    pendingStartRef.current = null
     cancelledRef.current = true; cleanup()
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
       try { mediaRecorderRef.current.stop() } catch {}
@@ -180,16 +186,22 @@ export function useVoiceRecorder(options: UseVoiceRecorderOptions = {}) {
     await sendAudio(blob, ext)
   }, [fallbackAudioBlob, sendAudio])
 
-  const startRecording = useCallback(async () => {
+  const beginRecording = useCallback(async (automatic = false) => {
+    if (pendingStartRef.current || mediaRecorderRef.current?.state === 'recording') return
     if (typeof window === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       const msg = 'Twoja przeglądarka nie wspiera nagrywania dźwięku.'
       setError(msg); setState('error'); onError?.(msg); return
     }
     reset()
-    clientUuidRef.current = generateClientUuid()
+    const request = Symbol()
+    pendingStartRef.current = request
     try {
       const format = detectSupportedAudioFormat()
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      if (pendingStartRef.current !== request) {
+        stream.getTracks().forEach((track) => track.stop())
+        return
+      }
       streamRef.current = stream
       const recorder = format.mimeType ? new MediaRecorder(stream, { mimeType: format.mimeType }) : new MediaRecorder(stream)
       mediaRecorderRef.current = recorder; audioChunksRef.current = []; cancelledRef.current = false
@@ -209,21 +221,27 @@ export function useVoiceRecorder(options: UseVoiceRecorderOptions = {}) {
         await sendAudio(audioBlob, format.ext)
       }
       recordedAtRef.current = Date.now()
+      clientUuidRef.current = generateClientUuid()
       recorder.start(1000); setState('recording'); setDuration(0)
       timerRef.current = setInterval(() => setDuration((prev) => prev + 1), 1000)
-    } catch {
+    } catch (error) {
+      if (pendingStartRef.current !== request) return
       cleanup()
+      if (automatic && error instanceof DOMException && error.name === 'NotAllowedError') return
       const msg = 'Brak dostępu do mikrofonu. Upewnij się, że przyznano uprawnienia.'
       setError(msg); setState('error'); onError?.(msg)
+    } finally {
+      if (pendingStartRef.current === request) pendingStartRef.current = null
     }
   }, [reset, cleanup, sendAudio, onError])
 
+  useGeneralVoiceRecordingRequest(purpose === 'general_note', beginRecording)
+  const startRecording = useCallback(() => beginRecording(), [beginRecording])
   const stopRecording = useCallback(() => {
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
       try { mediaRecorderRef.current.stop() } catch {}
     }
   }, [])
-
   return {
     state, isRecording: state === 'recording', isTranscribing: state === 'transcribing',
     isQueued: state === 'queued', duration, error, fallbackAudioBlob,
