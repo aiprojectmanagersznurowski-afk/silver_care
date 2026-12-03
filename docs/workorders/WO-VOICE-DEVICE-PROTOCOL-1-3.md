@@ -21,7 +21,7 @@ node tools/sc-contract-window.mjs open VOICE-DEVICE-CHECKIN
 
 1. `requirements.contract.mjs`: 4 nowe wymagania i zmiana `source` w `VOICE-DEVICE-REGISTRY`.
 2. `integration.contract.mjs`: `DEVICE_INGEST_PROTOCOL` 1.3.0, `DEVICE_AUTH.grants`, nowe `DEVICE_SECURITY`, SMSAPI w `PROVIDERS`.
-3. `notifications.contract.mjs`: A6, A7 i odbiorca spoza profili.
+3. `notifications.contract.mjs`: A6 (SMS), A7 (unieważnione urządzenie), A8 (powiadomienie w aplikacji) i odbiorca spoza profili.
 4. `roles.contract.mjs`: 4 nowe zasoby.
 5. `voice.contract.mjs`: status urządzenia „w rezerwie”.
 6. Generowanie (`packages/contracts/src/generated/`), `verify.sh --full`, potem nowa kopia `device-protocol.json` w silver-care-devices (`check-protocol` przechodzi dopiero wtedy).
@@ -48,15 +48,16 @@ R('VOICE-DEVICE-CHECKIN', { source: 'SC-ADM-27', domain: 'voice',
     'Zgłoszenie nie wskazuje osoby i nie trafia do zestawień o pracownikach',
   ] }),
 R('VOICE-DEVICE-RETURN-ALERT', { source: 'SC-ADM-27', domain: 'voice', risk: 'HIGH',
-  statement: 'Gdy aktywne urządzenie nie wróciło do stacji po zmianie, Kierownik placówki i wskazane numery dostają SMS (A6) z etykietami urządzeń, bez danych osobowych i bez linku.',
+  statement: 'Gdy aktywne urządzenie nie wróciło do stacji po zmianie, alert z etykietami urządzeń trafia SMS-em na wskazane numery (A6) i w aplikacji do Kierownika placówki (A8). Treść alertu nie zawiera danych osobowych ani linku.',
   acceptance: [
     'Sprawdzenie po każdej zmianie z shift_definitions w Europe/Warsaw, z opóźnieniem 30–180 min (domyślnie 60)',
-    'Jeden SMS na zmianę i odbiorcę z listą brakujących urządzeń (klucz idempotencji A6)',
+    'Jeden SMS na zmianę i odbiorcę z listą brakujących urządzeń (klucz idempotencji A6). Jeden alert w aplikacji na zmianę i profil Kierownika placówki (klucz idempotencji A8)',
     'Brak zgłoszeń wszystkich urządzeń = komunikat o możliwej awarii stacji, nie o zgubieniu',
-    'Do 5 numerów potwierdzonych kodem SMS; w logach i audycie identyfikator odbiorcy, nigdy numer',
+    'Do 5 numerów potwierdzonych kodem SMS, w tym służbowy numer Kierownika placówki, jeśli został skonfigurowany; w logach i audycie identyfikator odbiorcy, nigdy numer',
     'Numer ma rodzaj: służbowy (domyślny) albo prywatny. Prywatny wymaga osobnego, zapisanego w audycie oświadczenia pracownika o dobrowolnym podaniu numeru (art. 22¹a KP), niezależnego od kodu SMS, który potwierdza tylko dostęp do numeru',
     'Kierownik placówki usuwa numer od razu na prośbę pracownika, bez udziału Silver Care; ustawienia mówią, że alert dotyczy sprzętu i nie ustanawia dyżuru poza czasem pracy (art. 151⁵ KP)',
-    'Błąd dostawcy: ponowienie, potem e-mail do Kierownika placówki; równolegle powiadomienie w aplikacji',
+    'Kolejka A6 przechowuje identyfikator odbiorcy. Bezpośrednio przed każdą próbą wysłania, również ponowieniem, serwer pobiera aktualny numer aktywnego i potwierdzonego odbiorcy. Usunięcie numeru lub wycofanie oświadczenia dla numeru prywatnego kończy zadanie bez wysłania SMS-a',
+    'Błąd dostawcy: ponowienie A6, potem e-mail do Kierownika placówki; powiadomienie A8 trafia do aplikacji niezależnie od wyniku A6',
     'Zgłoszenie unieważnionego urządzenia wyzwala A7',
   ] }),
 R('VOICE-DEVICE-FIRMWARE-UPDATE', { source: 'SC-NUR-17/AC11', domain: 'voice', risk: 'HIGH',
@@ -148,11 +149,11 @@ export const DEVICE_SECURITY = {
 
 ### 2.4 `PROVIDERS`: SMSAPI
 
-SMSAPI już dziś wysyła SMS-y z `api/cron/process-outbox`, ale nie ma go ani w `PROVIDERS`, ani w rejestrze podmiotów przetwarzających (luka z #345 F3).
+SMSAPI już dziś wysyła SMS-y z `api/cron/process-outbox`, ale nie ma go ani w `PROVIDERS`, ani w rejestrze podmiotów przetwarzających. Wpis do `PROVIDERS` czeka na potwierdzenie lokalizacji przetwarzania i umowy powierzenia w #345 F3. Poniższe dwa pola uzupełniamy danymi z F3 przed wprowadzeniem wpisu.
 
 ```js
-{ id: 'SMSAPI', kind: 'SMS', status: 'ACTIVE', region: 'EU_POLAND', auth: 'API_KEY',
-  desc: 'Bramka SMS (powiadomienia do bliskich F1, alert A6). Treść bez danych osobowych i bez linków w A6. Umowa powierzenia: [nr]. Wykaz integratorów UKE.' },
+{ id: 'SMSAPI', kind: 'SMS', status: 'ACTIVE', region: '<region potwierdzony w F3>', auth: 'API_KEY',
+  desc: 'Bramka SMS (powiadomienia do bliskich F1, alert A6). Treść bez danych osobowych i bez linków w A6. Umowa powierzenia: <identyfikator potwierdzony w F3>. Wykaz integratorów UKE.' },
 ```
 
 ## 3. `notifications.contract.mjs`
@@ -160,20 +161,25 @@ SMSAPI już dziś wysyła SMS-y z `api/cron/process-outbox`, ale nie ma go ani w
 ```js
 export const RECIPIENTS = ['LEGAL_GUARDIAN', 'FAMILY', 'NURSE', 'ORG_ADMIN', 'SUPER_ADMIN', 'DEVICE_ALERT_RECIPIENT'];
 
-{ id: 'A6', domain: 'ADMIN', trigger: 'voice_device_not_returned', channels: ['SMS', 'IN_APP'], recipient: 'DEVICE_ALERT_RECIPIENT',
+{ id: 'A6', domain: 'ADMIN', trigger: 'voice_device_not_returned', channels: ['SMS'], recipient: 'DEVICE_ALERT_RECIPIENT',
   vars: ['device_labels', 'shift_name', 'shift_end_time', 'all_missing'], containsPersonalData: false,
   templateKey: 'admin.device_not_returned', req: ['VOICE-DEVICE-RETURN-ALERT'], status: 'PLANNED',
-  note: 'Alert o sprzęcie, nie o osobie. Bez linku (ochrona przed smishingiem). Gdy all_missing: komunikat o możliwej awarii stacji. IN_APP do ORG_ADMIN równolegle.' },
+  note: 'Alert o sprzęcie, bez linku. Gdy all_missing: komunikat o możliwej awarii stacji.' },
 { id: 'A7', domain: 'ADMIN', trigger: 'voice_device_revoked_seen', channels: ['IN_APP', 'EMAIL'], recipient: 'ORG_ADMIN',
   vars: ['device_label', 'seen_at'], containsPersonalData: false, templateKey: 'admin.device_revoked_seen',
   req: ['VOICE-DEVICE-RETURN-ALERT'], status: 'PLANNED',
   note: 'Unieważnione urządzenie zgłosiło się w stacji: odnalezienie albo próba nadużycia.' },
+{ id: 'A8', domain: 'ADMIN', trigger: 'voice_device_not_returned', channels: ['IN_APP'], recipient: 'ORG_ADMIN',
+  vars: ['device_labels', 'shift_name', 'shift_end_time', 'all_missing'], containsPersonalData: false,
+  templateKey: 'admin.device_not_returned', req: ['VOICE-DEVICE-RETURN-ALERT'], status: 'PLANNED',
+  note: 'Alert o sprzęcie w panelu Kierownika placówki, również bez aktywnych odbiorców SMS. Gdy all_missing: komunikat o możliwej awarii stacji.' },
 ```
 
-`QUEUE_POLICY` dostaje klucz idempotencji dla odbiorców spoza profili:
+`QUEUE_POLICY` dostaje klucze idempotencji dla alertów po zmianie:
 
 ```js
 idempotencyKeyNonProfile: '(notification_id, recipient_id, organization_id, shift_definition_id, shift_date)',
+idempotencyKeyShiftProfile: '(notification_id, recipient_profile_id, organization_id, shift_definition_id, shift_date)',
 ```
 
 ## 4. `roles.contract.mjs`
@@ -198,7 +204,7 @@ Status urządzenia w rejestrze: `ACTIVE`, `RESERVE` („w rezerwie”: nie liczo
 | Darek | Migracje: `voice_device_presence`, `device_alert_recipients` (z `phone_kind` `WORK`/`PRIVATE` i oświadczeniem dla numeru prywatnego: `private_consent_at`, `private_consent_by`), `device_alert_settings`, `device_alert_dispatches`, `device_firmware_releases`, status `RESERVE` | `tests/db`: RLS według macierzy, numery niewidoczne dla `nurse` i bliskich, brak usuwania wydań, numer prywatny bez oświadczenia odrzucony |
 | Darek | `POST /api/voice/device/checkin` i A7 | test trasy: pola zakazane, unieważnione urządzenie wyzwala A7, `server_time` w każdej odpowiedzi |
 | Darek | Panel rejestru (#326): „W stacji: X z Y”, rezerwa, odnalezione | E2E `@REQ: VOICE-DEVICE-CHECKIN` |
-| Darek | Konfiguracja SMS i zadanie cykliczne A6 (wymagania z Kodeksu pracy w #359) | E2E Kierownika placówki: numer służbowy domyślnie, prywatny dopiero po oświadczeniu, usunięcie numeru; test idempotencji, szablony bez linków |
+| Darek | Konfiguracja SMS i zadanie cykliczne A6/A8 (wymagania z Kodeksu pracy w #359) | E2E Kierownika placówki: numer służbowy domyślnie, prywatny dopiero po oświadczeniu, usunięcie numeru. Testy: A6 przez SMS tylko do aktywnych odbiorców, A8 w aplikacji do Kierownika placówki również bez aktywnych numerów, brak SMS-a po usunięciu numeru lub wycofaniu oświadczenia między zakolejkowaniem a ponowieniem, idempotencja, treść bez linków |
 | Darek | Wydania firmware'u: przesłanie, podpis, pierścienie, oferta | test odrzucenia obrazu z innym kluczem |
 | Michał | Firmware: K6 (CHECKIN i CHECKOUT), K3 (oferta, pobranie, autotest, cofnięcie) po nowej kopii `device-protocol.json` | `test_checkin`, `test_fw_update` w silver-care-devices |
 
