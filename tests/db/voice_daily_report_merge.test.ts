@@ -561,6 +561,8 @@ describe('Mergowanie raportów dobowych z notatki ogólnej i notatki podopieczne
         await cleanup`DELETE FROM public.voice_captures WHERE organization_id = ${org}`
         await cleanup`DELETE FROM public.organizations WHERE id = ${org}`
         await cleanup`DELETE FROM auth.users WHERE id = ${author}`
+        // Deleting captures and segments queues their fixture paths even without Storage objects.
+        await cleanup`DELETE FROM public.voice_storage_deletions WHERE split_part(path, '/', 1) = ${org}`
       })
     }
   })
