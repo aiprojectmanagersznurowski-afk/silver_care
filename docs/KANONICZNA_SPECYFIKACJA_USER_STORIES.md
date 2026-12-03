@@ -711,7 +711,7 @@
 - **AC5 (Stan urządzeń):** Kierownik placówki widzi przy urządzeniu ostatni zrzut i liczbę przyjętych nagrań, opisowo. Jedyny alarm dotyczy sprzętu, który nie wrócił do stacji (`SC-ADM-27`). Personel widzi własne wpisy wydania. Bliscy nie mają dostępu.
 - **AC6 (Audyt):** Rejestracja, unieważnienie i każdy wpis wydania trafiają do `audit_logs`.
 
-> ⚠️ ID `SC-ADM-24` jest nadane dwukrotnie: także story „Źródło finansowania pobytu podopiecznego”. Propozycja: przenumerować to story na `SC-ADM-26` w oknie kontraktowym (`VOICE-DEVICE-REGISTRY.source`). Decyzja D12 w [VOICE_DEVICES_STATION_REQUIREMENTS.md](architecture/VOICE_DEVICES_STATION_REQUIREMENTS.md).
+> ⚠️ ID `SC-ADM-24` jest nadane dwukrotnie: także story „Źródło finansowania pobytu podopiecznego”. Propozycja na okno kontraktowe: nadać story „Rejestr urządzeń nagrywających” ID `SC-ADM-26` i zaktualizować `VOICE-DEVICE-REGISTRY.source`. Decyzja D12 w [VOICE_DEVICES_STATION_REQUIREMENTS.md](architecture/VOICE_DEVICES_STATION_REQUIREMENTS.md) czeka na potwierdzenie.
 
 #### [SC-ADM-27] Urządzenie nie wróciło do stacji: SMS do wskazanych numerów
 🔗 **Kontrakt:** brak REQ (proponowane nowe: `VOICE-DEVICE-CHECKIN`, `VOICE-DEVICE-RETURN-ALERT`; powiadomienie `A6` w `NOTIFICATIONS`) · **ADR:** ADR-022, ADR-005 (powiadomienie o sprzęcie, nie o podopiecznym) · **Status:** 📝 PROPOZYCJA
