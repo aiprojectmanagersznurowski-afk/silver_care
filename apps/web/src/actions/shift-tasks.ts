@@ -18,6 +18,11 @@ export interface ShiftTaskActionResult {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
+function revalidateShiftTaskBoards() {
+  revalidatePath('/staff/shift-tasks')
+  revalidatePath('/admin/shifts/tasks')
+}
+
 export interface AddShiftTaskInput {
   shiftDefinitionId: string
   shiftDate: string
@@ -59,7 +64,7 @@ export async function addShiftTaskAction(input: AddShiftTaskInput): Promise<Shif
     return { error: 'Nie udało się dodać zadania.' }
   }
 
-  revalidatePath('/staff/shift-tasks')
+  revalidateShiftTaskBoards()
   return { success: true }
 }
 
@@ -84,7 +89,7 @@ export async function approveShiftTaskAction(taskId: string): Promise<ShiftTaskA
     return { error: 'Nie udało się zatwierdzić zadania.' }
   }
   if (!data?.length) return { error: 'Zadanie zatwierdza kierownik zmiany.' }
-  revalidatePath('/staff/shift-tasks')
+  revalidateShiftTaskBoards()
   return { success: true }
 }
 
@@ -105,7 +110,7 @@ export async function assignShiftTaskAction(
   if (error?.message.includes('SHIFT_ASSIGNEE_NOT_ON_ROSTER')) return { error: 'Ta osoba nie jest już w grafiku zmiany.' }
   if (error) console.error('[SHIFT_TASK_ASSIGN_FAIL]', error.code)
   if (!data) return { error: 'Nie zapisano przypisania. Odśwież listę i sprawdź stan zadania oraz uprawnienia.' }
-  revalidatePath('/staff/shift-tasks')
+  revalidateShiftTaskBoards()
   return { success: true }
 }
 
@@ -146,7 +151,7 @@ export async function settleShiftTaskAction(input: SettleShiftTaskInput): Promis
     console.error('[SHIFT_TASK_SETTLE_FAIL]', error.code)
     return { error: 'Nie udało się rozliczyć zadania.' }
   }
-  revalidatePath('/staff/shift-tasks')
+  revalidateShiftTaskBoards()
   return { success: true }
 }
 
@@ -181,7 +186,7 @@ export async function approveShiftPlanAction(input: { shiftDefinitionId: string;
     console.error('[SHIFT_PLAN_APPROVE_FAIL]', error.code)
     return { error: 'Nie udało się zatwierdzić planu.' }
   }
-  revalidatePath('/staff/shift-tasks')
+  revalidateShiftTaskBoards()
   return { success: true }
 }
 

@@ -31,11 +31,13 @@ interface Props {
   shiftId: string
   date: string
   tasks: TaskView[]
+  boardHref: '/admin/shifts/tasks' | '/staff/shift-tasks'
+  shiftCode: string
   auditPage: number
   auditPageHref: (page: number) => string
 }
 
-export async function ShiftHandoverReview({ supabase, shiftId, date, tasks, auditPage, auditPageHref }: Props) {
+export async function ShiftHandoverReview({ supabase, shiftId, date, tasks, auditPage, auditPageHref, boardHref, shiftCode }: Props) {
   const [preview, audit] = await Promise.all([
     supabase.rpc('preview_shift_handover', { p_shift: shiftId, p_date: date }),
     supabase.rpc('read_shift_handover_audit', { p_shift: shiftId, p_date: date, p_offset: (auditPage - 1) * 50 }),
@@ -49,12 +51,15 @@ export async function ShiftHandoverReview({ supabase, shiftId, date, tasks, audi
   const taskNames = new Map(tasks.map((task) => [task.id, task.title]))
   const amendment = draft.latestVersion !== null
   const { nextShift } = draft
+  const sourceHref = `${boardHref}/source`
+  const assignmentContext = new URLSearchParams({ taskShift: shiftCode, taskDate: date })
+  const assignmentHref = boardHref === '/admin/shifts/tasks' ? `/voice/assignment?${assignmentContext}` : '/voice/assignment'
   return (
     <section id="zamkniecie-zmiany" aria-label="Zamknięcie zmiany" className="space-y-5 rounded-lg border p-4">
       <h2 className="text-base font-semibold">Zamknięcie zmiany</h2>
       {nextShift.code && (
         <Link className="inline-flex min-h-touch items-center text-sm underline"
-          href={`/staff/shift-tasks?${new URLSearchParams({ shift: nextShift.code, date: nextShift.date })}`}>
+          href={`${boardHref}?${new URLSearchParams({ shift: nextShift.code, date: nextShift.date })}`}>
           Plan następnej zmiany · {nextShift.name} · {nextShift.date}
         </Link>
       )}
@@ -63,14 +68,14 @@ export async function ShiftHandoverReview({ supabase, shiftId, date, tasks, audi
           <h3 className="text-sm font-semibold">{amendment ? 'Propozycja aneksu' : 'Przekazanie do zatwierdzenia'}</h3>
           {draft.preparedAt && <p className="text-sm">Szkic odświeżono · {formatHandoverTime(draft.preparedAt)}</p>}
           <div className="space-y-1">
-            <Link href="/voice/assignment" className="inline-flex min-h-touch items-center text-sm underline">
+            <Link href={assignmentHref} className="inline-flex min-h-touch items-center text-sm underline">
               Fragmenty do sprawdzenia · {draft.exceptions}
             </Link>
             {amendment && draft.newReceipts > 0 && <p className="text-sm">Nowe dowody przyjęcia · {draft.newReceipts}</p>}
             {draft.pendingSources > 0 && <p className="text-sm">Źródła bez pełnego potwierdzenia · {draft.pendingSources}</p>}
             {draft.unknownAuthors > 0 && <p className="text-sm">Brak rozpoznania autora · {draft.unknownAuthors}</p>}
           </div>
-          <HandoverFacts facts={draft.facts} shiftId={shiftId} date={date} />
+          <HandoverFacts facts={draft.facts} shiftId={shiftId} date={date} sourceHref={sourceHref} />
           {(!amendment || draft.lateTaskIds.length > 0) && (
             <HandoverTasks states={amendment
               ? draft.tasks.filter((task) => draft.lateTaskIds.includes(task.id)) : draft.tasks} names={taskNames} />
@@ -93,7 +98,7 @@ export async function ShiftHandoverReview({ supabase, shiftId, date, tasks, audi
             <p className="break-all text-sm">Oczekiwane źródła z wykazu · {version.expectedSourceIds.join(', ')}</p>
           )}
           {version.reason && <p className="text-sm">Powód · {version.reason}</p>}
-          <HandoverFacts facts={version.facts} shiftId={shiftId} date={date} />
+          <HandoverFacts facts={version.facts} shiftId={shiftId} date={date} sourceHref={sourceHref} />
           <HandoverTasks states={version.tasks} names={taskNames} />
         </details>
       ))}
@@ -134,7 +139,7 @@ export async function ShiftHandoverReview({ supabase, shiftId, date, tasks, audi
   )
 }
 
-function HandoverFacts({ facts, shiftId, date }: { facts: HandoverFact[]; shiftId: string; date: string }) {
+function HandoverFacts({ facts, shiftId, date, sourceHref }: { facts: HandoverFact[]; shiftId: string; date: string; sourceHref: string }) {
   if (facts.length === 0) return <p className="text-sm text-muted-foreground">Brak dopuszczonych faktów w tej wersji.</p>
   return (
     <TableCard title="Dopuszczone fakty">
@@ -150,7 +155,7 @@ function HandoverFacts({ facts, shiftId, date }: { facts: HandoverFact[]; shiftI
               {handoverSourceLabel(fact.source)} · {formatHandoverTime(fact.recordedAt)}
               <span className="block text-xs text-muted-foreground">Przyjęto {formatHandoverTime(fact.receivedAt)}</span>
               <Link className="inline-flex min-h-touch items-center text-sm underline"
-                href={'/staff/shift-tasks/source?' + new URLSearchParams({ shift: shiftId, date, fact: fact.id, kind: fact.kind })}>
+                href={sourceHref + '?' + new URLSearchParams({ shift: shiftId, date, fact: fact.id, kind: fact.kind })}>
                 Zobacz źródło
               </Link>
             </TableCell>

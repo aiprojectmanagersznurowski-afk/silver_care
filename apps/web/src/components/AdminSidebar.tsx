@@ -55,8 +55,8 @@ function facilityGroup(isImpersonating: boolean, unansweredCount = 0): SidebarNa
       { href: '/admin', label: 'Pulpit placówki', icon: LayoutDashboard, exact: true },
       { href: '/admin/facility', label: 'Struktura placówki', icon: FacilityIcon },
       ...(isImpersonating ? [] : [
-        { href: '/admin/shifts', label: 'Zmiany i grafik', icon: CalendarClock },
-        { href: '/staff/shift-tasks', label: 'Zadania zmiany', icon: ClipboardList },
+        { href: '/admin/shifts', label: 'Zmiany i grafik', icon: CalendarClock, exact: true },
+        { href: '/admin/shifts/tasks', label: 'Zadania zmiany', icon: ClipboardList },
       ]),
       { href: '/admin/residents', label: 'Podopieczni', icon: Users },
       { href: '/admin/staff', label: 'Personel', icon: UserPlus },
