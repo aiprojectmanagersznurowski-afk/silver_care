@@ -4,6 +4,7 @@ import { withAuth } from '@/lib/api-auth'
 import { callEuLlmCompletion } from '@/lib/eu-llm-client'
 import { extractJson } from '@/lib/voice-helpers'
 import { NO_FAMILY_REPORT_DATA, VOICE_PROMPT_VERSION } from '@silvercare/contracts/src/prompts'
+import { AI_DISCLOSURE_LABEL } from '@silvercare/contracts/src/generated/presentation'
 import { 
   redactVoiceTranscript, 
   validateVoiceDraftInput, 
@@ -45,23 +46,34 @@ export const POST = withAuth(async (req, { supabase, user }) => {
       return NextResponse.json({ error: draftValidation.error }, { status: 400 })
     }
 
-    // Idempotencja: ponowienie dla przetworzonego szkicu zwraca istniejący raport
+    // Ponowienie korzysta z istniejącego raportu i wpisu personelu w granicach RLS.
     if (draft.status === 'PROCESSED') {
-      const { data: existingReport } = await supabase
-        .from('daily_reports')
-        .select('content')
-        .eq('resident_id', draft.resident_id)
-        .contains('content', { draft_id: draft.id })
-        .maybeSingle()
+      const sourceFilters = [
+        `content.cs.${JSON.stringify({ draft_id: draft.id })}`,
+        `content.cs.${JSON.stringify({ draft_ids: [draft.id] })}`,
+      ]
+      const [{ data: existingReport }, { data: existingLog }] = await Promise.all([
+        supabase.from('daily_reports').select('content').eq('resident_id', draft.resident_id)
+          .or(sourceFilters.join(',')).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+        supabase.from('daily_logs').select('data').eq('resident_id', draft.resident_id)
+          .eq('nurse_id', user.id).contains('data', { draft_id: draft.id }).maybeSingle(),
+      ])
 
-      const reportText = typeof (existingReport?.content as { text?: string })?.text === 'string'
-        ? (existingReport?.content as { text: string }).text
-        : null
+      const content = existingReport?.content as { text?: unknown } | null
+      const report = typeof content?.text === 'string' ? content.text : null
+      const log = existingLog?.data as {
+        medication_event?: MedicationEvent
+        medication_alert_requires_confirmation?: boolean
+      } | null
+      const taskNote = report === null && !existingLog && omitVoiceTaskCompletion(draft.transcript ?? '') === ''
 
       return NextResponse.json({
         success: true,
-        report: reportText,
-        taskNote: reportText === null && omitVoiceTaskCompletion(draft.transcript ?? '') === '',
+        report,
+        reportNotice: report === null && existingLog ? 'Notatka dla personelu została już zapisana.' : null,
+        taskNote,
+        medication_event: log?.medication_event ?? 'none',
+        medication_alert_requires_confirmation: log?.medication_alert_requires_confirmation === true,
         idempotent: true,
         message: 'Notatka została już przetworzona (idempotent)',
       })
@@ -165,8 +177,10 @@ export const POST = withAuth(async (req, { supabase, user }) => {
     // Weryfikacja bezpieczeństwa (MDR-NO-INTERPRETATION, AI Act) — dane o lekach należą do strumienia MEDICAL (wyłącznie daily_logs)
     const { reportText: finalText, requiresStaffReview } = sanitizeReportAndVerifySafety(raw2)
 
+    const reportBody = finalText.replaceAll(AI_DISCLOSURE_LABEL, '').trim()
+    const hasFamilyReport = Boolean(reportFacts && reportBody && reportBody !== NO_FAMILY_REPORT_DATA)
     const reportContent = {
-      text: finalText,
+      text: hasFamilyReport ? finalText : '',
       draft_id: draft.id,
       requires_staff_review: requiresStaffReview,
     }
@@ -187,15 +201,21 @@ export const POST = withAuth(async (req, { supabase, user }) => {
       return NextResponse.json({ error: persistRes.error || 'Błąd zapisu raportu' }, { status: 500 })
     }
 
-    return NextResponse.json({ 
-      success: true, 
-      report: finalText, 
-      requires_staff_review: requiresStaffReview,
+    const reportNotice = !hasFamilyReport
+      ? NO_FAMILY_REPORT_DATA
+      : persistRes.reportContent === null && !persistRes.reportId
+        ? 'Zapisano notatkę dla personelu. Raport dobowy był już edytowany lub opublikowany.'
+        : null
+
+    return NextResponse.json({
+      success: true,
+      report: reportNotice ? null : finalText,
+      reportNotice,
+      requires_staff_review: !reportNotice && requiresStaffReview,
       medication_event: medEvent,
       medication_alert_requires_confirmation: requiresMedConfirmation,
     })
-  } catch (error: unknown) {
-    const errMsg = error instanceof Error ? error.message : 'Wystąpił nieoczekiwany błąd'
-    return NextResponse.json({ error: errMsg }, { status: 500 })
+  } catch {
+    return NextResponse.json({ error: 'Nie udało się przetworzyć notatki głosowej.' }, { status: 500 })
   }
 }, { roles: ['nurse'], requireOrganization: true, blockImpersonation: true, requiredFeature: 'module_voice_and_reports' })
