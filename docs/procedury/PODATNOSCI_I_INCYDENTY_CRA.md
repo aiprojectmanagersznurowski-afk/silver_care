@@ -1,6 +1,6 @@
 # Podatności i incydenty bezpieczeństwa produktu: zgłoszenia z CRA
 
-**Wersja:** 1.1 · **Data:** 2026-12-03 · **Status:** 📝 PROPOZYCJA (do review; zakres CRA do potwierdzenia z kancelarią w #362)
+**Wersja:** 1.2 · **Data:** 2026-12-03 · **Status:** 📝 PROPOZYCJA (do review; zakres CRA do potwierdzenia z kancelarią w #362)
 
 **Powiązane:**
 - analiza prawna: #348 (komentarz Darka, pkt 4), zatwierdzenie: #362, to zadanie: #363;
@@ -34,7 +34,7 @@
 
 ## 3. Zegar
 
-**T0 to chwila, w której Silver Care dowiaduje się o zdarzeniu**, czyli ma rozsądną pewność, że podatność jest wykorzystywana albo że incydent jest poważny. Sam sygnał (alert, mail) to jeszcze nie T0, ale ocena sygnału nie może trwać dłużej niż 4 h zegarowe. T0 zapisuje się w rejestrze z godziną. Terminy liczy się w godzinach zegarowych, także w nocy, w weekend i w święta.
+**T0 to chwila, w której Silver Care dowiaduje się o zdarzeniu**, czyli ma rozsądną pewność, że podatność jest wykorzystywana albo że incydent jest poważny. Sygnał (alert, mail) może już dawać podstawę do ustalenia T0. Wstępną ocenę sygnału kończymy najpóźniej w ciągu 4 h od jego przyjęcia. Jeśli informacji brakuje, kontynuujemy ocenę i zapisujemy faktyczne T0 z godziną, gdy tylko uzyskamy rozsądną pewność. Terminy liczy się w godzinach zegarowych, także w nocy, w weekend i w święta.
 
 | Etap | Aktywnie wykorzystywana podatność (art. 14 ust. 2) | Poważny incydent (art. 14 ust. 4) |
 |---|---|---|
@@ -45,7 +45,7 @@
 
 - **Gdzie:** [portal.cra-srp.enisa.europa.eu](https://portal.cra-srp.enisa.europa.eu), jednocześnie do CSIRT koordynatora i ENISA. Polska jest państwem głównej działalności, więc koordynatorem jest CSIRT NASK (CERT Polska). Portal działa po angielsku, zgłoszenia wpisuje się ręcznie.
 - CSIRT może poprosić o raport pośredni (art. 14 ust. 6). Odpowiadamy w terminie, który wskaże.
-- **Zasada wewnętrzna:** jeśli 20 h po T0 nadal nie wiadomo, czy zdarzenie podlega zgłoszeniu, wysyłamy wczesne ostrzeżenie. Uzupełnienie albo wycofanie kosztuje mniej niż spóźnienie.
+- **Eskalacja wewnętrzna:** jeśli po 20 h od przyjęcia pierwszego sygnału nadal brakuje informacji do rozstrzygnięcia kwalifikacji, koordynator od razu przekazuje sprawę osobie zgłaszającej. Zespół rozważa zgłoszenie dobrowolne z art. 15 i kontynuuje ocenę. Jeśli w dowolnej chwili uzyska rozsądną pewność co do zdarzenia, zapisuje faktyczne T0 i uruchamia zgłoszenia z art. 14 bez zbędnej zwłoki. Wewnętrzna eskalacja nie przesuwa T0 i nie wydłuża terminów ustawowych.
 
 ## 4. Role
 
@@ -61,7 +61,7 @@ Decyzję o zgłoszeniu podejmują wspólnie Michał i Darek. Jeśli drugiej osob
 ## 5. Kroki
 
 1. **Przyjęcie sygnału.** Źródła: adres do zgłoszeń bezpieczeństwa (sekcja 6), zgłoszenie placówki, alerty z serwera (odrzucone podpisy OTA, nietypowe `CHECKIN`, błędy tokenów), biuletyny Espressif, M5Stack i opiekunów składników z SBOM, komunikaty CERT Polska. Zakładamy wpis w rejestrze (sekcja 7).
-2. **Ocena (≤ 4 h).** Odpowiadamy na cztery pytania:
+2. **Wstępna ocena (≤ 4 h od przyjęcia sygnału).** Odpowiadamy na cztery pytania:
    - Czy to aktywnie wykorzystywana podatność albo poważny incydent (sekcja 2)? Jeśli tak, ustalamy T0.
    - Czy dotyczy danych osobowych? Jeśli tak, informujemy placówkę bez zbędnej zwłoki (art. 33 ust. 2 RODO) i stosujemy terminy i kartę faktów z `ZGUBIENIE_URZADZENIA.md` (sekcje 7 i 12.3).
    - Których wydań dotyczy? Wydania i ich składniki wskazuje SBOM.
@@ -153,3 +153,4 @@ Te kroki wykonuje człowiek, nie agent:
 |---|---|---|
 | 1.0 | 2026-12-02 | Pierwsza wersja (#363), na podstawie #348 pkt 4 |
 | 1.1 | 2026-12-03 | Review #364: awarie i zaginięcia oceniane według art. 14 ust. 5, zgłoszenia bez zbędnej zwłoki przed upływem 24 h i 72 h, informacja dla placówek równolegle do zgłoszeń |
+| 1.2 | 2026-12-03 | Review #364: wewnętrzna eskalacja liczona od przyjęcia sygnału, osobno od terminów zgłoszeń liczonych od T0 |
