@@ -55,11 +55,15 @@ jobs:
           else
             supabase start --workdir "$candidate" -x "$omit" > "$RUNNER_TEMP/supabase-start.log" 2>&1
           fi
-      - name: Check voice retention and device receipt
+      - name: Check voice report merging, retention and device receipt
         env:
           TEST_DB: 'true'
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
-        run: pnpm exec vitest run tests/db/voice_device_uploads.test.ts tests/db/voice_capture_retention.test.ts
+        run: >-
+          pnpm exec vitest run
+          tests/db/voice_daily_report_merge.test.ts
+          tests/db/voice_device_uploads.test.ts
+          tests/db/voice_capture_retention.test.ts
       - name: Stop isolated Supabase
         if: always()
         run: |

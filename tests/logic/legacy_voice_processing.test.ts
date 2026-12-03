@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server'
+import { NO_FAMILY_REPORT_DATA } from '../../packages/contracts/src/prompts'
 import { beforeEach, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -63,6 +64,60 @@ it('przekazuje klasyfikatorowi tekst po prywatnej redakcji @REQ: VOICE-ZERO-GUES
     .mockResolvedValueOnce('Twój bliski zjadł obiad.')
   expect((await POST(request(), route)).status).toBe(200)
   expect(mocks.complete.mock.calls[0][0][1].content).toBe('Podopieczna zjadła obiad.')
+})
+
+it('zapisuje zdarzenie lekowe bez treści dla bliskich @REQ: VOICE-MEDICAL-STRIP', async () => {
+  session('aal2')
+  mocks.redact.mockResolvedValue('Odnotowano zdarzenie.')
+  mocks.complete.mockResolvedValueOnce(JSON.stringify({ medication_event: 'refused' }))
+  mocks.save.mockResolvedValue({ success: true, reportContent: null })
+
+  const response = await POST(request(), route)
+
+  expect(response.status).toBe(200)
+  expect(await response.json()).toMatchObject({
+    report: null, reportNotice: NO_FAMILY_REPORT_DATA, medication_event: 'refused',
+  })
+  expect(mocks.save).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+    dailyLogData: expect.objectContaining({ medication_event: 'refused' }),
+    reportContent: expect.objectContaining({ text: '' }),
+  }))
+  expect(mocks.complete).toHaveBeenCalledTimes(1)
+})
+
+it.each([true, false])('ponowienie zwraca dostępny szkic i własny wpis lekowy (%s) @REQ: REPORT-APPROVAL @REQ: VOICE-DRAFT-ISOLATION', async (reportVisible) => {
+  session('aal2')
+  const reportText = 'Zjadła obiad.'
+  const reportFilter = vi.fn().mockReturnThis()
+  const logFilter = vi.fn().mockReturnThis()
+  const reportQuery = {
+    select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(),
+    or: reportFilter, order: vi.fn().mockReturnThis(), limit: vi.fn().mockReturnThis(),
+    maybeSingle: async () => ({ data: reportVisible ? { content: { text: reportText } } : null }),
+  }
+  const logQuery = {
+    select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), contains: logFilter,
+    maybeSingle: async () => ({ data: { data: { medication_event: 'refused', medication_alert_requires_confirmation: true } } }),
+  }
+  mocks.from.mockImplementation((table: string) => {
+    if (table === 'daily_reports') return reportQuery
+    if (table === 'daily_logs') return logQuery
+    return { select: () => ({ eq: () => ({ single: async () => ({ data: { ...draft, status: 'PROCESSED' } }) }) }) }
+  })
+
+  const response = await POST(request(), route)
+
+  expect(response.status).toBe(200)
+  expect(await response.json()).toMatchObject({
+    report: reportVisible ? reportText : null, idempotent: true,
+    reportNotice: reportVisible ? null : expect.any(String),
+    medication_event: 'refused', medication_alert_requires_confirmation: true,
+  })
+  expect(reportFilter).toHaveBeenCalledWith(expect.stringContaining(JSON.stringify({ draft_ids: [draft.id] })))
+  expect(logQuery.eq).toHaveBeenCalledWith('nurse_id', user.id)
+  expect(logFilter).toHaveBeenCalledWith('data', { draft_id: draft.id })
+  expect(mocks.complete).not.toHaveBeenCalled()
+  expect(mocks.save).not.toHaveBeenCalled()
 })
 
 function submission() {

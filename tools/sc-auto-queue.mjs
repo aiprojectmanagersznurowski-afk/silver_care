@@ -25,15 +25,6 @@ function parseArgs(argv) {
   return { assignee, baseOverride, includeCodex, asJson };
 }
 
-function getBaseBranch() {
-  try {
-    const ref = execFileSync('git', ['-C', ROOT, 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], { encoding: 'utf8' }).trim();
-    return ref.replace(/^origin\//, '') || 'staging';
-  } catch {
-    return 'staging';
-  }
-}
-
 function isContractWindowOpen() {
   try {
     const p = join(ROOT, '.claude/state/contract-window.json');
@@ -73,10 +64,11 @@ function formatMarkdown(data) {
       ? `**Codex lokalny:** OK (${c.version}, ${c.latencyMs}ms, max rund: ${c.maxRounds})`
       : `**Codex lokalny:** BŁĄD — ${c.error || 'nie odpowiada'}`);
   }
-  lines.push(`**Gałąź bazowa:** \`${data.baseBranch}\` · **Okno kontraktowe:** ${data.contractWindowOpen ? 'OTWARTE' : 'zamknięte'}`);
+  const totalAssigned = data.ready.length + data.needsContract.length + data.excluded.length;
+  lines.push(`**Gałąź bazowa:** \`${data.baseBranch}\` · **Okno kontraktowe:** ${data.contractWindowOpen ? 'OTWARTE' : 'zamknięte'} · **Wszystkie zadania przypisane do Ciebie:** ${totalAssigned}`);
   lines.push('');
 
-  lines.push(`### Kolejka techniczna READY (${data.ready.length})`);
+  lines.push(`### READY techniczne (${data.ready.length})`);
   if (!data.ready.length) {
     lines.push('_Brak gotowych technicznych issues bez blokerów._');
   } else {
@@ -100,7 +92,7 @@ function formatMarkdown(data) {
 
   if (data.excluded.length) {
     lines.push('');
-    lines.push(`### Wykluczone z automatyzacji (${data.excluded.length})`);
+    lines.push(`### Pozostałe przypisane — biznes / spike / otwarty PR (${data.excluded.length})`);
     for (const item of data.excluded) {
       lines.push(`- #${item.number} ${item.title} — [${item.category}] ${item.reason}`);
     }
@@ -115,12 +107,12 @@ function formatMarkdown(data) {
 
 const { assignee, baseOverride, includeCodex, asJson } = parseArgs(process.argv.slice(2));
 const codex = includeCodex ? runCodexHealthcheck() : null;
-const baseBranch = baseOverride || getBaseBranch();
+const baseBranch = baseOverride || 'staging';
 const contractWindowOpen = isContractWindowOpen();
 
 const issuesRaw = execFileSync(
   'gh',
-  ['issue', 'list', '--assignee', assignee, '--state', 'open', '--limit', '50', '--json', 'number,title,body,labels,url,createdAt'],
+  ['issue', 'list', '--assignee', assignee, '--state', 'open', '--limit', '100', '--json', 'number,title,body,labels,url,createdAt'],
   { cwd: ROOT, encoding: 'utf8' },
 );
 const prsRaw = execFileSync(

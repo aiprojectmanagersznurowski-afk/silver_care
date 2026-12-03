@@ -6,7 +6,8 @@ import { Sparkles, AlertTriangle, ArrowRight } from 'lucide-react'
 import { MedicationAlertBanner } from '@/components/MedicationAlertBanner'
 
 interface VoiceReportReviewProps {
-  finalReport: string
+  finalReport: string | null
+  notice?: string | null
   onResetNote: () => void
   medicationEvent?: 'taken' | 'refused' | 'missed' | 'none' | string | null
   requiresMedicationConfirmation?: boolean
@@ -14,6 +15,7 @@ interface VoiceReportReviewProps {
 
 export function VoiceReportReview({
   finalReport,
+  notice,
   onResetNote,
   medicationEvent,
   requiresMedicationConfirmation,
@@ -27,10 +29,10 @@ export function VoiceReportReview({
         <div className="flex h-8 w-8 items-center justify-center rounded-full bg-muted text-foreground">
           <Sparkles className="h-4 w-4" />
         </div>
-        <h4 className="text-base font-semibold text-foreground">Szkic raportu gotowy</h4>
+        <h4 className="text-base font-semibold text-foreground">{notice ? 'Notatka zapisana' : 'Szkic raportu gotowy'}</h4>
       </div>
 
-      <p className="text-sm text-foreground leading-relaxed bg-card/60 p-4 rounded-xl">{finalReport}</p>
+      <p role={notice ? 'status' : undefined} className="text-sm text-foreground leading-relaxed bg-card/60 p-4 rounded-xl">{notice ?? finalReport}</p>
 
       {isMedAlert && (
         <MedicationAlertBanner
@@ -41,12 +43,14 @@ export function VoiceReportReview({
         />
       )}
 
-      <div className="flex items-start gap-3 p-4 rounded-xl bg-muted ring-1 ring-inset ring-border">
-        <AlertTriangle className="h-5 w-5 text-foreground shrink-0 mt-0.5" />
-        <p className="text-sm text-foreground font-medium leading-relaxed">
-          Twarde dane medyczne (np. parametry, leki) zostały usunięte z powyższego tekstu i bezpiecznie zarchiwizowane. Szkic możesz zatwierdzić w zakładce Raporty.
-        </p>
-      </div>
+      {finalReport && (
+        <div className="flex items-start gap-3 p-4 rounded-xl bg-muted ring-1 ring-inset ring-border">
+          <AlertTriangle className="h-5 w-5 text-foreground shrink-0 mt-0.5" />
+          <p className="text-sm text-foreground font-medium leading-relaxed">
+            Twarde dane medyczne (np. parametry, leki) zostały usunięte z powyższego tekstu i bezpiecznie zarchiwizowane. Szkic możesz zatwierdzić w zakładce Raporty.
+          </p>
+        </div>
+      )}
 
       <div className="flex flex-col sm:flex-row gap-3 pt-2">
         <Link
