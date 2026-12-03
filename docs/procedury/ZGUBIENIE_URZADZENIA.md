@@ -1,6 +1,6 @@
 # Zgubione urządzenie nagrywające: procedura dla placówki i Silver Care
 
-**Wersja:** 1.2 · **Data:** 2026-12-01 · **Status:** 📝 PROPOZYCJA (do review i zatwierdzenia przez IOD)
+**Wersja:** 1.3 · **Data:** 2026-12-03 · **Status:** 📝 PROPOZYCJA (do review i zatwierdzenia przez IOD)
 
 **Dokument bazowy.** Na jego podstawie powstają instrukcje dla klientów, np. „Urządzenie nie wróciło do stacji: co robi kierownik zmiany” albo karta postępowania dla IOD placówki. Treść w [NAWIASACH KWADRATOWYCH] uzupełnia się przy wdrożeniu w konkretnej placówce.
 
@@ -65,7 +65,7 @@ flowchart TD
     F --> G["Silver Care: karta faktów v1 w ciągu 24 h zegarowych"]
     G -.->|uzupełnienie oceny i zgłoszenia, art. 33 ust. 4| H
     H -->|ryzyko| J["Zgłoszenie do UODO z dostępnymi informacjami, bez zbędnej zwłoki, w miarę możliwości do W + 72 h"]
-    H -->|wysokie ryzyko dla osób| N["Zawiadomienie podopiecznych albo opiekunów prawnych (art. 34) bez zbędnej zwłoki, równolegle do zgłoszenia do UODO, także przy utracie jedynej kopii notatek"]
+    H -->|wysokie ryzyko dla osób| N["Zawiadomienie osób z wysokim ryzykiem: podopiecznych lub opiekunów prawnych, personelu, odwiedzających (art. 34) bez zbędnej zwłoki, równolegle do zgłoszenia do UODO, także przy utracie jedynej kopii notatek"]
     H -->|brak ryzyka| I["Wpis w rejestrze naruszeń z uzasadnieniem oceny"]
     J --> I
     N --> I
@@ -85,7 +85,7 @@ flowchart TD
 | zgłoszenie + 24 h zegarowe | Silver Care | przekazuje kartę faktów v1, potem aktualizacje etapami (art. 33 ust. 4) |
 | od razu po S (albo po W, jeśli wcześniej) | IOD placówki i placówka | rozpoczęcie oceny z informacjami dostępnymi w placówce, bez czekania na kartę faktów (6.4) |
 | bez zbędnej zwłoki, w miarę możliwości do W + 72 h | IOD placówki i placówka | ocena ryzyka dla poufności i dostępności (sekcja 8); zgłoszenie do UODO, jeśli wynik oceny tego wymaga, a zgłoszenie po 72 h z uzasadnieniem opóźnienia (art. 33 ust. 1); wpis w rejestrze zawsze |
-| bez zbędnej zwłoki po stwierdzeniu wysokiego ryzyka | placówka | zawiadomienie podopiecznych albo opiekunów prawnych (art. 34), równolegle do zgłoszenia do UODO i bez czekania na nie (6.4) |
+| bez zbędnej zwłoki po stwierdzeniu wysokiego ryzyka | placówka | zawiadomienie osób, dla których stwierdzono wysokie ryzyko: podopiecznych albo ich opiekunów prawnych, personelu, odwiedzających (art. 34), równolegle do zgłoszenia do UODO i bez czekania na nie (6.4) |
 | S + 7 dni | placówka i Silver Care | zamknięcie: hasło sieci, urządzenie zastępcze, wnioski |
 
 Terminy są rekomendacją do wpisania w umowie powierzenia [nr umowy, załącznik o incydentach]. Terminy Silver Care liczą się w godzinach zegarowych: zdarzenie w piątek wieczorem nie czeka do poniedziałku.
@@ -134,8 +134,8 @@ Wyślij zgłoszenie według wzoru 12.2. **Nie wpisuj treści notatek ani danych 
 
 - **IOD zaczyna ocenę od razu**, z informacjami dostępnymi w placówce: które urządzenie, kiedy ostatnio stało w stacji, okoliczności zgubienia, czy urządzenie było zabezpieczone. Karta faktów od Silver Care (wzór 12.3, do 24 h) uzupełnia ocenę, ale ocena na nią nie czeka.
 - **Jeśli zgłoszenie do UODO jest wymagane, placówka składa je z dostępnymi informacjami** w terminie z art. 33 ust. 1, a brakujące informacje uzupełnia później, etapami (art. 33 ust. 4 RODO).
-- **Zawiadomienie osób (art. 34) nie czeka na zgłoszenie do UODO.** Gdy ocena wykaże wysokie ryzyko dla podopiecznych, placówka zawiadamia ich albo ich opiekunów prawnych bez zbędnej zwłoki od tej chwili, równolegle do zgłoszenia do UODO. Opóźnienie zgłoszenia nie opóźnia zawiadomienia osób.
-- **Przy decyzji o zawiadomieniu osób (art. 34) IOD ocenia też dostępność.** Szyfrowanie zwalnia z zawiadomienia tylko co do poufności (art. 34 ust. 3 lit. a). Utrata jedynej kopii niewysłanych notatek może oznaczać wysokie ryzyko dla podopiecznych i wymagać zawiadomienia ich albo ich opiekunów prawnych.
+- **Zawiadomienie osób (art. 34) nie czeka na zgłoszenie do UODO.** Zawiadomienie obejmuje każdą osobę, której dane dotyczą i dla której ocena wykazała wysokie ryzyko: podopiecznych (albo ich opiekunów prawnych), personel, którego głos jest na nagraniach, i odwiedzających, jeśli dało się ich rozpoznać. Placówka zawiadamia ich bez zbędnej zwłoki od tej chwili, równolegle do zgłoszenia do UODO. Opóźnienie zgłoszenia nie opóźnia zawiadomienia osób.
+- **Przy decyzji o zawiadomieniu osób (art. 34) IOD ocenia też dostępność.** Szyfrowanie zwalnia z zawiadomienia tylko co do poufności (art. 34 ust. 3 lit. a). Utrata jedynej kopii niewysłanych notatek może oznaczać wysokie ryzyko dla podopiecznych i wymagać zawiadomienia ich albo ich opiekunów prawnych. Dla personelu i odwiedzających IOD ocenia ryzyko osobno.
 - Wskazówki są w sekcji 8. **Każde zdarzenie trafia do rejestru naruszeń placówki** (art. 33 ust. 5 RODO), także wtedy, gdy zgłoszenie do UODO nie jest potrzebne.
 
 ### 6.5 Zmiana hasła sieci urządzeń (dział techniczny)
@@ -170,9 +170,9 @@ Zgubienie urządzenia z danymi to naruszenie ochrony danych, bo RODO obejmuje ta
 
 | Sytuacja | Poufność | Dostępność | Wskazówka |
 |---|---|---|---|
-| **Urządzenie zabezpieczone** (protokół partii: tryb produkcyjny), zgubione w placówce albo poza nią, bez sygnałów ataku | Dane nieczytelne bez klucza z chipu. Naruszenie poufności raczej nie powoduje ryzyka. | Niewysłane notatki przepadają, a urządzenie mogło mieć ich jedyną kopię. | **Ocena ryzyka przez placówkę z IOD, osobno dla dostępności:** co zawierały niewysłane notatki i czy ich brak może zaszkodzić podopiecznym (np. nieprzekazana informacja o opiece). Brak ryzyka → wpis w rejestrze z uzasadnieniem. Ryzyko → zgłoszenie do UODO (art. 33 ust. 1). Co do poufności zawiadomienie osób zwykle niepotrzebne (art. 34 ust. 3 lit. a). **Co do dostępności art. 34 oceniany osobno:** gdy brak notatek może oznaczać wysokie ryzyko dla podopiecznych, zawiadomienie ich albo opiekunów prawnych jest potrzebne mimo szyfrowania (EDPB 9/2022, pkt 76–83). Personel odtwarza ważne informacje z pamięci w aplikacji. |
+| **Urządzenie zabezpieczone** (protokół partii: tryb produkcyjny), zgubione w placówce albo poza nią, bez sygnałów ataku | Dane nieczytelne bez klucza z chipu. Naruszenie poufności raczej nie powoduje ryzyka. | Niewysłane notatki przepadają, a urządzenie mogło mieć ich jedyną kopię. | **Ocena ryzyka przez placówkę z IOD, osobno dla dostępności:** co zawierały niewysłane notatki i czy ich brak może zaszkodzić podopiecznym (np. nieprzekazana informacja o opiece). Brak ryzyka → wpis w rejestrze z uzasadnieniem. Ryzyko → zgłoszenie do UODO (art. 33 ust. 1). Co do poufności zawiadomienie osób zwykle niepotrzebne (art. 34 ust. 3 lit. a). **Co do dostępności art. 34 oceniany osobno:** gdy brak notatek może oznaczać wysokie ryzyko dla podopiecznych, zawiadomienie ich albo opiekunów prawnych jest potrzebne mimo szyfrowania (EDPB 9/2022, pkt 76–83). Personel i odwiedzających ocenia się tak samo, osobno dla każdej grupy. Personel odtwarza ważne informacje z pamięci w aplikacji. |
 | Urządzenie zabezpieczone, ale **kradzież ukierunkowana albo sygnały ataku** | Ryzyko niskie, wymaga oceny indywidualnej | jak wyżej | Ocena wspólnie z Silver Care. Rozważ zgłoszenie do UODO. |
-| **Urządzenie niezabezpieczone** (tryb testowy, przed zabezpieczeniem albo brak wpisu w protokole partii) | Dane czytelne dla osoby z wiedzą techniczną | jak wyżej | Zgłoszenie do UODO w ciągu 72 h. Ocena wysokiego ryzyka i zawiadomienia podopiecznych albo ich opiekunów prawnych (art. 34): dane o zdrowiu osób szczególnie wrażliwych. |
+| **Urządzenie niezabezpieczone** (tryb testowy, przed zabezpieczeniem albo brak wpisu w protokole partii) | Dane czytelne dla osoby z wiedzą techniczną | jak wyżej | Zgłoszenie do UODO w ciągu 72 h. Ocena wysokiego ryzyka i zawiadomienia (art. 34) dla każdej grupy osób: podopiecznych albo ich opiekunów prawnych (dane o zdrowiu osób szczególnie wrażliwych), personelu, którego głos jest na nagraniach, i odwiedzających. |
 | **Urządzenie zniszczone** bez dostępu osób trzecich (pralnia, upadek) | Brak naruszenia poufności | Niewysłane notatki przepadają. | Ocena ryzyka dla dostępności z IOD, jak w pierwszym wierszu. Wpis w rejestrze naruszeń (naruszenie dostępności), a zgłoszenie do UODO, jeśli ocena wykaże ryzyko. |
 | Urządzenie **odnalezione w ciągu zmiany** na terenie placówki, w miejscu bez dostępu osób postronnych | Zwykle brak naruszenia | Brak utraty | Notatka w dzienniku incydentów. IOD ocenia, czy doszło do naruszenia. |
 
@@ -268,7 +268,7 @@ Osoba kontaktowa: [imię i nazwisko, telefon]
 | Data zgłoszenia do UODO i uzasadnienie opóźnienia | [data, godzina; uzasadnienie, jeśli po W + 72 h] / nie dotyczy |
 | Opis | zaginięcie / kradzież / zniszczenie urządzenia nagrywającego [etykieta] |
 | Kategorie danych | notatki głosowe personelu, które mogą zawierać dane o zdrowiu podopiecznych (art. 9); głos personelu; możliwy głos osób trzecich w tle (podopieczni, odwiedzający) |
-| Przybliżona liczba osób | podopieczni objęci notatkami zmiany [szacunek z karty faktów] |
+| Przybliżona liczba osób | podopieczni objęci notatkami zmiany [szacunek z karty faktów]; personel nagrywający na urządzeniu [liczba]; odwiedzający [jeśli dało się ustalić] |
 | Zabezpieczenia | szyfrowanie AES-256 z kluczem w chipie, Secure Boot, unieważnienie [godzina] |
 | Ocena ryzyka | [według sekcji 8: osobno poufność i dostępność, z uzasadnieniem] |
 | Decyzja o zgłoszeniu do UODO i zawiadomieniu osób | [tak / nie, z uzasadnieniem] |
@@ -293,3 +293,4 @@ Osoba kontaktowa: [imię i nazwisko, telefon]
 | 1.0 | 2026-11-26 | Pierwsza wersja (propozycja) |
 | 1.1 | 2026-11-27 | Po review #347: rozdzielenie W (rozsądna pewność naruszenia, start 72 h z art. 33 ust. 1) od S (formalne stwierdzenie zaginięcia, terminy operacyjne) w diagramie, tabeli, 6.2, sekcji 8 i wzorach 12.2 i 12.4 |
 | 1.2 | 2026-12-01 | Po review #347 i analizie prawnej #348 (#360, P4): zawiadomienie osób (art. 34) równolegle do zgłoszenia do UODO; terminy Silver Care w godzinach zegarowych (4 h przyjęcie i informacja, 24 h karta faktów v1, aktualizacje etapami); szukanie nie wstrzymuje 72 h; karta faktów z oknem danych zagrożonych, poufnością i dostępnością osobno, ID protokołu partii, interfejsami debugowania i formułą o atakach fizycznych; głos osób trzecich w kategoriach danych |
+| 1.3 | 2026-12-03 | Review #347: zawiadomienie z art. 34 obejmuje wszystkie osoby z wysokim ryzykiem (podopieczni lub opiekunowie prawni, personel, odwiedzający) w diagramie, tabeli terminów, 6.4, sekcji 8 i we wpisie do rejestru |
