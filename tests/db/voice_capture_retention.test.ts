@@ -41,12 +41,12 @@ async function assumeRetentionRole(tx: postgres.TransactionSql, user: string, or
   })}, true)`
 }
 
-it('zachowuje zatwierdzony transkrypt i bezpiecznie ponawia sprzątanie wygasłego @REQ: VOICE-RETENTION', async () => {
+it.each(['app_general', 'app'])('zachowuje zatwierdzony transkrypt i ponawia sprzątanie %s @REQ: VOICE-RETENTION', async (source) => {
   await withRollback(async (tx) => {
     const { org, user } = await seedOrganization(tx)
     const short = await seedOrganization(tx)
     const [active, expired] = [randomUUID(), randomUUID()]
-    const upload = (key: string) => `${org}/app_general/${user}/${key}`
+    const upload = (key: string) => `${org}/${source}/${user}/${key}`
     const shortUpload = `${short.org}/app_general/${short.user}/${randomUUID()}`
     const uploadPaths = [upload(randomUUID()), upload(randomUUID()), upload(active), `${org}/legacy_device/${user}/${randomUUID()}`,
       upload(randomUUID()), shortUpload]
