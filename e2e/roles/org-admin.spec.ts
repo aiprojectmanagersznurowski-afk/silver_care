@@ -14,8 +14,9 @@ test.describe('Rola: Org Admin (Administrator Placówki)', () => {
 
     await adminDashboardPage.shiftTasksLink.click();
 
-    await expect(page).toHaveURL(/\/staff\/shift-tasks$/);
+    await expect(page).toHaveURL(/\/admin\/shifts\/tasks$/);
     await expect(page.getByRole('heading', { name: 'Zadania zmiany', level: 1 })).toBeVisible();
+    await expect(adminDashboardPage.shiftTasksLink).toBeVisible();
   });
 
   test('@REQ: ADM-FACILITY-OCCUPANCY - Org Admin loguje się i widzi KPI placówki oraz strukturę pokoi', async ({ loginPage, adminDashboardPage, page }) => {

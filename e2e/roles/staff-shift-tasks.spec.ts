@@ -58,6 +58,130 @@ test.describe('Zadania zmiany (@REQ: NUR-TASKS)', () => {
     await expect(tasks.task('E2E Przewietrzyć świetlicę')).toContainText('Zadanie wspólne');
   });
 
+  test('@REQ: NUR-TASKS - cztery warianty z panelu placówki są wspólne z widokiem dyżuru', async ({ loginPage, page }) => {
+    test.slow();
+    await loginPage.loginAs('org_admin');
+    const tasks = new ShiftTasksPage(page);
+    const [nurse] = await sql`SELECT id, raw_user_meta_data->>'full_name' AS name FROM auth.users WHERE email = ${TEST_USERS.nurse.email}`;
+    const cases = [
+      { title: 'E2E Przygotować świetlicę', residentId: null, assigneeId: null },
+      { title: 'E2E Uzupełnić ręczniki', residentId: null, assigneeId: nurse.id },
+      { title: 'E2E Przygotować do odwiedzin', residentId: resident.id, assigneeId: null },
+      { title: 'E2E Towarzyszyć na zajęciach', residentId: resident.id, assigneeId: nurse.id },
+    ];
+
+    await tasks.gotoAdmin(CODE, DATE);
+    for (const { title, residentId, assigneeId } of cases) {
+      await tasks.openAddTask();
+      await expect(page.getByRole('dialog')).toContainText(/poniedziałek 9\.11.*E2E Zadania/);
+      await expect(tasks.adminResident).toHaveValue('');
+      await expect(tasks.adminAssignee).toHaveValue('');
+      await expect(tasks.adminAssignee.locator('option')).toHaveText(['Każdy na zmianie', nurse.name]);
+      await tasks.adminTitle.fill(title);
+      if (residentId) await tasks.adminResident.selectOption(residentId);
+      if (assigneeId) await tasks.adminAssignee.selectOption(assigneeId);
+      await tasks.saveButton.click();
+      await expect(tasks.adminForm).toBeHidden();
+      const row = tasks.task(title);
+      await expect(row).toHaveCount(1);
+      await expect(row).toContainText(residentId ? resident.name : 'Placówka');
+      await expect(row).toContainText(assigneeId ? nurse.name : 'Zadanie wspólne');
+      await expect(row).toContainText('Do zrobienia');
+    }
+
+    await tasks.chooseShift(PREFIX + 'Zadania nocna');
+    await expect(tasks.task(cases[0].title)).toHaveCount(0);
+    await tasks.chooseShift(PREFIX + 'Zadania');
+    await expect(tasks.task(cases[0].title)).toHaveCount(1);
+    await tasks.nextDay();
+    await expect(tasks.task(cases[0].title)).toHaveCount(0);
+
+    await tasks.gotoAdmin(CODE, DATE);
+    await tasks.markDone(cases[0].title);
+    await expect(tasks.task(cases[0].title)).toContainText('Wykonane');
+    await tasks.approvePlanButton.click();
+    await tasks.printLink.click();
+    await tasks.returnToApproval.click();
+    await expect(page).toHaveURL(/\/admin\/shifts\/tasks\?/);
+    await expect(tasks.task(cases[0].title)).toContainText('Wykonane');
+
+    await page.context().clearCookies();
+    await loginPage.loginAs('nurse');
+    await tasks.goto(CODE, DATE);
+    for (const { title } of cases) await expect(tasks.task(title)).toHaveCount(1);
+    await expect(tasks.task(cases[0].title)).toContainText('Wykonane');
+    await tasks.showMyTasks();
+    for (const { title, assigneeId } of cases) await expect(tasks.task(title)).toHaveCount(assigneeId ? 1 : 0);
+  });
+
+  test('@REQ: NUR-TASKS - usunięcie wykonawcy z grafiku pozostawia wartości formularza', async ({ loginPage, page }) => {
+    await loginPage.loginAs('org_admin');
+    const tasks = new ShiftTasksPage(page);
+    const [nurse] = await sql`SELECT id FROM auth.users WHERE email = ${TEST_USERS.nurse.email}`;
+    const [shift] = await sql`SELECT id FROM public.shift_definitions WHERE organization_id = ${orgId} AND code = ${CODE}`;
+    const title = 'E2E Sprawdzić wyposażenie na zajęcia';
+    await tasks.gotoAdmin(CODE, DATE);
+    await tasks.openAddTask();
+    await tasks.adminTitle.fill(title);
+    await tasks.adminResident.selectOption(resident.id);
+    await tasks.adminAssignee.selectOption(nurse.id);
+    await sql`DELETE FROM public.shift_roster WHERE shift_definition_id = ${shift.id} AND shift_date = ${DATE} AND user_id = ${nurse.id}`;
+    try {
+      await tasks.saveButton.click();
+      await expect(tasks.adminForm.getByRole('alert')).toContainText('Ta osoba nie jest już w grafiku zmiany.');
+      await expect(tasks.adminTitle).toHaveValue(title);
+      await expect(tasks.adminResident).toHaveValue(resident.id);
+      await expect(tasks.adminAssignee).toHaveValue(nurse.id);
+      await tasks.adminAssignee.selectOption('');
+      await tasks.saveButton.click();
+      await expect(tasks.task(title)).toContainText('Zadanie wspólne');
+    } finally {
+      await sql`INSERT INTO public.shift_roster (organization_id, shift_definition_id, shift_date, user_id)
+        VALUES (${orgId}, ${shift.id}, ${DATE}, ${nurse.id})`;
+    }
+  });
+
+  test('@REQ: NUR-TASKS - karta podopiecznego otwiera formularz w panelu kierownika', async ({ loginPage, page }) => {
+    await loginPage.loginAs('org_admin');
+    const tasks = new ShiftTasksPage(page);
+    await tasks.openFromResidentCard(resident.id);
+    await expect(page).toHaveURL(/\/admin\/shifts\/tasks\?/);
+    await expect(tasks.adminResident).toHaveValue(resident.id);
+  });
+
+  test('@REQ: NUR-TASKS - osoba z obsady ma dostęp do dyżurki, a panel wymaga roli kierownika', async ({ loginPage, page }) => {
+    await loginPage.loginAs('nurse');
+    const tasks = new ShiftTasksPage(page);
+    await page.goto('/admin/shifts/tasks?' + new URLSearchParams({ shift: CODE, date: DATE }));
+    await expect(page).toHaveURL(/\/unauthorized$/);
+    await tasks.goto(CODE, DATE);
+    await expect(tasks.heading).toBeVisible();
+  });
+
+  test('@REQ: NUR-TASKS - wyłączony moduł ukrywa menu i blokuje bezpośrednie wejście kierownika', async ({ loginPage, adminDashboardPage, page }) => {
+    await loginPage.loginAs('org_admin');
+    const [admin] = await sql`SELECT id FROM auth.users WHERE email = ${TEST_USERS.org_admin.email}`;
+    const [original] = await sql`SELECT enabled, updated_by, updated_at FROM public.organization_feature_flags
+      WHERE organization_id = ${orgId} AND feature_key = 'module_shift_tasks'`;
+    await sql`INSERT INTO public.organization_feature_flags (organization_id, feature_key, enabled, updated_by)
+      VALUES (${orgId}, 'module_shift_tasks', false, ${admin.id})
+      ON CONFLICT (organization_id, feature_key) DO UPDATE SET enabled = false`;
+    try {
+      await page.goto('/admin/shifts/tasks');
+      await expect(page.getByText('Moduł niedostępny', { exact: true })).toBeVisible();
+      await expect(adminDashboardPage.shiftTasksLink).toHaveCount(0);
+    } finally {
+      if (original) {
+        await sql`UPDATE public.organization_feature_flags SET enabled = ${original.enabled},
+          updated_by = ${original.updated_by}, updated_at = ${original.updated_at}
+          WHERE organization_id = ${orgId} AND feature_key = 'module_shift_tasks'`;
+      } else {
+        await sql`DELETE FROM public.organization_feature_flags
+          WHERE organization_id = ${orgId} AND feature_key = 'module_shift_tasks'`;
+      }
+    }
+  });
+
   test('@REQ: NUR-TASKS - lista grupuje się według pokoi albo podopiecznych', async ({ loginPage, page }) => {
     await loginPage.loginAs('org_admin');
     const tasks = new ShiftTasksPage(page);
