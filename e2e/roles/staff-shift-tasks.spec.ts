@@ -62,7 +62,9 @@ test.describe('Zadania zmiany (@REQ: NUR-TASKS)', () => {
     test.slow();
     await loginPage.loginAs('org_admin');
     const tasks = new ShiftTasksPage(page);
-    const [nurse] = await sql`SELECT id, raw_user_meta_data->>'full_name' AS name FROM auth.users WHERE email = ${TEST_USERS.nurse.email}`;
+    const [nurse] = await sql`SELECT id,
+      COALESCE(NULLIF(btrim(raw_user_meta_data->>'full_name'), ''), 'Pracownik ' || left(id::text, 8)) AS name
+      FROM auth.users WHERE email = ${TEST_USERS.nurse.email}`;
     const cases = [
       { title: 'E2E Przygotować świetlicę', residentId: null, assigneeId: null },
       { title: 'E2E Uzupełnić ręczniki', residentId: null, assigneeId: nurse.id },
@@ -169,6 +171,7 @@ test.describe('Zadania zmiany (@REQ: NUR-TASKS)', () => {
     try {
       await page.goto('/admin/shifts/tasks');
       await expect(page.getByText('Moduł niedostępny', { exact: true })).toBeVisible();
+      await adminDashboardPage.openFacilityMenu();
       await expect(adminDashboardPage.shiftTasksLink).toHaveCount(0);
     } finally {
       if (original) {

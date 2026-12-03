@@ -43,6 +43,14 @@ export class AdminDashboardPage {
     await expect(this.mainHeading).toBeVisible();
   }
 
+  async openFacilityMenu() {
+    const dashboard = this.page.locator('[data-slot="sidebar"]').getByRole('link', { name: 'Pulpit placówki' });
+    if (!await dashboard.isVisible()) {
+      await this.page.getByRole('button', { name: 'Zwiń lub rozwiń menu' }).click();
+    }
+    await expect(dashboard).toBeVisible();
+  }
+
   async navigateToOrganizations() {
     await this.organizationsLink.click();
     await this.page.waitForURL('**/admin/organizations');
