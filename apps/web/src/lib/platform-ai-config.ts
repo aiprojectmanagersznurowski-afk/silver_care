@@ -2,18 +2,10 @@ import { PLATFORM_AI_CONFIG } from '@silvercare/contracts/src/generated/integrat
 import { createAdminClient } from '@/lib/supabase/admin'
 
 export type SttProvider = (typeof PLATFORM_AI_CONFIG.sttProviders)[number]
-export type RedactionProvider = (typeof PLATFORM_AI_CONFIG.redactionProviders)[number]
-export type LlmProvider = (typeof PLATFORM_AI_CONFIG.llmProviders)[number]
-export type SttFallbackProvider = (typeof PLATFORM_AI_CONFIG.sttFallbackProviders)[number]
-export type LlmFallbackProvider = (typeof PLATFORM_AI_CONFIG.llmFallbackProviders)[number]
 
 export interface PlatformAiConfigInput {
   sttProvider: SttProvider
-  redactionProvider: RedactionProvider
-  llmProvider: LlmProvider
   autoFallbackEnabled: boolean
-  sttFallbackProvider: SttFallbackProvider | null
-  llmFallbackProvider: LlmFallbackProvider | null
 }
 
 export interface PlatformAiConfigRecord extends PlatformAiConfigInput {
@@ -24,12 +16,8 @@ export interface PlatformAiConfigRecord extends PlatformAiConfigInput {
 export interface PlatformAiEnvDiagnostics {
   voicePrivateSttUrl: boolean
   voicePrivateRedactUrl: boolean
-  voicePrivateLlmUrl: boolean
   voicePrivateSttToken: boolean
-  mistralApiKey: boolean
   groqApiKey: boolean
-  groqDemoAllowed: boolean
-  voiceRealDataPilot: boolean
 }
 
 export interface PrivateVpsHealthStatus {
@@ -45,11 +33,7 @@ type DbConfigQueryClient = {
 
 type RawPlatformAiRow = {
   stt_provider?: unknown
-  redaction_provider?: unknown
-  llm_provider?: unknown
   auto_fallback_enabled?: unknown
-  stt_fallback_provider?: unknown
-  llm_fallback_provider?: unknown
   updated_by?: unknown
   updated_at?: unknown
 }
@@ -57,38 +41,25 @@ type RawPlatformAiRow = {
 const DISALLOWED_PRIVATE_VPS_SUFFIXES = ['.groq.com', '.openai.com', '.anthropic.com'] as const
 let testOverride: Partial<PlatformAiConfigInput> | null = null
 
-export function isVoiceRealDataPilotEnv(): boolean {
-  return process.env.VOICE_REAL_DATA_PILOT === 'true'
-}
-
-export function isGroqDemoAllowedByEnv(): boolean {
-  return !isVoiceRealDataPilotEnv() && process.env.ALLOW_DEMO_GROQ_FALLBACK === 'true'
-}
-
 export function setPlatformAiConfigTestOverride(override: Partial<PlatformAiConfigInput> | null): void {
   testOverride = override
 }
 
 export function getDefaultPlatformAiConfig(): PlatformAiConfigRecord {
-  const defaults = PLATFORM_AI_CONFIG.defaults
   return {
-    sttProvider: defaults.sttProvider,
-    redactionProvider: defaults.redactionProvider,
-    llmProvider: defaults.llmProvider,
-    autoFallbackEnabled: defaults.autoFallbackEnabled,
-    sttFallbackProvider: defaults.sttFallbackProvider,
-    llmFallbackProvider: defaults.llmFallbackProvider,
+    sttProvider: PLATFORM_AI_CONFIG.defaults.sttProvider,
+    autoFallbackEnabled: PLATFORM_AI_CONFIG.defaults.autoFallbackEnabled,
     updatedBy: null,
     updatedAt: null,
   }
 }
 
-function isOneOf<T extends string>(list: readonly T[], value: unknown): value is T {
-  return typeof value === 'string' && (list as readonly string[]).includes(value)
+function isSttProvider(value: unknown): value is SttProvider {
+  return typeof value === 'string' && (PLATFORM_AI_CONFIG.sttProviders as readonly string[]).includes(value)
 }
 
 export function getTrustedPrivateVpsOrigin(): string | null {
-  const raw = process.env.VOICE_PRIVATE_LLM_URL || process.env.VOICE_PRIVATE_STT_URL
+  const raw = process.env.VOICE_PRIVATE_STT_URL || process.env.VOICE_PRIVATE_REDACT_URL
   if (!raw || !URL.canParse(raw)) return null
   const url = new URL(raw)
   if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) return null
@@ -100,39 +71,8 @@ export function getTrustedPrivateVpsOrigin(): string | null {
 export function validatePlatformAiConfigInput(
   input: PlatformAiConfigInput,
 ): { valid: boolean; error?: string; code?: string } {
-  if (
-    !isOneOf(PLATFORM_AI_CONFIG.sttProviders, input.sttProvider)
-    || !isOneOf(PLATFORM_AI_CONFIG.redactionProviders, input.redactionProvider)
-    || !isOneOf(PLATFORM_AI_CONFIG.llmProviders, input.llmProvider)
-    || typeof input.autoFallbackEnabled !== 'boolean'
-  ) {
-    return { valid: false, code: 'PLATFORM_AI_CONFIG_INVALID', error: 'Nieprawidłowy wybór dostawcy AI.' }
-  }
-  if (input.sttFallbackProvider !== null && !isOneOf(PLATFORM_AI_CONFIG.sttFallbackProviders, input.sttFallbackProvider)) {
-    return { valid: false, code: 'PLATFORM_AI_CONFIG_INVALID', error: 'Nieobsługiwany zapasowy dostawca STT.' }
-  }
-  if (input.llmFallbackProvider !== null && !isOneOf(PLATFORM_AI_CONFIG.llmFallbackProviders, input.llmFallbackProvider)) {
-    return { valid: false, code: 'PLATFORM_AI_CONFIG_INVALID', error: 'Nieobsługiwany zapasowy dostawca LLM.' }
-  }
-  if (
-    (input.sttFallbackProvider !== null && input.sttFallbackProvider === input.sttProvider)
-    || (input.llmFallbackProvider !== null && input.llmFallbackProvider === input.llmProvider)
-  ) {
-    return {
-      valid: false,
-      code: 'PLATFORM_AI_CONFIG_INVALID',
-      error: 'Dostawca zapasowy musi różnić się od dostawcy głównego.',
-    }
-  }
-  if (
-    (input.llmProvider === 'groq_demo' || input.llmFallbackProvider === 'groq_demo')
-    && !isGroqDemoAllowedByEnv()
-  ) {
-    return {
-      valid: false,
-      code: 'GROQ_DEMO_FORBIDDEN',
-      error: 'Tryb Groq Demo (ADR-015) jest zablokowany na serwerze (wymaga ALLOW_DEMO_GROQ_FALLBACK=true i braku VOICE_REAL_DATA_PILOT=true).',
-    }
+  if (!isSttProvider(input.sttProvider) || typeof input.autoFallbackEnabled !== 'boolean') {
+    return { valid: false, code: 'PLATFORM_AI_CONFIG_INVALID', error: 'Nieprawidłowy wybór dostawcy transkrypcji STT.' }
   }
   return { valid: true }
 }
@@ -141,18 +81,10 @@ function mapRowToConfig(row: RawPlatformAiRow | null | undefined): PlatformAiCon
   const base = getDefaultPlatformAiConfig()
   if (!row) return base
   return {
-    sttProvider: isOneOf(PLATFORM_AI_CONFIG.sttProviders, row.stt_provider) ? row.stt_provider : base.sttProvider,
-    redactionProvider: isOneOf(PLATFORM_AI_CONFIG.redactionProviders, row.redaction_provider)
-      ? row.redaction_provider
-      : base.redactionProvider,
-    llmProvider: isOneOf(PLATFORM_AI_CONFIG.llmProviders, row.llm_provider) ? row.llm_provider : base.llmProvider,
-    autoFallbackEnabled: typeof row.auto_fallback_enabled === 'boolean' ? row.auto_fallback_enabled : base.autoFallbackEnabled,
-    sttFallbackProvider: isOneOf(PLATFORM_AI_CONFIG.sttFallbackProviders, row.stt_fallback_provider)
-      ? row.stt_fallback_provider
-      : null,
-    llmFallbackProvider: isOneOf(PLATFORM_AI_CONFIG.llmFallbackProviders, row.llm_fallback_provider)
-      ? row.llm_fallback_provider
-      : null,
+    sttProvider: isSttProvider(row.stt_provider) ? row.stt_provider : base.sttProvider,
+    autoFallbackEnabled: typeof row.auto_fallback_enabled === 'boolean'
+      ? row.auto_fallback_enabled
+      : base.autoFallbackEnabled,
     updatedBy: typeof row.updated_by === 'string' ? row.updated_by : null,
     updatedAt: typeof row.updated_at === 'string' ? row.updated_at : null,
   }
@@ -190,16 +122,12 @@ export async function getPlatformAiConfig(adminClientOverride?: DbConfigQueryCli
 export function getPlatformAiDiagnostics(): PlatformAiEnvDiagnostics {
   const hasHttpsUrl = (val: string | undefined) =>
     Boolean(val && URL.canParse(val) && new URL(val).protocol === 'https:')
-  const hasKey = (val: string | undefined) => Boolean(val && val.trim().length > 0 && val !== 'mock_eu_llm_key')
+  const hasKey = (val: string | undefined) => Boolean(val && val.trim().length > 0)
   return {
     voicePrivateSttUrl: hasHttpsUrl(process.env.VOICE_PRIVATE_STT_URL),
     voicePrivateRedactUrl: hasHttpsUrl(process.env.VOICE_PRIVATE_REDACT_URL),
-    voicePrivateLlmUrl: hasHttpsUrl(process.env.VOICE_PRIVATE_LLM_URL) || Boolean(getTrustedPrivateVpsOrigin()),
-    voicePrivateSttToken: hasKey(process.env.VOICE_PRIVATE_STT_TOKEN),
-    mistralApiKey: hasKey(process.env.MISTRAL_API_KEY) || hasKey(process.env.EU_LLM_API_KEY),
+    voicePrivateSttToken: hasKey(process.env.VOICE_PRIVATE_STT_TOKEN) || hasKey(process.env.VOICE_PRIVATE_REDACT_TOKEN),
     groqApiKey: hasKey(process.env.GROQ_API_KEY),
-    groqDemoAllowed: isGroqDemoAllowedByEnv(),
-    voiceRealDataPilot: isVoiceRealDataPilotEnv(),
   }
 }
 
@@ -210,7 +138,7 @@ export async function checkPrivateVpsHealth(fetcher: typeof fetch = fetch): Prom
       ok: false,
       status: null,
       latencyMs: 0,
-      error: 'Brak skonfigurowanego adresu HTTPS prywatnego VPS (VOICE_PRIVATE_STT_URL lub VOICE_PRIVATE_LLM_URL).',
+      error: 'Brak skonfigurowanego adresu HTTPS prywatnego VPS (VOICE_PRIVATE_STT_URL lub VOICE_PRIVATE_REDACT_URL).',
     }
   }
   const started = Date.now()

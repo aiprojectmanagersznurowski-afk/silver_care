@@ -8,18 +8,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import type { PlatformAiEnvDiagnostics, PrivateVpsHealthStatus } from '@/lib/platform-ai-config'
 
 const ENV_ROWS: ReadonlyArray<{
-  key: keyof Pick<
-    PlatformAiEnvDiagnostics,
-    'voicePrivateSttUrl' | 'voicePrivateRedactUrl' | 'voicePrivateSttToken' | 'mistralApiKey' | 'groqApiKey'
-  >
+  key: keyof PlatformAiEnvDiagnostics
   envName: string
   purpose: string
 }> = [
-  { key: 'voicePrivateSttUrl', envName: 'VOICE_PRIVATE_STT_URL', purpose: 'Prywatny endpoint STT (faster-whisper)' },
-  { key: 'voicePrivateRedactUrl', envName: 'VOICE_PRIVATE_REDACT_URL', purpose: 'Prywatny endpoint redakcji tekstu' },
+  { key: 'voicePrivateSttUrl', envName: 'VOICE_PRIVATE_STT_URL', purpose: 'Prywatny endpoint STT na UpCloud (faster-whisper)' },
+  { key: 'voicePrivateRedactUrl', envName: 'VOICE_PRIVATE_REDACT_URL', purpose: 'Prywatny endpoint bezpiecznej redakcji tekstu' },
   { key: 'voicePrivateSttToken', envName: 'VOICE_PRIVATE_STT_TOKEN', purpose: 'Token uwierzytelniający prywatnego VPS' },
-  { key: 'mistralApiKey', envName: 'MISTRAL_API_KEY', purpose: 'Klucz chmurowego modelu Mistral w EOG' },
-  { key: 'groqApiKey', envName: 'GROQ_API_KEY', purpose: 'Klucz transkrypcji Whisper oraz trybu demo Groq' },
+  { key: 'groqApiKey', envName: 'GROQ_API_KEY', purpose: 'Klucz transkrypcji Whisper w Groq (verbose_json)' },
 ]
 
 export function GlobalConfigDiagnosticsCard({
@@ -44,7 +40,7 @@ export function GlobalConfigDiagnosticsCard({
       <CardHeader>
         <CardTitle className="text-base font-semibold">Diagnostyka środowiska i połączenia z VPS</CardTitle>
         <CardDescription className="text-sm text-muted-foreground">
-          Obecność wymaganych zmiennych środowiskowych serwera (bez ujawniania kluczy i tokenów) oraz test dostępności prywatnego VPS w EOG.
+          Obecność wymaganych zmiennych środowiskowych serwera (bez ujawniania kluczy i tokenów) oraz test dostępności serwera UpCloud w EOG.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">

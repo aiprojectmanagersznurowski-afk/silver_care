@@ -1,21 +1,12 @@
 import {
+  parseSpeechSegments,
   readPrivateSpeech,
   readSpeechConfiguration,
   redactPrivately,
   type PrivateSpeechSegment,
+  type SpeechConfiguration,
 } from '@/lib/voice-private-speech'
-import { redactVoiceTranscript } from '@/lib/voice-redactor'
 import { getPlatformAiConfig, type PlatformAiConfigInput } from '@/lib/platform-ai-config'
-
-export interface DeterministicRedactionRegistry {
-  residentNames?: readonly string[]
-  rooms?: readonly string[]
-  beds?: readonly string[]
-}
-
-type SpeechConfigLike = ReturnType<typeof readSpeechConfiguration>
-
-const escapeRegex = (value: string) => value.replace(/[|\\{}()[\]^$+*?.]/g, '\\$&')
 
 function extensionFromMime(mimeType: string): string {
   const lower = mimeType.toLowerCase()
@@ -24,6 +15,13 @@ function extensionFromMime(mimeType: string): string {
   if (lower.includes('mp4') || lower.includes('m4a')) return 'm4a'
   if (lower.includes('mpeg') || lower.includes('mp3')) return 'mp3'
   return 'webm'
+}
+
+function isTransientSttFailure(err: unknown): boolean {
+  return typeof err === 'object'
+    && err !== null
+    && 'transient' in err
+    && (err as { transient?: unknown }).transient === true
 }
 
 async function transcribeWithGroqSegments(audio: Blob, fetcher: typeof fetch = fetch): Promise<PrivateSpeechSegment[]> {
@@ -35,6 +33,7 @@ async function transcribeWithGroqSegments(audio: Blob, fetcher: typeof fetch = f
   formData.append('file', audio, `recording.${extensionFromMime(audio.type || 'audio/webm')}`)
   formData.append('model', 'whisper-large-v3')
   formData.append('language', 'pl')
+  formData.append('response_format', 'verbose_json')
 
   const response = await fetcher('https://api.groq.com/openai/v1/audio/transcriptions', {
     method: 'POST',
@@ -44,44 +43,51 @@ async function transcribeWithGroqSegments(audio: Blob, fetcher: typeof fetch = f
     signal: AbortSignal.timeout(90_000),
     cache: 'no-store',
   }).catch(() => {
-    throw new Error('VOICE_STT_UNAVAILABLE')
+    throw Object.assign(new Error('VOICE_STT_UNAVAILABLE'), { transient: true })
   })
 
   if (!response.ok) {
-    throw new Error('VOICE_STT_UNAVAILABLE')
+    const status = response.status === 401 ? 502 : response.status
+    throw Object.assign(
+      new Error(response.status >= 500 ? 'VOICE_STT_UNAVAILABLE' : 'VOICE_STT_CLIENT_ERROR'),
+      { status, transient: response.status >= 500 },
+    )
   }
 
   const payload = (await response.json().catch(() => {
     throw new Error('VOICE_STT_RESPONSE_INVALID')
-  })) as { text?: unknown; segments?: Array<{ start?: unknown; end?: unknown; text?: unknown }> } | null
+  })) as { segments?: unknown } | null
 
-  if (Array.isArray(payload?.segments) && payload.segments.length > 0) {
-    let prevEnd = 0
-    const mapped: PrivateSpeechSegment[] = []
-    for (const seg of payload.segments) {
-      const segText = typeof seg?.text === 'string' ? seg.text.trim() : ''
-      if (!segText) continue
-      const rawStart = typeof seg?.start === 'number' && Number.isFinite(seg.start) ? Math.round(seg.start * 1000) : prevEnd
-      const startMs = Math.max(prevEnd, rawStart)
-      const rawEnd = typeof seg?.end === 'number' && Number.isFinite(seg.end) ? Math.round(seg.end * 1000) : startMs + 1000
-      const endMs = Math.max(startMs + 100, rawEnd)
-      prevEnd = endMs
-      mapped.push({ start_ms: startMs, end_ms: endMs, text: segText })
-    }
-    if (mapped.length > 0) return mapped
+  if (!Array.isArray(payload?.segments)) {
+    throw new Error('VOICE_STT_RESPONSE_INVALID')
   }
 
-  const singleText = typeof payload?.text === 'string' ? payload.text.trim() : ''
-  if (!singleText) return []
-  const estimatedMs = Math.max(1000, Math.min(600_000, singleText.length * 60))
-  return [{ start_ms: 0, end_ms: estimatedMs, text: singleText }]
+  const converted = payload.segments.map((entry) => {
+    const raw = (entry ?? {}) as { start?: unknown; end?: unknown; text?: unknown }
+    if (
+      typeof raw.start !== 'number'
+      || !Number.isFinite(raw.start)
+      || typeof raw.end !== 'number'
+      || !Number.isFinite(raw.end)
+      || typeof raw.text !== 'string'
+    ) {
+      throw new Error('VOICE_STT_RESPONSE_INVALID')
+    }
+    return {
+      start_ms: Math.round(raw.start * 1000),
+      end_ms: Math.round(raw.end * 1000),
+      text: raw.text,
+    }
+  })
+
+  return parseSpeechSegments({ segments: converted })
 }
 
 export async function transcribeSpeechWithRouting(
   audio: Blob,
   options?: {
     config?: PlatformAiConfigInput
-    speechConfig?: SpeechConfigLike
+    speechConfig?: SpeechConfiguration
     fetcher?: typeof fetch
   },
 ): Promise<PrivateSpeechSegment[]> {
@@ -92,86 +98,26 @@ export async function transcribeSpeechWithRouting(
     return transcribeWithGroqSegments(audio, fetcher)
   }
 
+  // Konfiguracja UpCloud sprawdzana przed blokiem fallbacku: jej brak kończy próbę z 0 żądań do Groq
   const speechCfg = options?.speechConfig ?? readSpeechConfiguration()
   try {
     return await readPrivateSpeech(speechCfg, audio, fetcher)
   } catch (err: unknown) {
-    const code = err instanceof Error ? err.message : ''
-    if (
-      code === 'VOICE_STT_UNAVAILABLE'
-      && active.autoFallbackEnabled
-      && active.sttFallbackProvider === 'groq'
-    ) {
-      console.warn('[PLATFORM-AI-FALLBACK] stage=TRANSCRIBE from=private_vps to=groq reason=VOICE_STT_UNAVAILABLE')
+    if (active.autoFallbackEnabled && isTransientSttFailure(err)) {
+      console.warn('[PLATFORM-AI-FALLBACK] stage=TRANSCRIBE from=private_vps to=groq reason=TRANSIENT_FAILURE')
       return transcribeWithGroqSegments(audio, fetcher)
     }
     throw err
   }
 }
 
-export function redactDeterministically(rawText: string, registry?: DeterministicRedactionRegistry): string {
-  const { cleanedTranscript } = redactVoiceTranscript(rawText)
-  let masked = cleanedTranscript
-    .replace(/(?<!\p{L})[Jj]estem\s+\p{Lu}[\p{L}'-]+\s+\p{Lu}[\p{L}'-]+/gu, '[autor]')
-    .replace(/(?<!\p{L})(?:[Pp]an(?:i|a|u|em|ią)?)\s+\p{Lu}[\p{L}'-]+(?:\s+\p{Lu}[\p{L}'-]+)?/gu, '[osoba]')
-
-  if (registry?.residentNames?.length) {
-    const tokens = new Set(
-      registry.residentNames.flatMap((entry) => entry.trim().split(/\s+/)).filter((part) => part.length >= 2),
-    )
-    for (const token of tokens) {
-      masked = masked.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegex(token)}(?![\\p{L}\\p{N}])`, 'giu'), '[osoba]')
-    }
-  }
-  if (registry?.rooms?.length) {
-    for (const room of registry.rooms.filter(Boolean)) {
-      masked = masked.replace(
-        new RegExp(`(?<![\\p{L}\\p{N}])(?:pokój|pokoju|w)\\s+${escapeRegex(room)}(?![\\p{L}\\p{N}])`, 'giu'),
-        '[pokój]',
-      )
-    }
-  }
-  if (registry?.beds?.length) {
-    for (const bed of registry.beds.filter(Boolean)) {
-      masked = masked.replace(
-        new RegExp(`(?<![\\p{L}\\p{N}])(?:łóżko|łóżku|łóżka)\\s+${escapeRegex(bed)}(?![\\p{L}\\p{N}])`, 'giu'),
-        '[łóżko]',
-      )
-    }
-  }
-
-  return masked.replace(/\s{2,}/g, ' ').trim()
-}
-
-export async function redactTranscriptWithRouting(
+export async function redactTranscriptPrivately(
   rawInput: string,
   options?: {
-    config?: PlatformAiConfigInput
-    speechConfig?: SpeechConfigLike
+    speechConfig?: SpeechConfiguration
     fetcher?: typeof fetch
-    registry?: DeterministicRedactionRegistry
   },
 ): Promise<string> {
-  const active = options?.config ?? (await getPlatformAiConfig())
-  const fetcher = options?.fetcher ?? fetch
-
-  if (active.redactionProvider === 'deterministic_only') {
-    return redactDeterministically(rawInput, options?.registry)
-  }
-
-  try {
-    const speechCfg = options?.speechConfig ?? readSpeechConfiguration()
-    const remotelyRedacted = await redactPrivately(speechCfg, rawInput, fetcher)
-    return redactDeterministically(remotelyRedacted, options?.registry)
-  } catch (err: unknown) {
-    const code = err instanceof Error ? err.message : ''
-    if (
-      (code === 'VOICE_REDACTION_UNAVAILABLE' || code === 'VOICE_REDACTION_CONFIGURATION')
-      && active.autoFallbackEnabled
-    ) {
-      console.warn('[PLATFORM-AI-FALLBACK] stage=REDACT from=private_vps to=deterministic_only reason=UNAVAILABLE')
-      return redactDeterministically(rawInput, options?.registry)
-    }
-    throw err
-  }
+  // Brak obejścia deterministycznego: nieudana redakcja zatrzymuje zadanie przed LLM (fail-closed)
+  return redactPrivately(options?.speechConfig, rawInput, options?.fetcher ?? fetch)
 }

@@ -10,7 +10,6 @@ import { isVoiceRealDataPilot } from '@/lib/eu-llm-client'
 import { getPlatformAiConfig } from '@/lib/platform-ai-config'
 import { transcribeSpeechWithRouting } from '@/lib/platform-ai-runtime'
 import { checkRateLimit } from '@/lib/rate-limiter'
-import { transcribeWithGroq } from '@/lib/voice-helpers'
 import type { TablesInsert, TablesUpdate } from '@/types/database.types'
 
 export const runtime = 'nodejs'
@@ -61,16 +60,19 @@ export async function POST(req: Request) {
     if (!rateCheck.allowed) {
       return NextResponse.json(
         { error: 'Przekroczono limit zapytań transkrypcji audio (max 30/min)' },
-        { status: 429, headers: { 'Retry-After': String(rateCheck.retryAfterSeconds) } }
+        { status: 429, headers: { 'Retry-After': String(rateCheck.retryAfterSeconds) } },
       )
     }
 
     const aiConfig = await getPlatformAiConfig()
-    const hasPrivateVpsStt = Boolean(process.env.VOICE_PRIVATE_STT_URL && process.env.VOICE_PRIVATE_STT_TOKEN)
-    const usePrivateVpsStt = aiConfig.sttProvider === 'private_vps' && hasPrivateVpsStt
-    const apiKey = process.env.GROQ_API_KEY
-    if (!usePrivateVpsStt && !apiKey) {
+    if (aiConfig.sttProvider === 'groq' && !process.env.GROQ_API_KEY) {
       return NextResponse.json({ error: 'Brak konfiguracji GROQ_API_KEY' }, { status: 500 })
+    }
+    if (
+      aiConfig.sttProvider === 'private_vps'
+      && (!process.env.VOICE_PRIVATE_STT_URL || !process.env.VOICE_PRIVATE_STT_TOKEN)
+    ) {
+      return NextResponse.json({ error: 'Brak konfiguracji prywatnego dostawcy STT' }, { status: 503 })
     }
 
     const formData = await req.formData()
@@ -107,19 +109,9 @@ export async function POST(req: Request) {
       previousTranscript = (draft.transcript || '').trim()
     }
 
-    // Monitor Groq rate limits (INFRA-GROQ-TRANSCRIPTION: 2000 req/day, 8h audio/day)
-    console.log('[INFRA-GROQ-TRANSCRIPTION] Audio conversion request dispatched')
-
-    // --- KROK 1: Transkrypcja audio (STT) przez Groq Whisper ---
-    let transcription = ''
+    let segments = []
     try {
-      if (usePrivateVpsStt) {
-        const segments = await transcribeSpeechWithRouting(file, { config: aiConfig })
-        transcription = segments.map((seg) => seg.text).join(' ').trim()
-      } else {
-        const sttResult = await transcribeWithGroq(file, apiKey!)
-        transcription = sttResult.text.trim()
-      }
+      segments = await transcribeSpeechWithRouting(file, { config: aiConfig })
     } catch (err: unknown) {
       const status =
         typeof err === 'object' && err !== null && 'status' in err && typeof (err as { status: unknown }).status === 'number'
@@ -127,17 +119,17 @@ export async function POST(req: Request) {
           : 502
       return NextResponse.json({ error: 'Nie udało się przetranskrybować nagrania.' }, { status })
     }
+    const transcription = segments.map((seg) => seg.text).join(' ').trim()
 
-    // Jeśli brak resident_id (np. czat personelu lub czysty test STT), zwracamy sam wynik transkrypcji
     if (!residentId) {
       return NextResponse.json({
         success: true,
         text: transcription,
         transcript: transcription,
+        segments,
       })
     }
 
-    // --- KROK 2: Opcjonalny zapis szkicu w voice_draft_notes ---
     let finalDraftId = draftId
     let finalTranscript = transcription
 
@@ -176,7 +168,9 @@ export async function POST(req: Request) {
             status: error?.code === '23505' ? 409 : error?.code === '42501' ? 403 : 503,
           })
         }
-        return NextResponse.json({ success: true, text: data.transcript, transcript: data.transcript, newChunk: transcription, draftId: data.draft_id })
+        return NextResponse.json({
+          success: true, text: data.transcript, transcript: data.transcript, newChunk: transcription, draftId: data.draft_id, segments,
+        })
       }
       const draftInsert: TablesInsert<'voice_draft_notes'> = {
         resident_id: residentId,
@@ -195,7 +189,7 @@ export async function POST(req: Request) {
       if (dbError || !dbData) {
         return NextResponse.json(
           { error: 'Błąd podczas zapisu transkrypcji do bazy (np. zduplikowany client_uuid dla offline)' },
-          { status: 500 }
+          { status: 500 },
         )
       }
       finalDraftId = dbData.id
@@ -207,6 +201,7 @@ export async function POST(req: Request) {
       transcript: finalTranscript,
       newChunk: transcription,
       draftId: finalDraftId,
+      segments,
     })
   } catch (error: unknown) {
     const errMsg = error instanceof Error ? error.message : 'Wystąpił nieoczekiwany błąd'

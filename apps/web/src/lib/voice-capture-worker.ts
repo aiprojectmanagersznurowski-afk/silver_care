@@ -54,7 +54,7 @@ export function planCaptureSegments(capture: CaptureIdentity, registry: Registry
   return { declaration, segments }
 }
 
-export async function processNextVoiceCapture(config: SpeechConfig) {
+export async function processNextVoiceCapture(config?: SpeechConfig) {
   const admin = createAdminClient()
   const { data: claims, error: claimError } = await admin.rpc('claim_voice_capture')
   if (claimError) throw new Error('VOICE_CLAIM_FAILED')

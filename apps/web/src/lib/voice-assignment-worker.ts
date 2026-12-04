@@ -20,7 +20,7 @@ interface PartClaim {
   residents: AssignmentResident[]
 }
 
-export async function processNextVoiceAssignmentPart(config: ReturnType<typeof readSpeechConfiguration>) {
+export async function processNextVoiceAssignmentPart(config?: ReturnType<typeof readSpeechConfiguration>) {
   const admin = createAdminClient()
   const claim = await admin.rpc('claim_voice_segment_transcription')
   if (claim.error) throw new Error('VOICE_TRANSCRIPTION_CLAIM_FAILED')

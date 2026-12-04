@@ -10,11 +10,7 @@ import { staffMfaSatisfied } from '@/lib/auth/staff-mfa'
 import { isImpersonationSessionActive } from '@/lib/impersonation-guards'
 import {
   getPlatformAiDiagnostics,
-  type LlmFallbackProvider,
-  type LlmProvider,
   type PlatformAiConfigRecord,
-  type RedactionProvider,
-  type SttFallbackProvider,
   type SttProvider,
 } from '@/lib/platform-ai-config'
 import { getCurrentUser } from '@/lib/supabase/current-user'
@@ -51,11 +47,7 @@ export default async function GlobalConfigPage() {
   const initialConfig: PlatformAiConfigRecord | null = row
     ? {
         sttProvider: row.stt_provider as SttProvider,
-        redactionProvider: row.redaction_provider as RedactionProvider,
-        llmProvider: row.llm_provider as LlmProvider,
         autoFallbackEnabled: row.auto_fallback_enabled,
-        sttFallbackProvider: (row.stt_fallback_provider as SttFallbackProvider | null) ?? null,
-        llmFallbackProvider: (row.llm_fallback_provider as LlmFallbackProvider | null) ?? null,
         updatedBy: row.updated_by,
         updatedAt: row.updated_at,
       }
@@ -67,13 +59,12 @@ export default async function GlobalConfigPage() {
     <div className="space-y-6">
       <PageHeader
         title="Konfiguracja globalna"
-        description="Zarządzanie dostawcami AI potoku głosowego i raportowego (STT, redakcja, model językowy) oraz polityką automatycznego przełączania awaryjnego."
+        description="Przełącznik dostawcy transkrypcji STT (UpCloud lub Groq), automatyczny fallback do Groq oraz diagnostyka bezpiecznej redakcji."
         actions={isImpersonating ? <PageHeaderNotice>Tryb podglądu — edycja zablokowana</PageHeaderNotice> : undefined}
       />
 
       <GlobalConfigFormClient
         initialConfig={initialConfig}
-        diagnostics={diagnostics}
         isImpersonating={isImpersonating}
         mfaSatisfied={mfaSatisfied}
         needsMfaVerification={needsMfaVerification}

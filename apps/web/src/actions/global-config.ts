@@ -60,16 +60,12 @@ export async function savePlatformAiConfigAction(
 
   const validation = validatePlatformAiConfigInput(input)
   if (!validation.valid) {
-    return { error: validation.error || 'Nieprawidłowa konfiguracja dostawców AI.', code: validation.code, status: 422 }
+    return { error: validation.error || 'Nieprawidłowa konfiguracja dostawcy STT.', code: validation.code, status: 422 }
   }
 
   const { error } = await supabase.rpc('set_platform_ai_config', {
     p_stt_provider: input.sttProvider,
-    p_redaction_provider: input.redactionProvider,
-    p_llm_provider: input.llmProvider,
     p_auto_fallback_enabled: input.autoFallbackEnabled,
-    p_stt_fallback_provider: input.sttFallbackProvider,
-    p_llm_fallback_provider: input.llmFallbackProvider,
   })
 
   if (error) {
@@ -84,9 +80,9 @@ export async function savePlatformAiConfigAction(
       return { error: 'Brak uprawnień lub brak potwierdzonego drugiego składnika.', status: 403 }
     }
     if (error.code === '22023') {
-      return { error: 'Wybrana kombinacja dostawcy głównego i zapasowego jest nieprawidłowa.', status: 422 }
+      return { error: 'Wybrany dostawca transkrypcji STT jest nieprawidłowy.', status: 422 }
     }
-    return { error: 'Nie udało się zapisać konfiguracji globalnej dostawców AI.', status: 500 }
+    return { error: 'Nie udało się zapisać konfiguracji globalnej transkrypcji STT.', status: 500 }
   }
 
   safeRevalidateGlobalConfig()
