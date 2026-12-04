@@ -73,7 +73,8 @@ files['packages/contracts/src/generated/integration.ts'] = BANNER
   + emit('ORG_LINK', integ.ORG_LINK) + emit('FIELD_MAPPINGS', integ.FIELD_MAPPINGS)
   + emit('INGEST_PRECONDITIONS', integ.INGEST_PRECONDITIONS) + emit('SYNC_STALENESS', integ.SYNC_STALENESS)
   + (integ.DEVICE_AUTH ? emit('DEVICE_AUTH', integ.DEVICE_AUTH) : '')
-  + (integ.DEVICE_INGEST_PROTOCOL ? emit('DEVICE_INGEST_PROTOCOL', integ.DEVICE_INGEST_PROTOCOL) : '');
+  + (integ.DEVICE_INGEST_PROTOCOL ? emit('DEVICE_INGEST_PROTOCOL', integ.DEVICE_INGEST_PROTOCOL) : '')
+  + (integ.PLATFORM_AI_CONFIG ? emit('PLATFORM_AI_CONFIG', integ.PLATFORM_AI_CONFIG) : '');
 
 // Protokół urządzeń jako JSON dla repozytorium silver-care-devices (ADR-022 pkt 6).
 // Firmware przypina wersję tego pliku zamiast przepisywać wartości z kontraktu.
