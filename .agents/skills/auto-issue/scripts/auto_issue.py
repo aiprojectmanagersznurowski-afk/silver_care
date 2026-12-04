@@ -39,6 +39,11 @@ def run_cmd(cmd, cwd=ROOT, check=True):
     return res
 
 
+def core_const(name):
+    js = "import { pathToFileURL } from 'node:url'; const m = await import(pathToFileURL(process.argv[1]).href); process.stdout.write(String(m[process.argv[2]]));"
+    return run_cmd(["node", "--input-type=module", "-e", js, CORE_JS, name]).stdout
+
+
 def comment_issue(issue_num, body):
     run_cmd(["gh", "issue", "comment", str(issue_num), "--body", body], check=False)
 
@@ -89,12 +94,13 @@ async def process_issue(issue_num, base_branch, reviewer, max_rounds, refined_sp
     log(f"Starting #{issue_num}: {issue['title']} -> branch {branch}")
     ref_block = f"\n\n=== AGREED REFINEMENT ===\n{refined_spec}" if refined_spec else ""
 
-    worker = agent(STANDING_INSTRUCTIONS, role=f"Issue #{issue_num}", workspace="share")
+    env_rule, env_bootstrap = core_const("AGENT_ENV_RULE"), core_const("AGENT_ENV_BOOTSTRAP")
+    worker = agent(STANDING_INSTRUCTIONS + "\n" + env_rule, role=f"Issue #{issue_num}", workspace="share")
     try:
         t1 = await worker(
             f"1. Run `pwd` (this is worktree_path). Bootstrap branch `{branch}` from `origin/{base_branch}`:\n"
             f"   `git fetch origin {base_branch} && git checkout -B {branch} origin/{base_branch}`\n"
-            f"2. If `.env.local` is missing, locate main repo via `git rev-parse --git-common-dir` parent and copy `.env.local` if present. "
+            f"2. {env_bootstrap} "
             f"If `node_modules` is missing, run `pnpm install --frozen-lockfile --prefer-offline`.\n"
             f"3. Inspect codebase, `docs/KANONICZNA_SPECYFIKACJA_USER_STORIES.md`, and `contracts/` for Issue #{issue_num}:\n"
             f"Title: {issue['title']}\nBody:\n{issue['body'] or '(empty)'}{ref_block}\n\n"
