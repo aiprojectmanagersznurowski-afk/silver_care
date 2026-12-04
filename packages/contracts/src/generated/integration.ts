@@ -644,6 +644,7 @@ export const AI_EGRESS = {
     {
       "id": "MISTRAL_CHAT",
       "provider": "MISTRAL",
+      "region": "EU",
       "url": "https://api.mistral.ai/v1/chat/completions",
       "stages": [
         "CLASSIFY",
@@ -659,6 +660,7 @@ export const AI_EGRESS = {
     {
       "id": "GROQ_CHAT",
       "provider": "GROQ",
+      "region": "US",
       "url": "https://api.groq.com/openai/v1/chat/completions",
       "stages": [
         "CLASSIFY",
@@ -675,6 +677,7 @@ export const AI_EGRESS = {
     {
       "id": "GROQ_STT",
       "provider": "GROQ",
+      "region": "US",
       "url": "https://api.groq.com/openai/v1/audio/transcriptions",
       "stages": [
         "TRANSCRIBE"

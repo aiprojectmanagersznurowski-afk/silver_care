@@ -1113,6 +1113,7 @@ export const REQUIREMENTS = [
       "Endpoint z listy użyty na etapie, którego wpis nie obejmuje, jest odrzucany przed wysłaniem żądania",
       "Tryb danych pochodzi ze zmiennej VOICE_DATA_MODE o wartości real albo synthetic; brak zmiennej albo wartość nieznana kończy się odmową bez żadnego żądania sieciowego",
       "Lokalny mock (localhost, 127.0.0.1) jest dozwolony wyłącznie w trybie synthetic",
+      "Konfiguracja modelu EOG (EU_LLM_ENDPOINT) przyjmuje wyłącznie adresy z region EU; adres Groq w tym miejscu jest odrzucany, mimo że Groq jest na liście dla swojej ścieżki",
       "W trybie real tymczasowy fallback demo na Groq (ALLOW_DEMO_GROQ_FALLBACK, INFRA-GROQ-DEMO-INTERIM) pozostaje wyłączony; wybór Groq dla danych rzeczywistych na etapach LLM należy do #365 i ADR-024",
       "Kod aplikacji nie wczytuje plików .env z dysku w czasie działania — konfiguracja pochodzi wyłącznie ze środowiska procesu"
     ]
