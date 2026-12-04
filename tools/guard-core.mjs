@@ -11,6 +11,7 @@
  *   checkBash(commandLine)             -> { blocked, reason } | { blocked: false }
  */
 import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join, dirname, relative, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -43,6 +44,57 @@ const contractWindowOpen = () => {
 };
 
 const isTestPath = (rel) => (config?.testPathPatterns || []).some((p) => rel.includes(p));
+
+// Parser TypeScript dla reguł z callArgs (#386). Pakiet żyje w apps/web; brak parsera blokuje zapis
+// zamiast po cichu przepuszczać reguły prywatności.
+let ts = null;
+const loadTs = () => {
+  if (ts) return ts;
+  for (const base of [join(ROOT, 'apps/web/package.json'), join(ROOT, 'package.json')]) {
+    try { ts = createRequire(base)('typescript'); return ts; } catch { /* następna lokalizacja */ }
+  }
+  throw new Error('Brak pakietu typescript (apps/web) — reguła callArgs wymaga parsera. Uruchom pnpm install.');
+};
+const CONSOLE_METHODS = new Set(['log', 'info', 'warn', 'error', 'debug']);
+
+/** Nazwy z argumentów wywołań console.*: identyfikatory, właściwości, klucze w nawiasach, z numerem linii. */
+function consoleArgNames(text, rel) {
+  const t = loadTs();
+  const kind = rel.endsWith('.tsx') ? t.ScriptKind.TSX : t.ScriptKind.TS;
+  const sf = t.createSourceFile(rel || 'fragment.ts', text, t.ScriptTarget.Latest, true, kind);
+  const names = [];
+  const collect = (node) => {
+    if (t.isIdentifier(node) || t.isPrivateIdentifier(node)) names.push({ name: node.text, pos: node.getStart(sf) });
+    else if (t.isElementAccessExpression(node) && t.isStringLiteralLike(node.argumentExpression)) {
+      names.push({ name: node.argumentExpression.text, pos: node.argumentExpression.getStart(sf) });
+    }
+    t.forEachChild(node, collect);
+  };
+  const visit = (node) => {
+    const callee = t.isCallExpression(node) ? node.expression : null;
+    if (callee && t.isPropertyAccessExpression(callee) && t.isIdentifier(callee.expression)
+      && callee.expression.text === 'console' && CONSOLE_METHODS.has(callee.name.text)) {
+      node.arguments.forEach(collect);
+    }
+    t.forEachChild(node, visit);
+  };
+  visit(sf);
+  return names.map(({ name, pos }) => ({ name, line: sf.getLineAndCharacterOfPosition(pos).line + 1 }));
+}
+
+/**
+ * Dopasowania reguły w treści pliku: { match, line }[]. Wspólne dla hooków i skanu w verify.sh,
+ * żeby reguły z callArgs działały wszędzie tak samo (#386).
+ */
+export function findRuleMatches(rule, text = '', rel = '') {
+  if (rule.callArgs === 'console') {
+    if (!text.includes('console')) return [];
+    const re = new RegExp(rule.re);
+    return consoleArgNames(text, rel).filter(({ name }) => re.test(name)).map(({ name, line }) => ({ match: name, line }));
+  }
+  return [...text.matchAll(new RegExp(rule.re, 'g'))]
+    .map((m) => ({ match: m[0], line: text.slice(0, m.index).split('\n').length }));
+}
 const isContractPath = (rel) => (config?.contractProtectedPaths || []).some((p) => rel.startsWith(p));
 
 /**
@@ -81,9 +133,14 @@ export function checkWrite(rawPath, content = '', opts = {}) {
     if (p.scope === 'file' && !wholeFile) continue;
     if (!new RegExp(p.appliesTo).test(rel)) continue;
     if ((p.allowIn || []).some((a) => rel.includes(a))) continue;
-    const m = new RegExp(p.re).exec(content || '');
-    if (m) {
-      return { blocked: true, rule: p.id, reason: `[${p.id}] ${p.msg} (dopasowano: "${String(m[0]).slice(0, 60)}")` };
+    let found;
+    try {
+      [found] = findRuleMatches(p, content || '', rel);
+    } catch (e) {
+      return { blocked: true, rule: p.id, reason: `[${p.id}] ${e.message}` };
+    }
+    if (found) {
+      return { blocked: true, rule: p.id, reason: `[${p.id}] ${p.msg} (dopasowano: "${String(found.match).slice(0, 60)}")` };
     }
   }
 

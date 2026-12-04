@@ -82,8 +82,11 @@ export const config = {
       // #380: nazwa może mieć przedrostek camelCase (adminEmail) albo snake_case (admin_email),
       // a linki i tokeny zaproszeń dają dostęp do konta, więc też nie trafiają do logów.
       // Przepuszczamy identyfikatory (*Id, *_id) i skróty (token_hash).
-      re: 'console\\.(log|info|warn|error|debug)\\s*\\([^)]*'
-        + '(?:\\b(?:resident|patient|pesel|first_?[Nn]ame|last_?[Nn]ame|full_?[Nn]ame|transcript|note|report|e_?mail|phone|invite_?[Uu]rl|register_?[Uu]rl|action_?[Ll]ink|token)'
+      // Review #386: callArgs 'console' — guard-core parsuje plik TypeScriptem i sprawdza ten wzorzec
+      // na każdej nazwie w argumentach całego wywołania console.* (identyfikatory, właściwości,
+      // wyrażenia w szablonach, klucze w nawiasach), więc zagnieżdżone wywołania i nawiasy w tekście nie ucinają analizy.
+      callArgs: 'console',
+      re: '(?:\\b(?:resident|patient|pesel|first_?[Nn]ame|last_?[Nn]ame|full_?[Nn]ame|transcript|note|report|e_?mail|phone|invite_?[Uu]rl|register_?[Uu]rl|action_?[Ll]ink|token)'
         + '|[a-z0-9](?:Resident|Patient|Pesel|FirstName|LastName|FullName|Transcript|Note|Report|Email|Phone|InviteUrl|RegisterUrl|ActionLink|Token)'
         + '|_(?:resident|patient|pesel|first_?name|last_?name|full_?name|transcript|note|report|e_?mail|phone|invite_?url|register_?url|action_?link|token))'
         + '(?!_?[Ii][Dd]s?\\b|_?[Hh]ash\\b)\\w*\\b',
