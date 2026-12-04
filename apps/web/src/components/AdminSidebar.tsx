@@ -13,6 +13,7 @@ import {
   Settings,
   ShieldAlert,
   ShieldCheck,
+  SlidersHorizontal,
   TrendingUp,
   UserPlus,
   Users,
@@ -44,6 +45,7 @@ const PLATFORM_GROUP: SidebarNavGroup = {
     { href: '/admin/organizations', label: 'Placówki', icon: FacilityIcon },
     { href: '/admin/iam', label: 'Uprawnienia (IAM)', icon: ShieldCheck },
     { href: '/admin/system-status', label: 'Status systemu', icon: Activity },
+    { href: '/admin/global-config', label: 'Konfiguracja globalna', icon: SlidersHorizontal },
     { href: '/admin/audit', label: 'Rejestr audytowy', icon: ShieldAlert },
   ],
 }

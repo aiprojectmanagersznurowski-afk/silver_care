@@ -58,6 +58,22 @@ export const PROVIDERS = [
     "desc": "llama-3.3-70b-versatile przez Groq OpenAI-compatible endpoint. Zamiennik CLASSIFY/GENERATE (ADR-015) oraz etapów przekazania zmiany HANDOVER_STRUCTURE/TASK_PROPOSE (ADR-021) przed podpisaniem DPA. Domyślnie wyłączony — nieaktywny bez ALLOW_DEMO_GROQ_FALLBACK=true. Dostawca wybierany konfiguracją, ta sama ścieżka kodu dla każdej organizacji."
   },
   {
+    "id": "PRIVATE_EOG_VPS",
+    "kind": "AI_PRIVATE_INFRA",
+    "status": "ACTIVE",
+    "region": "EU_POLAND",
+    "auth": "BEARER_TOKEN",
+    "stages": [
+      "TRANSCRIBE",
+      "REDACT"
+    ],
+    "allowedModels": [
+      "faster-whisper"
+    ],
+    "zeroRetention": true,
+    "desc": "Własny serwer VPS Silver Care w EOG (UpCloud Warszawa, HTTPS + Bearer token). Obsługuje prywatne STT (/v1/private/stt) oraz redakcję PII/medyczną (/v1/private/redact) bez transferu danych poza EOG."
+  },
+  {
     "id": "SMSAPI",
     "kind": "SMS",
     "status": "ACTIVE",
@@ -585,5 +601,30 @@ export const DEVICE_SECURITY = {
   "redirects": "FORBIDDEN",
   "oneImageForAllEnvironments": true,
   "status": "PLANNED"
+} as const;
+
+export const PLATFORM_AI_CONFIG = {
+  "resource": "platform_ai_config",
+  "singletonId": true,
+  "forbiddenStorage": "organizations.settings",
+  "writePathPolicy": "RPC_ONLY",
+  "writeRpc": "set_platform_ai_config",
+  "managedBy": [
+    "super_admin"
+  ],
+  "blockImpersonation": true,
+  "neverStoreSecretsInDb": true,
+  "auditAction": "PLATFORM_AI_CONFIG_UPDATED",
+  "sttProviders": [
+    "private_vps",
+    "groq"
+  ],
+  "sttFallbackProvider": "groq",
+  "redactFailClosed": true,
+  "defaults": {
+    "sttProvider": "private_vps",
+    "autoFallbackEnabled": false
+  },
+  "status": "STABLE"
 } as const;
 
