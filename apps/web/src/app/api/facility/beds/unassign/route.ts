@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { cookies } from 'next/headers'
 import { isImpersonationSessionActive } from '@/lib/impersonation-guards'
+import { errorCodeForLog } from '@/lib/log-safe'
 
 export async function POST(request: Request) {
   try {
@@ -63,7 +64,7 @@ export async function POST(request: Request) {
       .is('unassigned_at', null)
 
     if (unassignError) {
-      console.error('Failed to unassign bed:', unassignError)
+      console.error('[BED_UNASSIGN] unassign_failed', errorCodeForLog(unassignError))
       return NextResponse.json({ error: 'Błąd podczas usuwania przypisania: ' + unassignError.message }, { status: 500 })
     }
 
@@ -81,7 +82,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ success: true })
   } catch (error: unknown) {
-    console.error('API error:', error)
+    console.error('[BED_UNASSIGN] unexpected', errorCodeForLog(error))
     return NextResponse.json({ error: 'Wystąpił nieoczekiwany błąd serwera' }, { status: 500 })
   }
 }
