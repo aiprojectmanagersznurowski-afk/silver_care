@@ -83,16 +83,17 @@ function consoleArgNames(text, rel) {
 }
 
 /**
- * Dopasowania reguły w treści pliku: { match, line }[]. Wspólne dla hooków i skanu w verify.sh,
- * żeby reguły z callArgs działały wszędzie tak samo (#386).
+ * Dopasowania reguły w treści pliku: { match, line }[]. Wspólne dla guard-core, hooka
+ * .claude/hooks/guard-forbidden.mjs i skanu w verify.sh, żeby reguły z callArgs działały wszędzie tak samo (#386).
+ * `flags` tylko dla zwykłych wzorców (hook używa 'gm').
  */
-export function findRuleMatches(rule, text = '', rel = '') {
+export function findRuleMatches(rule, text = '', rel = '', flags = 'g') {
   if (rule.callArgs === 'console') {
     if (!text.includes('console')) return [];
     const re = new RegExp(rule.re);
     return consoleArgNames(text, rel).filter(({ name }) => re.test(name)).map(({ name, line }) => ({ match: name, line }));
   }
-  return [...text.matchAll(new RegExp(rule.re, 'g'))]
+  return [...text.matchAll(new RegExp(rule.re, flags.includes('g') ? flags : `${flags}g`))]
     .map((m) => ({ match: m[0], line: text.slice(0, m.index).split('\n').length }));
 }
 const isContractPath = (rel) => (config?.contractProtectedPaths || []).some((p) => rel.startsWith(p));
