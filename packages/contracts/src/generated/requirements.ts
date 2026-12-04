@@ -1024,6 +1024,21 @@ export const REQUIREMENTS = [
     ]
   },
   {
+    "id": "SEC-AI-CI-SECRETS",
+    "status": "TODO",
+    "risk": "HIGH",
+    "source": "NFR-SEC-07, audyt SEC-AI-001 (#378)",
+    "domain": "security",
+    "statement": "CI wykrywa sekrety w zmianach kodu, a bramka weryfikacji działa wyłącznie na stałych wartościach testowych, bez dostępu do sekretów repozytorium.",
+    "acceptance": [
+      "Każdy pull request i push przechodzi skan sekretów (gitleaks) obejmujący wszystkie nowe commity; wykrycie sekretu kończy CI błędem",
+      "Pull request z wstawionym fałszywym kluczem nie przechodzi CI",
+      "Wyjątki skanera są jawne w .gitleaks.toml i obejmują wyłącznie zastępcze wartości testowe, nie całe katalogi kodu aplikacji",
+      "Job verify w .github/workflows/ci.yml nie odwołuje się do secrets.* — dostaje wyłącznie stałe wartości testowe",
+      "Raport ze skanu sekretów nie wypisuje wartości znalezionych sekretów (tryb redact)"
+    ]
+  },
+  {
     "id": "INFRA-PITR",
     "status": "DEFERRED",
     "risk": "MEDIUM",
