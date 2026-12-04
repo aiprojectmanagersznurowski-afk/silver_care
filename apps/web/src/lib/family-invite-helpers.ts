@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { renderFamilyInviteEmail } from '@/lib/notification-templates'
+import { errorCodeForLog } from '@/lib/org-admin-invite'
 
 export async function getAuthUserFromRequest(request: Request) {
   const authHeader = request.headers.get('authorization')
@@ -72,14 +73,14 @@ export async function sendFamilyInviteEmail({
     })
 
     if (!emailRes.ok) {
-      const errorData = await emailRes.text()
-      console.error('Błąd Mailtrap API:', errorData)
+      const providerStatus = emailRes.status
+      console.error('[FAMILY_INVITE] mail_provider_rejected status', providerStatus)
       return false
     }
 
     return true
   } catch (err) {
-    console.error('Błąd wysyłki e-maila:', err)
+    console.error('[FAMILY_INVITE] mail_send_failed', errorCodeForLog(err))
     return false
   }
 }

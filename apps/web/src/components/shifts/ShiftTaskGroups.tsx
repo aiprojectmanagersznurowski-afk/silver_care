@@ -1,4 +1,4 @@
-import { TableCard } from '@/components/patterns/TableCard'
+import { TableCard, TableStateRow } from '@/components/patterns/TableCard'
 import { StatusBadge } from '@/components/patterns/StatusBadge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ShiftTaskActions, type CarryTarget } from '@/components/shifts/ShiftTaskActions'
@@ -9,6 +9,7 @@ import { assigneeLabel, sourceLabel, statusLabel, type TaskGroup } from '@/lib/s
 
 interface ShiftTaskGroupsProps {
   groups: TaskGroup[]
+  emptyTitle: string
   showResident?: boolean
   shiftDate: string
   canSettle: boolean
@@ -18,7 +19,7 @@ interface ShiftTaskGroupsProps {
 }
 
 /** Zadania zmiany pogrupowane per pokój albo per podopieczny. Źródło widoczne przy każdym zadaniu. */
-export function ShiftTaskGroups({ groups, shiftDate, canSettle, targets, assignees, evidenceByTask, showResident }: ShiftTaskGroupsProps) {
+export function ShiftTaskGroups({ groups, shiftDate, canSettle, targets, assignees, evidenceByTask, showResident, emptyTitle }: ShiftTaskGroupsProps) {
   return (
     <div className="space-y-4">
       {groups.map((group) => (
@@ -28,15 +29,18 @@ export function ShiftTaskGroups({ groups, shiftDate, canSettle, targets, assigne
               <TableHeader className="text-muted-foreground">
                 <TableRow>
                   <TableHead>Zadanie</TableHead>
-                  {showResident && <TableHead>Podopieczny</TableHead>}
+                  {showResident && <TableHead>Czego dotyczy</TableHead>}
                   <TableHead className="w-24">Godzina</TableHead>
                   <TableHead>Źródło</TableHead>
-                  <TableHead>Przypisanie</TableHead>
+                  <TableHead>Wykonawca</TableHead>
                   <TableHead>Status</TableHead>
                   {canSettle && <TableHead>Działania</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
+                {group.tasks.length === 0 && (
+                  <TableStateRow colSpan={5 + Number(Boolean(showResident)) + Number(canSettle)} state="empty" title={emptyTitle} />
+                )}
                 {group.tasks.map((t) => (
                   <TableRow key={t.id} data-testid="task-row">
                     <TableCell className="font-medium text-foreground">

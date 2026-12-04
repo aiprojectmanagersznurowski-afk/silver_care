@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { SHIFT_POLICY } from '@silvercare/contracts/src/generated/facility'
 import { OPERATIONAL_REPORT_ENGINE, RESIDENT_ASSIGNMENT, VOICE_RETENTION } from '@silvercare/contracts/src/generated/voice'
+import { parseAuditDate } from '@/lib/audit-helpers'
 import { staffMfaSatisfied } from '@/lib/auth/staff-mfa'
 import { FeatureFlagsMfa } from '@/components/admin/FeatureFlagsMfa'
 import { FeatureDisabledState } from '@/components/patterns/FeatureDisabledState'
@@ -43,8 +44,8 @@ type QueueItem = Pick<Database['public']['Tables']['voice_assignment_queue']['Ro
   'segment_id' | 'reasons' | 'created_at' | 'shift_date' | 'shift_definition_id' | 'version'>
 type Shift = { id: string; name: string }
 
-function queueHref(page: number, segment?: string) {
-  const params = new URLSearchParams()
+function queueHref(context: URLSearchParams, page: number, segment?: string) {
+  const params = new URLSearchParams(context)
   if (page > 1) params.set('page', String(page))
   if (segment) params.set('segment', segment)
   return `/voice/assignment${params.size ? `?${params}` : ''}`
@@ -60,22 +61,35 @@ function Timestamp({ value, fallback = 'Do ustalenia' }: { value?: string | null
   return value ? <time dateTime={value}>{time.format(new Date(value))}</time> : fallback
 }
 
-export default async function VoiceAssignmentPage({ searchParams }: { searchParams: Promise<{ segment?: string; page?: string }> }) {
+export default async function VoiceAssignmentPage({ searchParams }: { searchParams: Promise<{ segment?: string; page?: string; taskShift?: string; taskDate?: string }> }) {
   const user = await getCurrentUser()
   const orgId = getAppOrganizationId(user)
   const role = getAppRole(user)
   if (!orgId || (role !== review.facilityRole && role !== review.shiftLeadRole)) redirect('/voice')
-  if (!(await requireOrgFeature(OPERATIONAL_REPORT_ENGINE.moduleKey)).allowed) return <FeatureDisabledState />
+  const params = await searchParams
+  const context = new URLSearchParams()
+  const date = typeof params.taskDate === 'string' ? parseAuditDate(params.taskDate) : undefined
+  const shift = params.taskShift
+  const fromTasks = role === review.facilityRole && typeof shift === 'string' && shift.length > 0 && Boolean(date)
+  if (fromTasks && date) {
+    context.set('taskShift', shift)
+    context.set('taskDate', date)
+  }
+  const back = fromTasks && date
+    ? { href: `/admin/shifts/tasks?${new URLSearchParams({ shift, date, closure: '1' })}#zamkniecie-zmiany`, label: 'Wróć do przekazania' }
+    : { href: '/voice', label: 'Wróć do trybów nagrywania' }
+  const title = <PageHeader title="Fragmenty do sprawdzenia" back={back} />
+  if (!(await requireOrgFeature(OPERATIONAL_REPORT_ENGINE.moduleKey)).allowed) {
+    return fromTasks ? <div className="space-y-4">{title}<FeatureDisabledState /></div> : <FeatureDisabledState />
+  }
 
   const supabase = await createClient()
   const { data: assurance } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
-  const title = <PageHeader title="Fragmenty do sprawdzenia" back={{ href: '/voice', label: 'Wróć do trybów nagrywania' }} />
   if (!await staffMfaSatisfied(supabase, assurance?.currentLevel, review.requiredAal)) {
     return <div className="space-y-4">{title}<FeatureFlagsMfa needsVerification={assurance?.nextLevel === review.requiredAal}
       description="Potwierdź drugi składnik uwierzytelniania, aby sprawdzić fragmenty nagrań." /></div>
   }
 
-  const params = await searchParams
   const pageNumber = Number(params.page)
   const page = Number.isSafeInteger(pageNumber) && pageNumber > 0 && pageNumber <= 1_000_000 ? pageNumber : 1
   const offset = (page - 1) * review.queuePageSize
@@ -96,7 +110,7 @@ export default async function VoiceAssignmentPage({ searchParams }: { searchPara
     <div className="space-y-6">
       {title}
       {selected?.data && <AssignmentDetails orgId={orgId} item={selected.data} shifts={shifts}
-        facilityManager={role === review.facilityRole} queueHref={queueHref(page)} />}
+        facilityManager={role === review.facilityRole} queueHref={queueHref(context, page)} />}
       {segmentId && !selected?.data && <ListError title="Fragment nie jest już dostępny w kolejce" />}
       <TableCard>
         <Table>
@@ -112,7 +126,7 @@ export default async function VoiceAssignmentPage({ searchParams }: { searchPara
                 <TableCell><Timestamp value={row.created_at} /></TableCell>
                 <TableCell>{shiftLabel(row, shifts)}</TableCell>
                 <TableCell className="whitespace-normal">{row.reasons.map((reason) => reasonLabels[reason as keyof typeof reasonLabels]).join(', ')}</TableCell>
-                <TableCell><Link href={queueHref(page, row.segment_id)} prefetch={false}
+                <TableCell><Link href={queueHref(context, page, row.segment_id)} prefetch={false}
                   className="inline-flex min-h-touch min-w-touch items-center px-2 font-medium underline">Sprawdź fragment</Link></TableCell>
               </TableRow>
             ))}
@@ -120,9 +134,9 @@ export default async function VoiceAssignmentPage({ searchParams }: { searchPara
         </Table>
       </TableCard>
       {(page > 1 || hasNext) && <nav aria-label="Strony kolejki" className="flex flex-wrap items-center gap-3">
-        {page > 1 && <Link href={queueHref(page - 1)} className="inline-flex min-h-touch min-w-touch items-center underline">Poprzednia</Link>}
+        {page > 1 && <Link href={queueHref(context, page - 1)} className="inline-flex min-h-touch min-w-touch items-center underline">Poprzednia</Link>}
         <span>Strona {page}</span>
-        {hasNext && <Link href={queueHref(page + 1)} className="inline-flex min-h-touch min-w-touch items-center underline">Następna</Link>}
+        {hasNext && <Link href={queueHref(context, page + 1)} className="inline-flex min-h-touch min-w-touch items-center underline">Następna</Link>}
       </nav>}
     </div>
   )
