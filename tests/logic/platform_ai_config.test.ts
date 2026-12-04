@@ -1,6 +1,37 @@
+import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PLATFORM_AI_CONFIG, PROVIDERS } from '../../contracts/integration.contract.mjs'
 import { AUDIT_REQUIREMENTS, MATRIX, RESOURCES } from '../../contracts/roles.contract.mjs'
+
+const mocks = vi.hoisted(() => ({
+  createClient: vi.fn(),
+  adminFrom: vi.fn(),
+  adminRpc: vi.fn(),
+  storageFrom: vi.fn(),
+}))
+
+vi.mock('@/lib/supabase/server', () => ({ createClient: mocks.createClient }))
+vi.mock('@/lib/supabase/admin', () => ({
+  createAdminClient: () => ({
+    from: mocks.adminFrom,
+    rpc: mocks.adminRpc,
+    storage: { from: mocks.storageFrom },
+  }),
+}))
+vi.mock('@/lib/feature-flags', () => ({
+  assertOrgFeatureForApi: async () => null,
+  isOrgFeatureEnabled: async () => true,
+}))
+vi.mock('@/lib/impersonation-guards', () => ({
+  isImpersonationSessionActive: () => false,
+  safeGetCookieStore: async () => ({}),
+}))
+vi.mock('next/headers', () => ({ cookies: async () => ({}) }))
+vi.mock('next/headers.js', () => ({ cookies: async () => ({}) }))
+
+import { GET as runVoiceCron } from '../../apps/web/src/app/api/cron/process-voice-captures/route'
+import { POST as processVoiceDraft } from '../../apps/web/src/app/api/voice/process/route'
+import { POST as transcribeVoiceRoute } from '../../apps/web/src/app/api/voice/transcribe/route'
 import {
   checkPrivateVpsHealth,
   getPlatformAiConfig,
@@ -9,41 +40,64 @@ import {
   validatePlatformAiConfigInput,
 } from '../../apps/web/src/lib/platform-ai-config'
 import {
-  redactTranscriptWithRouting,
+  redactTranscriptPrivately,
   transcribeSpeechWithRouting,
 } from '../../apps/web/src/lib/platform-ai-runtime'
-import {
-  callEuLlmCompletion,
-  callEuLlmCompletionWithProvenance,
-  isEuEndpoint,
-  resolveCanonicalEuLlmModelId,
-} from '../../apps/web/src/lib/eu-llm-client'
+import { processNextVoiceProjection } from '../../apps/web/src/lib/voice-projection-worker'
 
 // @REQ: SUP-GLOBAL-AI-CONFIG
 // @REQ: INFRA-EU-REGION
-// @REQ: INFRA-GROQ-DEMO-INTERIM
+// @REQ: INFRA-GROQ-TRANSCRIPTION
 // @REQ: VOICE-MEDICAL-STRIP
+// @REQ: VOICE-RESIDENT-ASSIGN
 // @REQ: SEC-NO-PII-LOGS
 
 const ENV_KEYS = [
+  'CRON_SECRET',
   'VOICE_PRIVATE_STT_URL',
   'VOICE_PRIVATE_REDACT_URL',
-  'VOICE_PRIVATE_LLM_URL',
+  'VOICE_PRIVATE_REDACT_TOKEN',
   'VOICE_PRIVATE_STT_TOKEN',
-  'EU_LLM_ENDPOINT',
-  'EU_LLM_API_KEY',
-  'EU_LLM_MODEL',
   'MISTRAL_API_KEY',
+  'EU_LLM_API_KEY',
+  'EU_LLM_ENDPOINT',
   'GROQ_API_KEY',
   'ALLOW_DEMO_GROQ_FALLBACK',
   'VOICE_REAL_DATA_PILOT',
 ] as const
 
-describe('Globalna konfiguracja dostawców AI i auto-fallback (@REQ: SUP-GLOBAL-AI-CONFIG)', () => {
+function mockAuthenticatedNurse() {
+  const user = { id: 'nurse-1', app_metadata: { role: 'nurse', organization_id: 'org-1' } }
+  mocks.createClient.mockResolvedValue({
+    auth: {
+      getUser: async () => ({ data: { user } }),
+      getClaims: async () => ({ data: { claims: { sub: user.id, aal: 'aal2' } } }),
+    },
+    rpc: async () => ({ data: true, error: null }),
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          single: async () => ({
+            data: {
+              id: 'draft-1',
+              resident_id: 'c17c419d-f28a-42b9-bd4d-bda951177633',
+              transcript: 'Katarzyna Wiśniewska mieszka przy ul. Słonecznej 18/4 w Warszawie i zjadła obiad.',
+              status: 'DRAFT',
+            },
+            error: null,
+          }),
+        }),
+      }),
+    }),
+  })
+}
+
+describe('Przełącznik transkrypcji STT (UpCloud / Groq), czasy segmentów i bezpieczna redakcja (@REQ: SUP-GLOBAL-AI-CONFIG)', () => {
   const originalFetch = globalThis.fetch
   let savedEnv: Array<readonly [string, string | undefined]> = []
 
   beforeEach(() => {
+    vi.clearAllMocks()
     savedEnv = ENV_KEYS.map((key) => [key, process.env[key]] as const)
     for (const key of ENV_KEYS) delete process.env[key]
     setPlatformAiConfigTestOverride(null)
@@ -58,15 +112,21 @@ describe('Globalna konfiguracja dostawców AI i auto-fallback (@REQ: SUP-GLOBAL-
     }
   })
 
-  it('definiuje PRIVATE_EOG_VPS, zasób platform_ai_config (RPC_ONLY) oraz PLATFORM_AI_CONFIG_UPDATED w kontrakcie @REQ: SUP-GLOBAL-AI-CONFIG', () => {
+  it('definiuje zawężony kontrakt PRIVATE_EOG_VPS (TRANSCRIBE, REDACT) oraz zasób platform_ai_config (RPC_ONLY) @REQ: SUP-GLOBAL-AI-CONFIG', () => {
     const vps = PROVIDERS.find((p: { id: string }) => p.id === 'PRIVATE_EOG_VPS')
     expect(vps).toMatchObject({
       id: 'PRIVATE_EOG_VPS',
       status: 'ACTIVE',
       region: 'EU_POLAND',
       auth: 'BEARER_TOKEN',
-      stages: ['TRANSCRIBE', 'REDACT', 'CLASSIFY', 'GENERATE'],
+      stages: ['TRANSCRIBE', 'REDACT'],
+      allowedModels: ['faster-whisper'],
     })
+    expect(PLATFORM_AI_CONFIG.sttProviders).toEqual(['private_vps', 'groq'])
+    expect(PLATFORM_AI_CONFIG.sttFallbackProvider).toBe('groq')
+    expect(PLATFORM_AI_CONFIG.redactFailClosed).toBe(true)
+    expect('llmProviders' in PLATFORM_AI_CONFIG).toBe(false)
+    expect('redactionProviders' in PLATFORM_AI_CONFIG).toBe(false)
     expect(RESOURCES).toContain('platform_ai_config')
     expect(MATRIX.find((m: { resource: string }) => m.resource === 'platform_ai_config')).toEqual({
       resource: 'platform_ai_config',
@@ -76,24 +136,19 @@ describe('Globalna konfiguracja dostawców AI i auto-fallback (@REQ: SUP-GLOBAL-
       delete: [],
     })
     expect(AUDIT_REQUIREMENTS.mustLog).toContain('PLATFORM_AI_CONFIG_UPDATED')
-    expect(resolveCanonicalEuLlmModelId('qwen2.5:3b')).toBe('qwen2.5-3b-eu')
   })
 
-  it('odczytuje wiersz z platform_ai_config i bezpiecznie wraca do wartości domyślnych przy braku rekordu @REQ: SUP-GLOBAL-AI-CONFIG', async () => {
-    const fromRow = await getPlatformAiConfig({
+  it('odczytuje platform_ai_config z bazy i wraca do bezpiecznych wartości domyślnych przy braku rekordu @REQ: SUP-GLOBAL-AI-CONFIG', async () => {
+    const row = await getPlatformAiConfig({
       from: () => ({
         select: () => ({
           eq: () => ({
             maybeSingle: async () => ({
               data: {
                 stt_provider: 'groq',
-                redaction_provider: 'deterministic_only',
-                llm_provider: 'private_vps',
                 auto_fallback_enabled: true,
-                stt_fallback_provider: null,
-                llm_fallback_provider: 'mistral_eu',
                 updated_by: 'admin-uuid',
-                updated_at: '2026-12-04T00:00:00Z',
+                updated_at: '2026-12-04T10:00:00Z',
               },
               error: null,
             }),
@@ -101,15 +156,11 @@ describe('Globalna konfiguracja dostawców AI i auto-fallback (@REQ: SUP-GLOBAL-
         }),
       }),
     })
-    expect(fromRow).toEqual({
+    expect(row).toEqual({
       sttProvider: 'groq',
-      redactionProvider: 'deterministic_only',
-      llmProvider: 'private_vps',
       autoFallbackEnabled: true,
-      sttFallbackProvider: null,
-      llmFallbackProvider: 'mistral_eu',
       updatedBy: 'admin-uuid',
-      updatedAt: '2026-12-04T00:00:00Z',
+      updatedAt: '2026-12-04T10:00:00Z',
     })
 
     const fallback = await getPlatformAiConfig({
@@ -122,249 +173,280 @@ describe('Globalna konfiguracja dostawców AI i auto-fallback (@REQ: SUP-GLOBAL-
       }),
     })
     expect(fallback).toMatchObject(PLATFORM_AI_CONFIG.defaults)
+    expect(validatePlatformAiConfigInput({ sttProvider: 'private_vps', autoFallbackEnabled: true })).toEqual({ valid: true })
   })
 
-  it('uznaje HTTPS origin prywatnego VPS za endpoint EOG wyłącznie po jawnej konfiguracji w env @REQ: SUP-GLOBAL-AI-CONFIG @REQ: INFRA-EU-REGION', () => {
-    expect(isEuEndpoint('https://185.70.199.41.sslip.io/v1/chat/completions')).toBe(false)
+  it('ujednolica routing STT: przy wyborze UpCloud i wyłączonym fallbacku brak URL-a, tokenu lub awaria VPS daje zero żądań do Groq także w /api/voice/transcribe @REQ: SUP-GLOBAL-AI-CONFIG @REQ: INFRA-GROQ-TRANSCRIPTION', async () => {
+    process.env.GROQ_API_KEY = 'groq-key-present'
+    setPlatformAiConfigTestOverride({ sttProvider: 'private_vps', autoFallbackEnabled: false })
 
-    process.env.VOICE_PRIVATE_STT_URL = 'https://185.70.199.41.sslip.io/v1/private/stt'
-    expect(isEuEndpoint('https://185.70.199.41.sslip.io/v1/chat/completions')).toBe(true)
-    expect(isEuEndpoint('http://185.70.199.41.sslip.io/v1/chat/completions')).toBe(false)
-    expect(isEuEndpoint('https://user:secret@185.70.199.41.sslip.io/v1/chat/completions')).toBe(false)
-    expect(isEuEndpoint('https://api.groq.com/openai/v1/chat/completions')).toBe(false)
-  })
+    const calledUrls: string[] = []
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      calledUrls.push(String(input))
+      return new Response('Service Unavailable', { status: 503 })
+    }) as unknown as typeof fetch
 
-  it('przełącza STT na Groq przy błędzie dostępności VPS tylko gdy auto_fallback_enabled=true i nie loguje treści audio @REQ: SUP-GLOBAL-AI-CONFIG @REQ: SEC-NO-PII-LOGS', async () => {
-    process.env.VOICE_PRIVATE_STT_URL = 'https://185.70.199.41.sslip.io/v1/private/stt'
-    process.env.VOICE_PRIVATE_STT_TOKEN = 'vps-secret-token'
-    process.env.GROQ_API_KEY = 'groq-secret-token'
+    const audio = new Blob(['syntetyczne-audio'], { type: 'audio/webm' })
 
-    const audio = new Blob(['syntetyczne-audio-jan-kowalski'], { type: 'audio/wav' })
-
-    const failingVpsOnly = vi.fn(async () => new Response('Service Unavailable', { status: 503 }))
-    await expect(
-      transcribeSpeechWithRouting(audio, {
-        config: {
-          sttProvider: 'private_vps',
-          redactionProvider: 'private_vps',
-          llmProvider: 'mistral_eu',
-          autoFallbackEnabled: false,
-          sttFallbackProvider: 'groq',
-          llmFallbackProvider: null,
-        },
-        fetcher: failingVpsOnly as unknown as typeof fetch,
+    // 1. Brak VOICE_PRIVATE_STT_URL -> błąd konfiguracji, 0 żądań do Groq w workerze i w /api/voice/transcribe
+    await expect(transcribeSpeechWithRouting(audio)).rejects.toThrow('VOICE_STT_CONFIGURATION')
+    mockAuthenticatedNurse()
+    const formNoUrl = new FormData()
+    formNoUrl.set('file', audio, 'test.webm')
+    const resNoUrl = await transcribeVoiceRoute(
+      new Request('http://localhost/api/voice/transcribe', {
+        method: 'POST',
+        headers: { authorization: 'Bearer test-jwt' },
+        body: formNoUrl,
       }),
-    ).rejects.toThrow('VOICE_STT_UNAVAILABLE')
-    expect(failingVpsOnly).toHaveBeenCalledTimes(1)
+    )
+    expect(resNoUrl.status).toBeGreaterThanOrEqual(500)
+    expect(calledUrls).toHaveLength(0)
 
-    const logs: string[] = []
-    const originalWarn = console.warn
-    console.warn = (...args: unknown[]) => {
-      logs.push(args.map(String).join(' '))
-    }
+    // 2. Brak VOICE_PRIVATE_STT_TOKEN -> 0 żądań do Groq
+    process.env.VOICE_PRIVATE_STT_URL = 'https://185.70.199.41.sslip.io/v1/private/stt'
+    await expect(transcribeSpeechWithRouting(audio)).rejects.toThrow('VOICE_STT_CONFIGURATION')
+    expect(calledUrls).toHaveLength(0)
 
-    const urls: string[] = []
-    const fallbackFetcher = vi.fn(async (input: RequestInfo | URL) => {
-      const target = String(input)
-      urls.push(target)
-      if (target.includes('185.70.199.41.sslip.io')) {
-        return new Response('Bad Gateway', { status: 502 })
-      }
-      return Response.json({ text: 'Podopieczny zjadł śniadanie.' })
+    // 3. Awaria 503 na UpCloud przy wyłączonym fallbacku -> 0 żądań do Groq
+    process.env.VOICE_PRIVATE_STT_TOKEN = 'upcloud-token'
+    await expect(transcribeSpeechWithRouting(audio)).rejects.toThrow('VOICE_STT_UNAVAILABLE')
+    mockAuthenticatedNurse()
+    const formDown = new FormData()
+    formDown.set('file', audio, 'test.webm')
+    const resDown = await transcribeVoiceRoute(
+      new Request('http://localhost/api/voice/transcribe', {
+        method: 'POST',
+        headers: { authorization: 'Bearer test-jwt' },
+        body: formDown,
+      }),
+    )
+    expect(resDown.status).toBeGreaterThanOrEqual(500)
+    expect(calledUrls.every((url) => url === 'https://185.70.199.41.sslip.io/v1/private/stt')).toBe(true)
+    expect(calledUrls.some((url) => url.includes('groq.com'))).toBe(false)
+  })
+
+  it('obsługuje ręczny wybór Groq w workerze i cronie bez konfiguracji STT na UpCloud, a redakcja sprawdza własną konfigurację na swoim etapie @REQ: SUP-GLOBAL-AI-CONFIG @REQ: VOICE-RESIDENT-ASSIGN', async () => {
+    process.env.CRON_SECRET = 'cron-secret-test'
+    process.env.GROQ_API_KEY = 'groq-key-only'
+    setPlatformAiConfigTestOverride({ sttProvider: 'groq', autoFallbackEnabled: false })
+
+    // Brak jakichkolwiek zmiennych VOICE_PRIVATE_STT_* — cron i worker transkrypcji ruszają normalnie
+    mocks.adminRpc.mockImplementation(async (fn: string) => {
+      if (fn === 'claim_voice_capture') return { data: [], error: null }
+      if (fn === 'refresh_due_shift_handovers') return { data: 0, error: null }
+      return { data: null, error: null }
     })
 
-    try {
-      const segments = await transcribeSpeechWithRouting(audio, {
-        config: {
-          sttProvider: 'private_vps',
-          redactionProvider: 'private_vps',
-          llmProvider: 'mistral_eu',
-          autoFallbackEnabled: true,
-          sttFallbackProvider: 'groq',
-          llmFallbackProvider: null,
-        },
-        fetcher: fallbackFetcher as unknown as typeof fetch,
-      })
+    const cronRes = await runVoiceCron(
+      new Request('http://localhost/api/cron/process-voice-captures', {
+        headers: { authorization: 'Bearer cron-secret-test' },
+      }),
+    )
+    expect(cronRes.status).toBe(200)
+    expect(await cronRes.json()).toMatchObject({ capture: 'idle', part: 'idle', projection: 'idle' })
 
-      expect(urls).toHaveLength(2)
-      expect(urls[0]).toBe('https://185.70.199.41.sslip.io/v1/private/stt')
-      expect(urls[1]).toContain('api.groq.com/openai/v1/audio/transcriptions')
-      expect(segments).toEqual([
-        expect.objectContaining({ start_ms: 0, text: 'Podopieczny zjadł śniadanie.' }),
-      ])
-      expect(segments[0].end_ms).toBeGreaterThan(0)
-    } finally {
-      console.warn = originalWarn
-    }
+    // Redakcja sprawdza własną konfigurację na swoim etapie (niezależnie od braku VOICE_PRIVATE_STT_URL)
+    await expect(redactTranscriptPrivately('Tekst do redakcji.')).rejects.toThrow('VOICE_REDACTION_CONFIGURATION')
 
-    const joined = logs.join('\n')
-    expect(joined).toContain('PLATFORM-AI-FALLBACK')
-    expect(joined).not.toContain('jan-kowalski')
-    expect(joined).not.toContain('Podopieczny zjadł śniadanie')
-  })
-
-  it('nigdy nie pomija etapu REDACT przy awarii prywatnego VPS — stosuje deterministyczną redakcję medyczną i PII @REQ: SUP-GLOBAL-AI-CONFIG @REQ: VOICE-MEDICAL-STRIP', async () => {
-    process.env.VOICE_PRIVATE_STT_URL = 'https://185.70.199.41.sslip.io/v1/private/stt'
     process.env.VOICE_PRIVATE_REDACT_URL = 'https://185.70.199.41.sslip.io/v1/private/redact'
-    process.env.VOICE_PRIVATE_STT_TOKEN = 'vps-secret-token'
-
-    const rawNote =
-      'Pani Anna Testowa (PESEL 52010112345, tel. 600 700 800, anna@example.test) zjadła zupę w pokoju 12. Rano podano furosemid 40mg.'
-
-    const downRedactor = vi.fn(async () => new Response('Unavailable', { status: 503 }))
-
-    // Bez auto-fallbacku: fail-closed
-    await expect(
-      redactTranscriptWithRouting(rawNote, {
-        config: {
-          sttProvider: 'private_vps',
-          redactionProvider: 'private_vps',
-          llmProvider: 'mistral_eu',
-          autoFallbackEnabled: false,
-          sttFallbackProvider: null,
-          llmFallbackProvider: null,
-        },
-        fetcher: downRedactor as unknown as typeof fetch,
-        registry: { residentNames: ['Anna Testowa'], rooms: ['12'], beds: ['A'] },
-      }),
-    ).rejects.toThrow('VOICE_REDACTION_UNAVAILABLE')
-
-    // Z auto-fallbackiem: bezpieczna deterministyczna redakcja (zero leków, zero PESEL/tel/email/nazwisk)
-    const sanitized = await redactTranscriptWithRouting(rawNote, {
-      config: {
-        sttProvider: 'private_vps',
-        redactionProvider: 'private_vps',
-        llmProvider: 'mistral_eu',
-        autoFallbackEnabled: true,
-        sttFallbackProvider: null,
-        llmFallbackProvider: 'mistral_eu',
-      },
-      fetcher: downRedactor as unknown as typeof fetch,
-      registry: { residentNames: ['Anna Testowa'], rooms: ['12'], beds: ['A'] },
-    })
-
-    expect(sanitized.toLowerCase()).not.toContain('furosemid')
-    expect(sanitized).not.toContain('52010112345')
-    expect(sanitized).not.toContain('600 700 800')
-    expect(sanitized).not.toContain('anna@example.test')
-    expect(sanitized).not.toContain('Anna')
-    expect(sanitized).not.toContain('Testowa')
-    expect(sanitized).toContain('zjadła zupę')
+    process.env.VOICE_PRIVATE_STT_TOKEN = 'upcloud-token'
+    const redactFetcher = vi.fn(async () => Response.json({ redacted_transcript: 'Zredagowany tekst.' }))
+    expect(await redactTranscriptPrivately('Tekst do redakcji.', { fetcher: redactFetcher as unknown as typeof fetch }))
+      .toBe('Zredagowany tekst.')
+    expect(redactFetcher).toHaveBeenCalledTimes(1)
   })
 
-  it('kieruje LLM do private_vps (qwen2.5:3b) i przy błędzie 5xx przełącza na mistral_eu tylko gdy włączono auto-fallback @REQ: SUP-GLOBAL-AI-CONFIG', async () => {
-    process.env.VOICE_PRIVATE_STT_URL = 'https://185.70.199.41.sslip.io/v1/private/stt'
-    process.env.VOICE_PRIVATE_STT_TOKEN = 'vps-secret-token'
-    process.env.MISTRAL_API_KEY = 'mistral-secret-token'
+  it('wymusza verbose_json dla Groq, zapisuje rzeczywiste czasy segmentów z odpowiedzi i odrzuca odpowiedź bez czasów @REQ: SUP-GLOBAL-AI-CONFIG @REQ: VOICE-RESIDENT-ASSIGN', async () => {
+    process.env.GROQ_API_KEY = 'groq-key'
+    const audio = new Blob(['syntetyczne-audio'], { type: 'audio/wav' })
 
-    const calls: Array<{ url: string; model: string }> = []
-    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input)
-      const parsed = JSON.parse(String(init?.body || '{}')) as { model: string }
-      calls.push({ url, model: parsed.model })
-      if (url.includes('185.70.199.41.sslip.io')) {
-        return Response.json({ choices: [{ message: { content: '{"category_codes":[],"behavioral_facts":[],"operational_facts":[]}' } }] })
-      }
-      return Response.json({ choices: [{ message: { content: 'Odpowiedź z Mistral EU' } }] })
-    }) as typeof fetch
-
-    setPlatformAiConfigTestOverride({
-      sttProvider: 'private_vps',
-      redactionProvider: 'private_vps',
-      llmProvider: 'private_vps',
-      autoFallbackEnabled: false,
-      sttFallbackProvider: null,
-      llmFallbackProvider: null,
+    let capturedForm: FormData | null = null
+    const validGroqFetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      capturedForm = init?.body as FormData
+      return Response.json({
+        segments: [
+          { start: 0.32, end: 1.95, text: 'Dzień dobry, tutaj mówi Anna Kowalczyk.' },
+          { start: 2.15, end: 5.4, text: 'Podopieczny zjadł całe śniadanie.' },
+        ],
+      })
     })
 
-    const provenance = await callEuLlmCompletionWithProvenance([{ role: 'user', content: 'Zanonimizowana notatka' }])
-    expect(provenance.model).toBe('qwen2.5-3b-eu')
-    expect(provenance.region).toBe('EU')
-    expect(calls[0]).toEqual({
-      url: 'https://185.70.199.41.sslip.io/v1/chat/completions',
-      model: 'qwen2.5:3b',
+    const segments = await transcribeSpeechWithRouting(audio, {
+      config: { sttProvider: 'groq', autoFallbackEnabled: false },
+      fetcher: validGroqFetcher as unknown as typeof fetch,
     })
 
-    // Teraz symulujemy awarię 503 na VPS przy włączonym auto-fallbacku na mistral_eu
-    calls.length = 0
-    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input)
-      const parsed = JSON.parse(String(init?.body || '{}')) as { model: string }
-      calls.push({ url, model: parsed.model })
-      if (url.includes('185.70.199.41.sslip.io')) {
-        return new Response('Gateway Timeout', { status: 504 })
-      }
-      return Response.json({ choices: [{ message: { content: 'Szkic z zapasowego Mistral EU' } }] })
-    }) as typeof fetch
-
-    setPlatformAiConfigTestOverride({
-      sttProvider: 'private_vps',
-      redactionProvider: 'private_vps',
-      llmProvider: 'private_vps',
-      autoFallbackEnabled: true,
-      sttFallbackProvider: null,
-      llmFallbackProvider: 'mistral_eu',
-    })
-
-    const text = await callEuLlmCompletion([{ role: 'user', content: 'Zanonimizowana notatka' }])
-    expect(text).toBe('Szkic z zapasowego Mistral EU')
-    expect(calls.map((c) => c.url)).toEqual([
-      'https://185.70.199.41.sslip.io/v1/chat/completions',
-      'https://api.mistral.ai/v1/chat/completions',
+    expect(capturedForm?.get('response_format')).toBe('verbose_json')
+    expect(segments).toEqual([
+      { start_ms: 320, end_ms: 1950, text: 'Dzień dobry, tutaj mówi Anna Kowalczyk.' },
+      { start_ms: 2150, end_ms: 5400, text: 'Podopieczny zjadł całe śniadanie.' },
     ])
 
-    // Błąd walidacji payloadu (HTTP 400) NIE uruchamia fallbacku
-    calls.length = 0
-    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input)
-      const parsed = JSON.parse(String(init?.body || '{}')) as { model: string }
-      calls.push({ url, model: parsed.model })
-      return new Response('Bad Request', { status: 400 })
-    }) as typeof fetch
+    // Brak tablicy segments (sam text) -> błąd, nigdy sztuczne szacowanie czasu!
+    await expect(
+      transcribeSpeechWithRouting(audio, {
+        config: { sttProvider: 'groq', autoFallbackEnabled: false },
+        fetcher: (async () => Response.json({ text: 'Sam tekst bez czasów segmentów.' })) as unknown as typeof fetch,
+      }),
+    ).rejects.toThrow('VOICE_STT_RESPONSE_INVALID')
 
-    await expect(callEuLlmCompletion([{ role: 'user', content: 'Błędny format' }])).rejects.toThrow(/status: 400/)
-    expect(calls).toHaveLength(1)
+    // Segment bez start/end -> błąd!
+    await expect(
+      transcribeSpeechWithRouting(audio, {
+        config: { sttProvider: 'groq', autoFallbackEnabled: false },
+        fetcher: (async () => Response.json({ segments: [{ text: 'Brak znaczników czasu' }] })) as unknown as typeof fetch,
+      }),
+    ).rejects.toThrow('VOICE_STT_RESPONSE_INVALID')
   })
 
-  it('twardo blokuje groq_demo (główny i fallback) gdy VOICE_REAL_DATA_PILOT=true lub ALLOW_DEMO_GROQ_FALLBACK!=true @REQ: SUP-GLOBAL-AI-CONFIG @REQ: INFRA-GROQ-DEMO-INTERIM', async () => {
+  it('ogranicza automatyczny fallback z UpCloud do Groq wyłącznie do błędu sieci, timeoutu i HTTP 5xx (błąd konfiguracji, 4xx i zły JSON kończą próbę bez Groq) @REQ: SUP-GLOBAL-AI-CONFIG', async () => {
     process.env.GROQ_API_KEY = 'groq-key'
-    process.env.ALLOW_DEMO_GROQ_FALLBACK = 'false'
+    const audio = new Blob(['syntetyczne-audio-tajne'], { type: 'audio/wav' })
 
-    expect(
-      validatePlatformAiConfigInput({
-        sttProvider: 'private_vps',
-        redactionProvider: 'private_vps',
-        llmProvider: 'groq_demo',
-        autoFallbackEnabled: false,
-        sttFallbackProvider: null,
-        llmFallbackProvider: null,
+    // 1. Błąd konfiguracji przy włączonym fallbacku -> 0 żądań do Groq
+    const spyCfg = vi.fn()
+    await expect(
+      transcribeSpeechWithRouting(audio, {
+        config: { sttProvider: 'private_vps', autoFallbackEnabled: true },
+        fetcher: spyCfg as unknown as typeof fetch,
       }),
-    ).toMatchObject({ valid: false, code: 'GROQ_DEMO_FORBIDDEN' })
+    ).rejects.toThrow('VOICE_STT_CONFIGURATION')
+    expect(spyCfg).not.toHaveBeenCalled()
 
+    process.env.VOICE_PRIVATE_STT_URL = 'https://185.70.199.41.sslip.io/v1/private/stt'
+    process.env.VOICE_PRIVATE_STT_TOKEN = 'upcloud-token'
+
+    // 2. HTTP 4xx (400, 401, 422, 429) -> kończy próbę na UpCloud, 0 żądań do Groq
+    for (const status of [400, 401, 422, 429]) {
+      const urls4xx: string[] = []
+      await expect(
+        transcribeSpeechWithRouting(audio, {
+          config: { sttProvider: 'private_vps', autoFallbackEnabled: true },
+          fetcher: (async (input: RequestInfo | URL) => {
+            urls4xx.push(String(input))
+            return new Response('Client error', { status })
+          }) as unknown as typeof fetch,
+        }),
+      ).rejects.toThrow()
+      expect(urls4xx).toEqual(['https://185.70.199.41.sslip.io/v1/private/stt'])
+    }
+
+    // 3. Niepoprawna odpowiedź JSON z UpCloud -> kończy próbę na UpCloud, 0 żądań do Groq
+    const urlsInvalid: string[] = []
+    await expect(
+      transcribeSpeechWithRouting(audio, {
+        config: { sttProvider: 'private_vps', autoFallbackEnabled: true },
+        fetcher: (async (input: RequestInfo | URL) => {
+          urlsInvalid.push(String(input))
+          return Response.json({ text: 'brak pola segments' })
+        }) as unknown as typeof fetch,
+      }),
+    ).rejects.toThrow('VOICE_STT_RESPONSE_INVALID')
+    expect(urlsInvalid).toEqual(['https://185.70.199.41.sslip.io/v1/private/stt'])
+
+    // 4. Błąd sieci, timeout oraz HTTP 503 -> przełączają na Groq verbose_json bez PII w logach
+    const transientFailures: Array<() => Promise<Response>> = [
+      async () => { throw new TypeError('fetch failed') },
+      async () => { throw new DOMException('The operation was aborted due to timeout', 'TimeoutError') },
+      async () => new Response('Bad Gateway', { status: 502 }),
+    ]
+
+    for (const triggerFailure of transientFailures) {
+      const urls: string[] = []
+      const segments = await transcribeSpeechWithRouting(audio, {
+        config: { sttProvider: 'private_vps', autoFallbackEnabled: true },
+        fetcher: (async (input: RequestInfo | URL) => {
+          const target = String(input)
+          urls.push(target)
+          if (target.includes('185.70.199.41.sslip.io')) return triggerFailure()
+          return Response.json({ segments: [{ start: 0.5, end: 2.0, text: 'Transkrypt awaryjny z Groq.' }] })
+        }) as unknown as typeof fetch,
+      })
+      expect(urls).toEqual([
+        'https://185.70.199.41.sslip.io/v1/private/stt',
+        'https://api.groq.com/openai/v1/audio/transcriptions',
+      ])
+      expect(segments).toEqual([{ start_ms: 500, end_ms: 2000, text: 'Transkrypt awaryjny z Groq.' }])
+    }
+  })
+
+  it('regresja fail-closed: po nieudanej redakcji syntetycznego imienia, nazwiska i adresu zatrzymuje zadanie, a LLM otrzymuje zero żądań @REQ: SUP-GLOBAL-AI-CONFIG @REQ: VOICE-MEDICAL-STRIP', async () => {
+    process.env.VOICE_PRIVATE_STT_URL = 'https://185.70.199.41.sslip.io/v1/private/stt'
+    process.env.VOICE_PRIVATE_REDACT_URL = 'https://185.70.199.41.sslip.io/v1/private/redact'
+    process.env.VOICE_PRIVATE_STT_TOKEN = 'upcloud-token'
+    process.env.MISTRAL_API_KEY = 'mistral-eu-key'
+    process.env.GROQ_API_KEY = 'groq-key'
     process.env.ALLOW_DEMO_GROQ_FALLBACK = 'true'
-    process.env.VOICE_REAL_DATA_PILOT = 'true'
+    setPlatformAiConfigTestOverride({ sttProvider: 'private_vps', autoFallbackEnabled: true })
 
-    expect(
-      validatePlatformAiConfigInput({
-        sttProvider: 'private_vps',
-        redactionProvider: 'private_vps',
-        llmProvider: 'private_vps',
-        autoFallbackEnabled: true,
-        sttFallbackProvider: null,
-        llmFallbackProvider: 'groq_demo',
+    const llmRequests: string[] = []
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('/redact')) {
+        return new Response('Redaction service down', { status: 503 })
+      }
+      llmRequests.push(url)
+      return Response.json({ choices: [{ message: { content: '{}' } }] })
+    }) as unknown as typeof fetch
+
+    // Ścieżka 1: /api/voice/process — notatka z syntetycznym imieniem, nazwiskiem i adresem
+    mockAuthenticatedNurse()
+    const processRes = await processVoiceDraft(
+      new NextRequest('http://localhost/api/voice/process', {
+        method: 'POST',
+        headers: { authorization: 'Bearer test-jwt' },
+        body: JSON.stringify({ draftId: 'draft-1' }),
       }),
-    ).toMatchObject({ valid: false, code: 'GROQ_DEMO_FORBIDDEN' })
+      { params: Promise.resolve({}) },
+    )
+    expect(processRes.status).toBe(503)
+    expect(llmRequests).toHaveLength(0)
 
-    setPlatformAiConfigTestOverride({
-      sttProvider: 'private_vps',
-      redactionProvider: 'private_vps',
-      llmProvider: 'groq_demo',
-      autoFallbackEnabled: false,
-      sttFallbackProvider: null,
-      llmFallbackProvider: null,
+    // Ścieżka 2: worker kolejki voice-projection-worker — zwalnia blokadę i wysyła 0 żądań do LLM
+    const releaseCalls: unknown[] = []
+    mocks.adminRpc.mockImplementation(async (fn: string, args: unknown) => {
+      if (fn === 'claim_voice_segment_projection') {
+        return {
+          data: {
+            token: 'lease-1',
+            organization_id: 'org-1',
+            segment_id: 'seg-1',
+            resident_id: 'c17c419d-f28a-42b9-bd4d-bda951177633',
+            source: 'APP',
+            scope: 'resident',
+            transcript_path: 'org-1/transcripts/cap-1/lease-1/0',
+            registry: { residentNames: [], rooms: [], beds: [] },
+          },
+          error: null,
+        }
+      }
+      if (fn === 'complete_voice_segment_projection') {
+        releaseCalls.push(args)
+        return { data: true, error: null }
+      }
+      return { data: null, error: null }
+    })
+    mocks.adminFrom.mockReturnValue({
+      select: () => ({
+        eq: () => ({
+          eq: () => ({
+            is: async () => ({ data: [], error: null }),
+          }),
+        }),
+      }),
+    })
+    mocks.storageFrom.mockReturnValue({
+      download: async () => ({
+        data: new Blob(['Katarzyna Wiśniewska mieszka przy ul. Słonecznej 18/4 w Warszawie i prosiła o herbatę.']),
+        error: null,
+      }),
     })
 
-    await expect(callEuLlmCompletion([{ role: 'user', content: 'test' }])).rejects.toThrow(/GROQ_DEMO_FORBIDDEN|ADR-015/)
+    const workerOutcome = await processNextVoiceProjection()
+    expect(workerOutcome).toBe('failed')
+    expect(releaseCalls).toEqual([{ p_segment_id: 'seg-1', p_token: 'lease-1', p_result: null }])
+    expect(llmRequests).toHaveLength(0)
   })
 
   it('zwraca diagnostykę zmiennych env wyłącznie jako boolean i bada /health prywatnego VPS po stronie serwera @REQ: SUP-GLOBAL-AI-CONFIG', async () => {
@@ -374,13 +456,13 @@ describe('Globalna konfiguracja dostawców AI i auto-fallback (@REQ: SUP-GLOBAL-
     const diag = getPlatformAiDiagnostics()
     expect(diag.voicePrivateSttUrl).toBe(true)
     expect(diag.voicePrivateSttToken).toBe(true)
-    expect(diag.mistralApiKey).toBe(false)
+    expect(diag.groqApiKey).toBe(false)
     expect(JSON.stringify(diag)).not.toContain('super-secret-bearer-123456')
 
     const requested: string[] = []
     const health = await checkPrivateVpsHealth((async (input: RequestInfo | URL) => {
       requested.push(String(input))
-      return Response.json({ status: 'ok' }, { status: 200 })
+      return Response.json({ status: 'ok', model: 'small' }, { status: 200 })
     }) as typeof fetch)
 
     expect(requested).toEqual(['https://185.70.199.41.sslip.io/health'])

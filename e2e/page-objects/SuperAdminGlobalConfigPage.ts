@@ -15,24 +15,8 @@ export class SuperAdminGlobalConfigPage {
     return this.page.getByLabel('Dostawca transkrypcji (STT)')
   }
 
-  get redactionSelect() {
-    return this.page.getByLabel('Dostawca redakcji PII i danych medycznych')
-  }
-
-  get llmSelect() {
-    return this.page.getByLabel('Dostawca modelu językowego (LLM)')
-  }
-
   get autoFallbackSwitch() {
-    return this.page.getByRole('switch', { name: 'Automatyczny fallback przy awarii VPS' })
-  }
-
-  get sttFallbackSelect() {
-    return this.page.getByLabel('Zapasowy dostawca STT')
-  }
-
-  get llmFallbackSelect() {
-    return this.page.getByLabel('Zapasowy dostawca LLM')
+    return this.page.getByRole('switch', { name: 'Automatyczny fallback do Groq' })
   }
 
   get saveButton() {
@@ -71,7 +55,7 @@ export class SuperAdminGlobalConfigPage {
   async saveConfiguration() {
     await this.saveButton.click()
     await expect(
-      this.page.getByRole('status').filter({ hasText: 'Zapisano konfigurację globalną dostawców AI.' }),
+      this.page.getByRole('status').filter({ hasText: 'Zapisano konfigurację globalną transkrypcji STT.' }),
     ).toBeVisible()
   }
 }

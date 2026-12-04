@@ -45,7 +45,7 @@ async function asUser(
 }
 
 async function createOrg(tx: Tx) {
-  const [org] = await tx`INSERT INTO public.organizations (name) VALUES ('Test globalnej konfiguracji AI') RETURNING id`
+  const [org] = await tx`INSERT INTO public.organizations (name) VALUES ('Test globalnej konfiguracji STT') RETURNING id`
   return org.id as string
 }
 
@@ -62,14 +62,12 @@ async function denied(tx: Tx, statement: (savepoint: Tx) => PromiseLike<unknown>
 }
 
 describe('@REQ: SUP-GLOBAL-AI-CONFIG', () => {
-  it('posiada pojedynczy wiersz domyślny w platform_ai_config i nie przechowuje żadnych kolumn sekretów @REQ: SUP-GLOBAL-AI-CONFIG', async () => {
+  it('posiada pojedynczy wiersz domyślny w platform_ai_config wyłącznie dla STT i auto-fallbacku bez kolumn sekretów @REQ: SUP-GLOBAL-AI-CONFIG', async () => {
     const rows = await sql`SELECT * FROM public.platform_ai_config`
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({
       id: true,
       stt_provider: PLATFORM_AI_CONFIG.defaults.sttProvider,
-      redaction_provider: PLATFORM_AI_CONFIG.defaults.redactionProvider,
-      llm_provider: PLATFORM_AI_CONFIG.defaults.llmProvider,
       auto_fallback_enabled: PLATFORM_AI_CONFIG.defaults.autoFallbackEnabled,
     })
 
@@ -77,9 +75,11 @@ describe('@REQ: SUP-GLOBAL-AI-CONFIG', () => {
       SELECT column_name
       FROM information_schema.columns
       WHERE table_schema = 'public' AND table_name = 'platform_ai_config'
+      ORDER BY ordinal_position
     `
     const names = columns.map((c) => String(c.column_name))
-    for (const forbidden of ['api_key', 'token', 'secret', 'password']) {
+    expect(names).toEqual(['id', 'stt_provider', 'auto_fallback_enabled', 'updated_by', 'updated_at'])
+    for (const forbidden of ['api_key', 'token', 'secret', 'password', 'llm_provider', 'redaction_provider']) {
       expect(names.some((name) => name.includes(forbidden))).toBe(false)
     }
   })
@@ -89,13 +89,13 @@ describe('@REQ: SUP-GLOBAL-AI-CONFIG', () => {
     await createUser(tx, rootUser)
 
     await asUser(tx, 'super_admin', null)
-    const visibleToSuperAdmin = await tx`SELECT id, stt_provider, llm_provider FROM public.platform_ai_config`
+    const visibleToSuperAdmin = await tx`SELECT id, stt_provider, auto_fallback_enabled FROM public.platform_ai_config`
     expect(visibleToSuperAdmin).toHaveLength(1)
 
     for (const role of ['super_admin', 'org_admin', 'nurse', 'legal_guardian', 'family']) {
       await asUser(tx, role, role === 'super_admin' ? null : org)
-      await denied(tx, (sp) => sp`INSERT INTO public.platform_ai_config (id, stt_provider, redaction_provider, llm_provider)
-        VALUES (false, 'groq', 'deterministic_only', 'mistral_eu')`)
+      await denied(tx, (sp) => sp`INSERT INTO public.platform_ai_config (id, stt_provider, auto_fallback_enabled)
+        VALUES (false, 'groq', false)`)
       await denied(tx, (sp) => sp`UPDATE public.platform_ai_config SET auto_fallback_enabled = true WHERE id = true`)
       await denied(tx, (sp) => sp`DELETE FROM public.platform_ai_config WHERE id = true`)
 
@@ -104,7 +104,7 @@ describe('@REQ: SUP-GLOBAL-AI-CONFIG', () => {
         expect(rows).toHaveLength(0)
         await denied(
           tx,
-          (sp) => sp`SELECT public.set_platform_ai_config('groq', 'deterministic_only', 'mistral_eu', false, NULL, NULL)`,
+          (sp) => sp`SELECT public.set_platform_ai_config('groq', false)`,
           '42501',
           'PLATFORM_AI_CONFIG_AUTHORIZATION_REQUIRED',
         )
@@ -115,7 +115,7 @@ describe('@REQ: SUP-GLOBAL-AI-CONFIG', () => {
     expect(await tx`SELECT id FROM public.platform_ai_config`).toHaveLength(0)
     await denied(
       tx,
-      (sp) => sp`SELECT public.set_platform_ai_config('groq', 'deterministic_only', 'mistral_eu', false, NULL, NULL)`,
+      (sp) => sp`SELECT public.set_platform_ai_config('groq', false)`,
       '42501',
       'PLATFORM_AI_CONFIG_AUTHORIZATION_REQUIRED',
     )
@@ -130,7 +130,7 @@ describe('@REQ: SUP-GLOBAL-AI-CONFIG', () => {
     await tx`SELECT public.log_impersonation_start(${targetAdmin}, ${org})`
     await denied(
       tx,
-      (sp) => sp`SELECT public.set_platform_ai_config('groq', 'deterministic_only', 'mistral_eu', false, NULL, NULL)`,
+      (sp) => sp`SELECT public.set_platform_ai_config('groq', false)`,
       '42501',
       'PLATFORM_AI_CONFIG_IMPERSONATION_BLOCKED',
     )
@@ -139,54 +139,28 @@ describe('@REQ: SUP-GLOBAL-AI-CONFIG', () => {
     await asUser(tx, 'super_admin', null, rootUser, { impersonator_id: targetAdmin })
     await denied(
       tx,
-      (sp) => sp`SELECT public.set_platform_ai_config('groq', 'deterministic_only', 'mistral_eu', false, NULL, NULL)`,
+      (sp) => sp`SELECT public.set_platform_ai_config('groq', false)`,
       '42501',
       'PLATFORM_AI_CONFIG_IMPERSONATION_BLOCKED',
     )
   }))
 
-  it('waliduje spójność kombinacji dostawców i zapisuje niemutowalny wpis PLATFORM_AI_CONFIG_UPDATED w audit_logs bez PII @REQ: SUP-GLOBAL-AI-CONFIG @REQ: SEC-AUDIT-APPEND-ONLY @REQ: SEC-NO-PII-LOGS', () => transaction(async (tx) => {
+  it('waliduje dostawcę STT i zapisuje niemutowalny wpis PLATFORM_AI_CONFIG_UPDATED w audit_logs bez PII @REQ: SUP-GLOBAL-AI-CONFIG @REQ: SEC-AUDIT-APPEND-ONLY @REQ: SEC-NO-PII-LOGS', () => transaction(async (tx) => {
     await createUser(tx, rootUser)
     await asUser(tx, 'super_admin', null)
 
-    // Dostawca główny == dostawca zapasowy -> odrzucenie
     await denied(
       tx,
-      (sp) => sp`SELECT public.set_platform_ai_config('groq', 'private_vps', 'mistral_eu', true, 'groq', NULL)`,
-      '22023',
-      'PLATFORM_AI_CONFIG_INVALID',
-    )
-    await denied(
-      tx,
-      (sp) => sp`SELECT public.set_platform_ai_config('private_vps', 'private_vps', 'mistral_eu', true, 'groq', 'mistral_eu')`,
-      '22023',
-      'PLATFORM_AI_CONFIG_INVALID',
-    )
-    await denied(
-      tx,
-      (sp) => sp`SELECT public.set_platform_ai_config('unknown_stt', 'private_vps', 'mistral_eu', false, NULL, NULL)`,
+      (sp) => sp`SELECT public.set_platform_ai_config('unknown_stt', false)`,
       '22023',
       'PLATFORM_AI_CONFIG_INVALID',
     )
 
-    const [updated] = await tx`
-      SELECT * FROM public.set_platform_ai_config(
-        'private_vps',
-        'deterministic_only',
-        'private_vps',
-        true,
-        'groq',
-        'mistral_eu'
-      )
-    `
+    const [updated] = await tx`SELECT * FROM public.set_platform_ai_config('groq', true)`
     expect(updated).toMatchObject({
       id: true,
-      stt_provider: 'private_vps',
-      redaction_provider: 'deterministic_only',
-      llm_provider: 'private_vps',
+      stt_provider: 'groq',
       auto_fallback_enabled: true,
-      stt_fallback_provider: 'groq',
-      llm_fallback_provider: 'mistral_eu',
       updated_by: rootUser,
     })
 
@@ -198,20 +172,14 @@ describe('@REQ: SUP-GLOBAL-AI-CONFIG', () => {
       ORDER BY created_at DESC
     `
     expect(audits).toHaveLength(1)
-    expect(audits[0].payload).toMatchObject({
+    expect(audits[0].payload).toEqual({
       previous: {
         stt_provider: 'private_vps',
-        redaction_provider: 'private_vps',
-        llm_provider: 'mistral_eu',
         auto_fallback_enabled: false,
       },
       next: {
-        stt_provider: 'private_vps',
-        redaction_provider: 'deterministic_only',
-        llm_provider: 'private_vps',
+        stt_provider: 'groq',
         auto_fallback_enabled: true,
-        stt_fallback_provider: 'groq',
-        llm_fallback_provider: 'mistral_eu',
       },
     })
     const serialized = JSON.stringify(audits[0].payload)
