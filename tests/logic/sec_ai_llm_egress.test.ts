@@ -119,6 +119,13 @@ describe('Klient modeli i transkrypcja respektują listę i tryb (@REQ: SEC-AI-L
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
+  it('@REQ: SEC-AI-LLM-EGRESS @REQ: INFRA-EU-REGION - adres Groq w EU_LLM_ENDPOINT jest odrzucany mimo obecności na liście', async () => {
+    vi.stubEnv('VOICE_DATA_MODE', 'synthetic')
+    vi.stubEnv('EU_LLM_ENDPOINT', groqChat)
+    await expect(callEuLlmCompletion(messages)).rejects.toThrow('[EU-LLM-REGION]')
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
   it('@REQ: SEC-AI-LLM-EGRESS - w trybie real wysyła wyłącznie na adres z listy', async () => {
     vi.stubEnv('VOICE_DATA_MODE', 'real')
     await expect(callEuLlmCompletion(messages)).resolves.toBe('Odpowiedź')

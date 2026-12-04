@@ -147,7 +147,7 @@ describe('Voice Fidelity & Medical Stripping (VOICE-MEDICAL-STRIP, VOICE-ZERO-GU
     expect(isEuEndpoint('invalid-url')).toBe(false)
   })
 
-  it('callEuLlmCompletion succeeds with base mistral.ai domain endpoint @REQ: INFRA-EU-REGION', async () => {
+  it('callEuLlmCompletion succeeds with the Mistral endpoint from AI_EGRESS @REQ: INFRA-EU-REGION @REQ: SEC-AI-LLM-EGRESS', async () => {
     const saved = ['EU_LLM_API_KEY', 'MISTRAL_API_KEY', 'EU_LLM_ENDPOINT'].map(
       (k) => [k, process.env[k]] as const
     )
@@ -155,7 +155,8 @@ describe('Voice Fidelity & Medical Stripping (VOICE-MEDICAL-STRIP, VOICE-ZERO-GU
 
     try {
       process.env.EU_LLM_API_KEY = 'test_eu_key'
-      process.env.EU_LLM_ENDPOINT = 'https://mistral.ai/v1/chat/completions'
+      // SEC-AI-LLM-EGRESS (#377): dokładna lista — https://mistral.ai/v1/... nie jest endpointem API Mistrala.
+      process.env.EU_LLM_ENDPOINT = 'https://api.mistral.ai/v1/chat/completions'
 
       globalThis.fetch = (async () => {
         return {
