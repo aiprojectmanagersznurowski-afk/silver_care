@@ -206,6 +206,71 @@ export const NOTIFICATIONS = [
     "note": "Informacja dla super admina, że placówka przekroczyła ustalony przez niego limit miejsc. Nazwa placówki i liczby, bez danych podopiecznych (SC-ADM-22)."
   },
   {
+    "id": "A6",
+    "domain": "ADMIN",
+    "trigger": "voice_device_not_returned",
+    "channels": [
+      "SMS"
+    ],
+    "recipient": "DEVICE_ALERT_RECIPIENT",
+    "vars": [
+      "device_labels",
+      "shift_name",
+      "shift_end_time",
+      "all_missing"
+    ],
+    "containsPersonalData": false,
+    "templateKey": "admin.device_not_returned",
+    "req": [
+      "VOICE-DEVICE-RETURN-ALERT"
+    ],
+    "status": "PLANNED",
+    "note": "Alert o sprzęcie, bez linku. Gdy all_missing: komunikat o możliwej awarii stacji."
+  },
+  {
+    "id": "A7",
+    "domain": "ADMIN",
+    "trigger": "voice_device_revoked_seen",
+    "channels": [
+      "IN_APP",
+      "EMAIL"
+    ],
+    "recipient": "ORG_ADMIN",
+    "vars": [
+      "device_label",
+      "seen_at"
+    ],
+    "containsPersonalData": false,
+    "templateKey": "admin.device_revoked_seen",
+    "req": [
+      "VOICE-DEVICE-RETURN-ALERT"
+    ],
+    "status": "PLANNED",
+    "note": "Unieważnione urządzenie zgłosiło się w stacji: odnalezienie albo próba nadużycia."
+  },
+  {
+    "id": "A8",
+    "domain": "ADMIN",
+    "trigger": "voice_device_not_returned",
+    "channels": [
+      "IN_APP"
+    ],
+    "recipient": "ORG_ADMIN",
+    "vars": [
+      "device_labels",
+      "shift_name",
+      "shift_end_time",
+      "all_missing"
+    ],
+    "containsPersonalData": false,
+    "templateKey": "admin.device_not_returned",
+    "req": [
+      "VOICE-DEVICE-RETURN-ALERT"
+    ],
+    "status": "PLANNED",
+    "note": "Alert o sprzęcie w panelu Kierownika placówki, również bez aktywnych odbiorców SMS. Gdy all_missing: komunikat o możliwej awarii stacji."
+  },
+  {
     "id": "A3",
     "domain": "ADMIN",
     "trigger": "ingest_rejected_repeatedly",
@@ -276,7 +341,9 @@ export const QUEUE_POLICY = {
   "maxAttempts": 5,
   "backoff": "exponential",
   "deadLetterAfterAttempts": 5,
-  "idempotencyKey": "(notification_id, recipient_profile_id, trigger_date)"
+  "idempotencyKey": "(notification_id, recipient_profile_id, trigger_date)",
+  "idempotencyKeyNonProfile": "(notification_id, recipient_id, organization_id, shift_definition_id, shift_date)",
+  "idempotencyKeyShiftProfile": "(notification_id, recipient_profile_id, organization_id, shift_definition_id, shift_date)"
 } as const;
 
 export type NotificationId = typeof NOTIFICATIONS[number]['id'];

@@ -61,6 +61,9 @@ export const PROVIDERS = [
     stages: ['CLASSIFY', 'GENERATE', 'HANDOVER_STRUCTURE', 'TASK_PROPOSE'],
     desc: 'llama-3.3-70b-versatile przez Groq OpenAI-compatible endpoint. Zamiennik CLASSIFY/GENERATE (ADR-015) oraz etapów przekazania zmiany HANDOVER_STRUCTURE/TASK_PROPOSE (ADR-021) przed podpisaniem DPA. Domyślnie wyłączony — nieaktywny bez ALLOW_DEMO_GROQ_FALLBACK=true. Dostawca wybierany konfiguracją, ta sama ścieżka kodu dla każdej organizacji.',
   },
+  // SMSAPI (B1, #345 F3; region i umowa potwierdzone przez Michała 2026-12-04).
+  { id: 'SMSAPI', kind: 'SMS', status: 'ACTIVE', region: 'EU', auth: 'API_KEY',
+    desc: 'Bramka SMS (powiadomienia do bliskich F1, alert A6). Treść bez danych osobowych i bez linków w A6. Umowa powierzenia: DPA SMSAPI z 23.07.2025. Wykaz integratorów UKE.' },
 ];
 
 /** Mapowanie pensjonariusza na konto u dostawcy. Jeden rdzeń, wiele powiązań. */
@@ -110,8 +113,9 @@ export const INGEST_PRECONDITIONS = [
 export const SYNC_STALENESS = { thresholdHours: 6, message: 'Urządzenie obecnie poza zasięgiem huba', kind: 'INFORMATIONAL', status: 'STABLE' };
 
 /**
- * Uwierzytelnienie urządzenia nagrywającego (ADR-022, SC-ADM-24). Urządzenie to nie użytkownik:
- * token nie daje odczytu żadnych danych, wyłącznie przyjęcie nagrań tego urządzenia.
+ * Uwierzytelnienie urządzenia nagrywającego (ADR-022, SC-ADM-26). Urządzenie to nie użytkownik:
+ * token nie daje odczytu żadnych danych, wyłącznie przyjęcie nagrań tego urządzenia, zgłoszenie obecności
+ * i pobranie obrazu firmware'u pod podpisany adres z oferty (1.3.0).
  * Firmware: repozytorium silver-care-devices, które przypina device-protocol.json z generated/.
  */
 export const DEVICE_AUTH = {
@@ -120,7 +124,13 @@ export const DEVICE_AUTH = {
   header: 'X-Device-Token',
   storedAs: 'token_hash',
   revocation: 'voice_devices.revoked_at — unieważniony token dostaje odmowę, nagrania zostają zaszyfrowane na urządzeniu',
-  grants: ['voice_upload'],
+  // Status urządzenia w rejestrze (B1, #355; VOICE-DEVICE-CHECKIN, VOICE-DEVICE-RETURN-ALERT).
+  deviceStatuses: [
+    { id: 'ACTIVE',  countedInStation: true,  returnAlert: true,  desc: 'Urządzenie w obiegu.' },
+    { id: 'RESERVE', countedInStation: false, returnAlert: false, desc: '„W rezerwie”: odłożone na zapas; nie liczone w stacji i bez alertu (ALERT-12).' },
+    { id: 'REVOKED', countedInStation: false, returnAlert: false, desc: 'Unieważnione (revoked_at); zgłoszenie takiego urządzenia wyzwala A7.' },
+  ],
+  grants: ['voice_upload', 'presence_report', 'firmware_download'],
   sessionAccess: false,
   serviceRoleOnDevice: false,
   status: 'STABLE',
@@ -132,7 +142,7 @@ export const DEVICE_AUTH = {
  * Urządzenie kasuje nagranie wyłącznie po odpowiedzi z deviceMayDelete: true.
  */
 export const DEVICE_INGEST_PROTOCOL = {
-  version: '1.2.0',
+  version: '1.3.0',
   endpoint: '/api/voice/device',
   runtime: 'Next.js, Vercel fra1',
   storageRegion: 'EU',
@@ -140,7 +150,28 @@ export const DEVICE_INGEST_PROTOCOL = {
     { id: 'INIT',   desc: 'Urządzenie wysyła token i metadane nagrania. Serwer zwraca podpisany adres zapisu w Storage albo DUPLICATE, jeśli nagranie już przyjęto.' },
     { id: 'UPLOAD', desc: 'Urządzenie wysyła plik prosto do Storage pod podpisany adres.' },
     { id: 'COMMIT', desc: 'Serwer ponownie uwierzytelnia urządzenie, sprawdza rozmiar i SHA-256 pliku oraz zapisuje nagranie w voice_captures ze źródłem DEVICE. Potok asynchroniczny transkrybuje i przypisuje fragmenty; wyjątki trafiają do kolejki „Do przypisania”.' },
+    // 1.3.0 (B1, #355; CHECKOUT w 1.3.0 — decyzja Michała z 2026-12-04)
+    { id: 'CHECKIN',  desc: 'Zgłoszenie obecności w stacji z polami technicznymi. Odpowiedź może zawierać ofertę aktualizacji firmware\'u.' },
+    { id: 'CHECKOUT', desc: 'Opcjonalne zgłoszenie wyjęcia ze stacji (najwyżej 5 s próby). Brak odpowiedzi niczego nie blokuje.' },
+    { id: 'FIRMWARE', desc: 'Pobranie obrazu pod podpisany adres z oferty; obraz trafia do nieaktywnego slotu OTA.' },
   ],
+  // Obecność w stacji (VOICE-DEVICE-CHECKIN): wyłącznie pola techniczne, bez osoby.
+  presence: {
+    intervalMinutes: 5,      // DEV-NET-05
+    inStationMinutes: 15,    // STA-05
+    checkoutTimeoutSeconds: 5, // DEV-NET-06
+    body: ['battery_pct', 'pending_count', 'firmware_version', 'clock_state', 'update_result'],
+    updateResults: ['NONE', 'APPLIED', 'UPDATE_HASH_MISMATCH', 'UPDATE_SIGNATURE_REJECTED', 'UPDATE_INTERRUPTED', 'UPDATE_FAILED', 'UPDATE_ROLLED_BACK'],  // kody z lib/fw_update (silver-care-devices#20)
+  },
+  // Aktualizacje (VOICE-DEVICE-FIRMWARE-UPDATE): placówka nie wstrzymuje aktualizacji bezpieczeństwa (OTA-09, decyzja Michała z 2026-12-04).
+  firmwareUpdate: {
+    rings: ['test', 'pilot', 'all'],
+    offer: ['version', 'size_bytes', 'sha256', 'url', 'expires_at', 'ring'],
+    onlyNewerVersion: true,
+    selfTestRollback: true,
+    pauseRelease: 'super_admin',
+    facilityCanPauseSecurityUpdates: false,
+  },
   idempotencyKey: ['device_id', 'client_capture_id'],
   fields: {
     required: ['client_capture_id', 'session_id', 'session_seq', 'recorded_at', 'clock_state', 'age_ms', 'duration_ms', 'sha256', 'size_bytes', 'codec', 'firmware_version'],
@@ -159,7 +190,10 @@ export const DEVICE_INGEST_PROTOCOL = {
     requests: [
       { step: 'INIT',   method: 'POST', path: '/api/voice/device',        body: ['client_capture_id', 'session_id', 'session_seq', 'recorded_at', 'clock_state', 'age_ms', 'duration_ms', 'sha256', 'size_bytes', 'codec', 'firmware_version'], responses: ['UPLOAD_URL', 'DUPLICATE', 'DEVICE_REVOKED', 'FORBIDDEN_FIELD', 'RETRY_LATER'] },
       { step: 'COMMIT', method: 'POST', path: '/api/voice/device/commit', body: ['client_capture_id', 'sha256'], responses: ['ACCEPTED', 'DUPLICATE', 'DEVICE_REVOKED', 'HASH_MISMATCH', 'RETRY_LATER'] },
+      { step: 'CHECKIN',  method: 'POST', path: '/api/voice/device/checkin',  body: ['battery_pct', 'pending_count', 'firmware_version', 'clock_state', 'update_result'], responses: ['OK', 'DEVICE_REVOKED', 'FORBIDDEN_FIELD', 'RETRY_LATER'] },
+      { step: 'CHECKOUT', method: 'POST', path: '/api/voice/device/checkout', body: ['pending_count'], responses: ['OK', 'DEVICE_REVOKED', 'RETRY_LATER'] },
     ],
+    firmware: { method: 'GET', url: 'update.url z odpowiedzi CHECKIN (podpisany adres, ważny do update.expires_at)', contentType: 'application/octet-stream' },
     upload: {
       method: 'PUT',
       url: 'upload_url z odpowiedzi UPLOAD_URL (podpisany adres Storage, ważny do upload_expires_at)',
@@ -170,6 +204,7 @@ export const DEVICE_INGEST_PROTOCOL = {
       always: ['code', 'server_time'],
       UPLOAD_URL: ['upload_url', 'upload_expires_at'],
       RETRY_LATER: ['retry_after_s'],
+      OK: ['update'],  // update: null albo obiekt z polami firmwareUpdate.offer
     },
   },
   // Zegar (1.2.0, decyzja Michała z 2026-11-19): StickS3 nie ma układu RTC (pomiar devices#4). Czas przetrwa
@@ -216,8 +251,32 @@ export const DEVICE_INGEST_PROTOCOL = {
     { code: 'FORBIDDEN_FIELD', http: 422, deviceMayDelete: false, desc: 'Żądanie zawiera pole z listy fields.forbidden.' },
     { code: 'HASH_MISMATCH',  http: 422, deviceMayDelete: false, desc: 'Skrót pliku w Storage nie zgadza się z INIT. Wysyłka do powtórzenia.' },
     { code: 'RETRY_LATER',    http: 503, deviceMayDelete: false, desc: 'Chwilowa niedostępność. Urządzenie ponawia przy kolejnym zrzucie.' },
+    { code: 'OK',             http: 200, deviceMayDelete: false, desc: 'Zgłoszenie obecności (CHECKIN, CHECKOUT) przyjęte. Pole update zawiera ofertę aktualizacji albo null.' },
   ],
   status: 'STABLE',
+};
+
+/**
+ * Profil zabezpieczeń urządzenia (B1, #355; VOICE-DEVICE-SECURITY). Z tego obiektu silver-care-devices
+ * generuje check-secure-config i politykę adresów firmware'u (device-protocol.json → security).
+ * Decyzje Michała: D3 i D11 (2026-11-27), profil produkcyjny i hosty (2026-11-30).
+ */
+export const DEVICE_SECURITY = {
+  secureBoot: { version: 2, scheme: 'RSA3072', signing: 'OFFLINE', testKeySeparate: true },        // DEV-SEC-02, D11
+  flashEncryption: { algorithm: 'XTS_AES_256', productionMode: 'RELEASE', testMode: 'DEVELOPMENT' }, // DEV-SEC-01, D3
+  nvsEncryption: true,                                                                                // DEV-SEC-03
+  romDownload: 'SECURE_DOWNLOAD',                                                                     // DEV-SEC-04
+  serviceCommandsInRelease: false,                                                                    // DEV-SEC-05
+  partitions: { tableOffset: 0x10000, appSlotBytes: 0x280000, recordingsBytes: 0x2E0000 },
+  imageBudget: 0.75,
+  buildProfile: { optimization: 'SIZE', caBundle: 'COMMON', pinnedCertificates: false },
+  hosts: {
+    production: { api: 'www.silvercare.space', upload: 'zccmhfqnjhcsisxsrqzs.supabase.co' },
+    staging:    { api: 'silver-care-staging.vercel.app', upload: 'faxqprsdxqfsivfctklj.supabase.co', vercelProtectionBypass: 'DEV_BUILD_ONLY' },
+  },
+  redirects: 'FORBIDDEN',
+  oneImageForAllEnvironments: true,  // środowisko wybiera PROVISION
+  status: 'PLANNED',
 };
 
 export const OAUTH_CONFIG = {
