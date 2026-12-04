@@ -3,6 +3,7 @@ import { assertOrgFeatureForApi } from '@/lib/feature-flags'
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { maskPhysiologicalData } from '@/lib/dashboard';
+import { errorCodeForLog } from '@/lib/log-safe';
 
 export async function GET(
   _request: Request,
@@ -55,7 +56,7 @@ export async function GET(
       }
     });
   } catch (error: unknown) {
-    console.error('API error:', error);
+    console.error('[LATEST_DAILY_REPORT] unexpected', errorCodeForLog(error));
     return NextResponse.json({ error: 'Wewnętrzny błąd serwera' }, { status: 500 });
   }
 }

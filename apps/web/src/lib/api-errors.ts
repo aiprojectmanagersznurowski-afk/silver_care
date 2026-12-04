@@ -26,7 +26,7 @@ export function handleApiError(error: unknown, context?: string): NextResponse {
   const errorId = crypto.randomUUID()
 
   if (error instanceof ApiError) {
-    console.warn(`[API_WARN] [${errorId}] ${context ? `[${context}] ` : ''}${error.code}: ${error.message}`)
+    console.warn(`[API_WARN] [${errorId}] ${context ? `[${context}] ` : ''}${error.code}`)
     return NextResponse.json(
       {
         error: error.message,
