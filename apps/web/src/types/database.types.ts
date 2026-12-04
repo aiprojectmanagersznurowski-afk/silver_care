@@ -651,6 +651,42 @@ export interface Database {
           },
         ]
       }
+      platform_ai_config: {
+        Row: {
+          id: boolean
+          stt_provider: string
+          redaction_provider: string
+          llm_provider: string
+          auto_fallback_enabled: boolean
+          stt_fallback_provider: string | null
+          llm_fallback_provider: string | null
+          updated_by: string | null
+          updated_at: string
+        }
+        Insert: {
+          id?: boolean
+          stt_provider: string
+          redaction_provider: string
+          llm_provider: string
+          auto_fallback_enabled?: boolean
+          stt_fallback_provider?: string | null
+          llm_fallback_provider?: string | null
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          stt_provider?: string
+          redaction_provider?: string
+          llm_provider?: string
+          auto_fallback_enabled?: boolean
+          stt_fallback_provider?: string | null
+          llm_fallback_provider?: string | null
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       organization_report_configs: {
         Row: {
           id: string
@@ -3304,6 +3340,17 @@ export interface Database {
           p_enabled: boolean
         }
         Returns: Json
+      }
+      set_platform_ai_config: {
+        Args: {
+          p_stt_provider: string
+          p_redaction_provider: string
+          p_llm_provider: string
+          p_auto_fallback_enabled: boolean
+          p_stt_fallback_provider?: string | null
+          p_llm_fallback_provider?: string | null
+        }
+        Returns: Database["public"]["Tables"]["platform_ai_config"]["Row"]
       }
       set_voice_capture_retention: {
         Args: {

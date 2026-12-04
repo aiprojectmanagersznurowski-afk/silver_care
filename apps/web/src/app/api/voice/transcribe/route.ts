@@ -7,6 +7,8 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getAppOrganizationId, getAppRole } from '@/lib/auth/app-role'
 import { isVoiceRealDataPilot } from '@/lib/eu-llm-client'
+import { getPlatformAiConfig } from '@/lib/platform-ai-config'
+import { transcribeSpeechWithRouting } from '@/lib/platform-ai-runtime'
 import { checkRateLimit } from '@/lib/rate-limiter'
 import { transcribeWithGroq } from '@/lib/voice-helpers'
 import type { TablesInsert, TablesUpdate } from '@/types/database.types'
@@ -63,8 +65,11 @@ export async function POST(req: Request) {
       )
     }
 
+    const aiConfig = await getPlatformAiConfig()
+    const hasPrivateVpsStt = Boolean(process.env.VOICE_PRIVATE_STT_URL && process.env.VOICE_PRIVATE_STT_TOKEN)
+    const usePrivateVpsStt = aiConfig.sttProvider === 'private_vps' && hasPrivateVpsStt
     const apiKey = process.env.GROQ_API_KEY
-    if (!apiKey) {
+    if (!usePrivateVpsStt && !apiKey) {
       return NextResponse.json({ error: 'Brak konfiguracji GROQ_API_KEY' }, { status: 500 })
     }
 
@@ -108,8 +113,13 @@ export async function POST(req: Request) {
     // --- KROK 1: Transkrypcja audio (STT) przez Groq Whisper ---
     let transcription = ''
     try {
-      const sttResult = await transcribeWithGroq(file, apiKey)
-      transcription = sttResult.text.trim()
+      if (usePrivateVpsStt) {
+        const segments = await transcribeSpeechWithRouting(file, { config: aiConfig })
+        transcription = segments.map((seg) => seg.text).join(' ').trim()
+      } else {
+        const sttResult = await transcribeWithGroq(file, apiKey!)
+        transcription = sttResult.text.trim()
+      }
     } catch (err: unknown) {
       const status =
         typeof err === 'object' && err !== null && 'status' in err && typeof (err as { status: unknown }).status === 'number'

@@ -3,7 +3,8 @@ import { VOICE_RETENTION } from '@silvercare/contracts/src/generated/voice'
 import type { Database } from '@/types/database.types'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { assignVoiceSegment, type AssignmentResident, type SegmentAssignment } from '@/lib/voice-segment-assignment'
-import { findDeclaredVoiceAuthor, hasExplicitVoiceIntroduction, readPrivateSpeech, readSpeechConfiguration, type PrivateSpeechSegment, type VoiceStaffIdentity } from '@/lib/voice-private-speech'
+import { transcribeSpeechWithRouting } from '@/lib/platform-ai-runtime'
+import { findDeclaredVoiceAuthor, hasExplicitVoiceIntroduction, type readSpeechConfiguration, type PrivateSpeechSegment, type VoiceStaffIdentity } from '@/lib/voice-private-speech'
 
 type Capture = Database['public']['Tables']['voice_captures']['Row']
 type CaptureIdentity = Pick<Capture, 'source' | 'author_id' | 'clock_state' | 'session_seq' | 'selected_resident_id'>
@@ -74,7 +75,7 @@ export async function processNextVoiceCapture(config: SpeechConfig) {
 
     const context = await admin.rpc('read_voice_capture_context', lease)
     if (context.error || !context.data) throw new Error('VOICE_CONTEXT_UNAVAILABLE')
-    const clips = await readPrivateSpeech(config, source.data)
+    const clips = await transcribeSpeechWithRouting(source.data, { speechConfig: config })
     const plan = planCaptureSegments(capture, context.data as unknown as Registry, clips)
     if (plan.declaration) {
       const declaration = await admin.rpc('declare_voice_capture_author', { ...lease, p_author_id: plan.declaration })

@@ -1,6 +1,8 @@
 import { CAPTURE_SOURCES, OPERATIONAL_REPORT_ENGINE, VOICE_RETENTION } from '@silvercare/contracts/src/generated/voice'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { redactPrivately, readRedactionUrl, readSpeechConfiguration } from '@/lib/voice-private-speech'
+import { getPlatformAiConfig } from '@/lib/platform-ai-config'
+import { redactTranscriptWithRouting } from '@/lib/platform-ai-runtime'
+import { readRedactionUrl, type readSpeechConfiguration } from '@/lib/voice-private-speech'
 import { redactVoiceTranscript } from '@/lib/voice-redactor'
 import { extractNextShiftTaskIntents } from '@/lib/voice-shift-task-intent'
 import { omitVoiceTaskCompletion } from '@/lib/voice-shift-task-completion'
@@ -35,7 +37,10 @@ async function loadCategories(admin: AdminClient, organizationId: string): Promi
 }
 
 export async function processNextVoiceProjection(config: SpeechConfig) {
-  readRedactionUrl(config)
+  const aiConfig = await getPlatformAiConfig()
+  if (aiConfig.redactionProvider === 'private_vps' && !aiConfig.autoFallbackEnabled) {
+    readRedactionUrl(config)
+  }
   const admin = createAdminClient()
   const claim = await admin.rpc('claim_voice_segment_projection')
   if (claim.error) throw new Error('VOICE_PROJECTION_CLAIM_FAILED')
@@ -50,7 +55,11 @@ export async function processNextVoiceProjection(config: SpeechConfig) {
     ])
     if (transcript.error || !transcript.data) throw new Error('VOICE_PROJECTION_SOURCE_UNAVAILABLE')
     const raw = await transcript.data.text()
-    const privateText = await redactPrivately(config, raw)
+    const privateText = await redactTranscriptWithRouting(raw, {
+      config: aiConfig,
+      speechConfig: config,
+      registry: item.registry,
+    })
     const sanitized = prepareSanitizedVoiceEvent({
       source: item.source, scope: item.scope, residentId: item.resident_id, transcript: privateText, registry: item.registry,
     })
@@ -105,7 +114,8 @@ async function classifySelectedVoiceDraft(admin: AdminClient, config: SpeechConf
     beds: item.residents.flatMap(({ bed }) => bed ? [bed] : []),
   }
   const [redacted, categories] = await Promise.all([
-    redactPrivately(config, item.transcript), loadCategories(admin, item.organization_id),
+    redactTranscriptWithRouting(item.transcript, { speechConfig: config, registry }),
+    loadCategories(admin, item.organization_id),
   ])
   const sanitized = prepareSanitizedVoiceEvent({
     source: 'APP', scope: 'resident', residentId: item.resident_id, transcript: redacted, registry,
@@ -118,7 +128,10 @@ async function classifySelectedVoiceDraft(admin: AdminClient, config: SpeechConf
 }
 
 export async function processNextSelectedVoiceOperationalReport(config: SpeechConfig) {
-  readRedactionUrl(config)
+  const aiConfig = await getPlatformAiConfig()
+  if (aiConfig.redactionProvider === 'private_vps' && !aiConfig.autoFallbackEnabled) {
+    readRedactionUrl(config)
+  }
   const admin = createAdminClient()
   const claim = await admin.rpc('claim_processed_app_voice_draft')
   if (claim.error) throw new Error('APP_VOICE_REPORT_CLAIM_FAILED')
