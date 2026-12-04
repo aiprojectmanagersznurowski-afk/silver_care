@@ -103,6 +103,45 @@ export const PLATFORM_AI_CONFIG = {
   status: 'STABLE',
 };
 
+/**
+ * Dokładna lista endpointów zewnętrznych modeli AI per etap i tryb danych (SEC-AI-LLM-EGRESS, #377).
+ *
+ * Kod nie ocenia już „europejskości" po końcówce nazwy hosta: żądanie wychodzi wyłącznie na adres
+ * z tej listy (schemat + host + ścieżka), dla etapu i trybu danych, w którym adres jest dozwolony.
+ *
+ * Tryb danych pochodzi ze zmiennej VOICE_DATA_MODE i musi mieć jedną z wartości `dataModes`.
+ * Brak zmiennej albo wartość nieznana = odmowa każdego wywołania zewnętrznego modelu (fail-closed),
+ * a nie „tryb poza pilotażem".
+ *
+ * Groq dla etapów LLM w trybie `real`: decyzja Michała z 2026-12-04 (#377, #365). Warunek scalenia
+ * do staging: TIA od kancelarii (#348) i zatwierdzony ADR-024 zastępujący ADR-015.
+ * Prywatny VPS w EOG (PRIVATE_EOG_VPS, TRANSCRIBE/REDACT) jest własną infrastrukturą i nie podlega
+ * tej liście — jego adres i token kontroluje PLATFORM_AI_CONFIG.
+ */
+export const AI_EGRESS = {
+  dataModeEnv: 'VOICE_DATA_MODE',
+  dataModes: ['real', 'synthetic'],
+  llmStages: ['CLASSIFY', 'GENERATE', 'HANDOVER_STRUCTURE', 'TASK_PROPOSE'],
+  endpoints: [
+    {
+      id: 'MISTRAL_CHAT', provider: 'MISTRAL', url: 'https://api.mistral.ai/v1/chat/completions',
+      stages: ['CLASSIFY', 'GENERATE', 'HANDOVER_STRUCTURE', 'TASK_PROPOSE'], dataModes: ['real', 'synthetic'],
+    },
+    {
+      id: 'GROQ_CHAT', provider: 'GROQ', url: 'https://api.groq.com/openai/v1/chat/completions',
+      stages: ['CLASSIFY', 'GENERATE', 'HANDOVER_STRUCTURE', 'TASK_PROPOSE'], dataModes: ['real', 'synthetic'],
+      approval: 'Michal, 2026-12-04 (#377); scalenie po TIA #348 i ADR-024',
+    },
+    {
+      id: 'GROQ_STT', provider: 'GROQ', url: 'https://api.groq.com/openai/v1/audio/transcriptions',
+      stages: ['TRANSCRIBE'], dataModes: ['real', 'synthetic'],
+    },
+  ],
+  // Lokalny mock deweloperski: tylko w trybie synthetic, tylko http(s)://localhost lub 127.0.0.1.
+  localMock: { hosts: ['localhost', '127.0.0.1'], dataModes: ['synthetic'] },
+  status: 'PROPOSED',
+};
+
 /** Mapowanie pensjonariusza na konto u dostawcy. Jeden rdzeń, wiele powiązań. */
 export const WEARABLE_LINK = {
   table: 'external_wearable_links',

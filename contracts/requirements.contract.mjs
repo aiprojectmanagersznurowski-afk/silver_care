@@ -247,6 +247,21 @@ export const REQUIREMENTS = [
   R('INFRA-EU-REGION', { source: 'MVP §Architektura', domain: 'infra', statement: 'Dane nie opuszczają Europejskiego Obszaru Gospodarczego, poza jawnie udokumentowanymi wyjątkami.', acceptance: ['Baza i hosting w regionie EU', 'Dostawca modelu językowego generującego raport ma umowę powierzenia i nie przechowuje zapytań', 'Dostawca powiadomień działa w EOG', 'Każdy nowy dostawca wymaga potwierdzenia lokalizacji przed włączeniem', 'Wyjątek od reguły dopuszczalny wyłącznie z transferMechanism, exceptionApprovedBy i exceptionReason w PROVIDERS — patrz ADR-009'], risk: 'HIGH' }),
   R('INFRA-GROQ-TRANSCRIPTION', { source: 'ADR-009', domain: 'infra', statement: 'Transkrypcja surowego audio odbywa się przez Groq (USA, transfer na bazie SCC) wyłącznie na etapie TRANSCRIBE, przed redakcją danych medycznych.', acceptance: ['Klucz GROQ_API_KEY występuje wyłącznie po stronie serwera, nigdy w warstwie klienta', 'Zerowa retencja jest ręcznie potwierdzona i włączona w panelu Groq przed pierwszym wdrożeniem produkcyjnym — nie zakładana jako domyślna', 'Model generujący raport dla bliskich działa w infrastrukturze UE, nie w Groq', 'Przekroczenie darmowego limitu (2000 żądań/dzień, 8h audio/dzień) jest monitorowane, żeby uniknąć nieplanowanych kosztów'], risk: 'HIGH' }),
   R('INFRA-GROQ-DEMO-INTERIM', { source: 'ADR-015, ADR-021', domain: 'infra', statement: 'Gdy brak klucza modelu EU, CLASSIFY, GENERATE oraz etapy przekazania zmiany (HANDOVER_STRUCTURE, TASK_PROPOSE) mogą tymczasowo korzystać z Groq wyłącznie w jawnie włączonym trybie demo (ALLOW_DEMO_GROQ_FALLBACK=true), przed podpisaniem DPA, ograniczone do danych syntetycznych.', acceptance: ['Sama obecność GROQ_API_KEY nie aktywuje trybu demo — wymagana osobna zmienna ALLOW_DEMO_GROQ_FALLBACK=true', 'Klucz EU ma pierwszeństwo nad trybem demo, jeśli oba są obecne', 'Nieprawidłowy EU_LLM_ENDPOINT nadal kończy się błędem [EU-LLM-REGION] niezależnie od trybu demo', 'Każde użycie trybu demo zostawia ślad w logu serwera bez PII i bez treści promptu', 'Wpis GROQ_DEMO_LLM w PROVIDERS ma transferMechanism, exceptionApprovedBy i exceptionReason zgodnie z R22', 'Ta sama ścieżka kodu dla każdej organizacji — dostawca modelu wynika wyłącznie z konfiguracji, bez rozgałęzień „organizacja demo”', 'Treść MEDICAL z nagrania przekazania może trafić do modelu tylko na etapach HANDOVER_STRUCTURE i TASK_PROPOSE, nigdy na etapie GENERATE raportu dla bliskich'], risk: 'HIGH' }),
+  R('SEC-AI-LLM-EGRESS', {
+    source: 'NFR-SEC-08, audyt SEC-AI-001 (#377)',
+    domain: 'infra',
+    statement: 'Wywołania zewnętrznych modeli AI wychodzą wyłącznie na dokładne adresy z AI_EGRESS dla danego etapu i jawnie zatwierdzonego trybu danych; brak lub nieznany tryb oznacza odmowę.',
+    acceptance: [
+      'Lista AI_EGRESS w integration.contract.mjs określa schemat, host i ścieżkę każdego dozwolonego endpointu oraz etapy i tryby danych, a kod importuje ją z @silvercare/contracts',
+      'Host kończący się na .eu (np. x.eu) ani host z przedrostkiem eu-/europe- (np. eu-x.attacker.com) nie jest dozwolony, jeśli dokładnego adresu nie ma na liście',
+      'Endpoint z listy użyty na etapie, którego wpis nie obejmuje, jest odrzucany przed wysłaniem żądania',
+      'Tryb danych pochodzi ze zmiennej VOICE_DATA_MODE o wartości real albo synthetic; brak zmiennej albo wartość nieznana kończy się odmową bez żadnego żądania sieciowego',
+      'Lokalny mock (localhost, 127.0.0.1) jest dozwolony wyłącznie w trybie synthetic',
+      'W trybie real tymczasowy fallback demo na Groq (ALLOW_DEMO_GROQ_FALLBACK, INFRA-GROQ-DEMO-INTERIM) pozostaje wyłączony; wybór Groq dla danych rzeczywistych na etapach LLM należy do #365 i ADR-024',
+      'Kod aplikacji nie wczytuje plików .env z dysku w czasie działania — konfiguracja pochodzi wyłącznie ze środowiska procesu',
+    ],
+    risk: 'HIGH',
+  }),
 ];
 
 export const REQUIREMENTS_BY_ID = Object.fromEntries(REQUIREMENTS.map((r) => [r.id, r]));

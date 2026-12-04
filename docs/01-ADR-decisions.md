@@ -502,3 +502,26 @@ sequenceDiagram
 **Konsekwencje.**
 - Przekazanie zmiany (`shift_handover`) pozostaje w osobnym przepływie `SC-NUR-12` (nie jest nadpisywane przez generatory operacyjne w `#304`).
 - Zasoby `voice_sanitized_events`, `organization_report_configs`, `operational_reports` oraz wymaganie `VOICE-DOCK-REPORTS` i `OPERATIONAL_REPORT_ENGINE` stają się częścią kontraktu (`R36-operational-reports`).
+
+---
+
+## ADR-024 — Dokładna lista endpointów modeli AI, jawny tryb danych i Groq dla etapów LLM (Status: PROPOZYCJA — wymaga TIA #348 i potwierdzenia Darka; zastępuje ADR-015 po zatwierdzeniu) 📝
+
+**Kontekst.** Audyt SEC-AI-001 (2026-12-03, #377) wykazał trzy słabości klienta modeli językowych:
+- „europejskość" endpointu oceniano po końcówce nazwy hosta, więc `x.eu` albo `eu-x.attacker.com` przechodziły kontrolę,
+- blokady pilotażu zależały od `VOICE_REAL_DATA_PILOT === 'true'`, a brak zmiennej albo literówka wyłączały je bez śladu,
+- aplikacja w czasie działania wczytywała `.env.local` z dysku, więc konfiguracja mogła pochodzić z pliku zamiast ze środowiska.
+
+Równolegle 2026-12-03 Michał i Darek zdecydowali o Groq dla danych rzeczywistych w pilotażu (#365).
+
+**Decyzja (Michał, 2026-12-04).**
+1. Wywołania zewnętrznych modeli AI wychodzą wyłącznie na dokładne adresy z `AI_EGRESS` w `integration.contract.mjs` (schemat, host, ścieżka), dla wymienionych etapów i trybów danych.
+2. Tryb danych to `VOICE_DATA_MODE` = `real` albo `synthetic`. Brak wartości albo wartość nieznana oznacza odmowę każdego wywołania zewnętrznego modelu.
+3. Lista od razu obejmuje `api.groq.com` dla etapów CLASSIFY, GENERATE, HANDOVER_STRUCTURE i TASK_PROPOSE. Do czasu TIA od kancelarii (#348) w trybie `real` fallback demo z ADR-015 pozostaje wyłączony, a wybór Groq dla danych rzeczywistych wprowadzi osobna zmiana w ramach #365.
+4. Konfiguracja pochodzi wyłącznie ze środowiska procesu. Kod aplikacji nie czyta plików `.env`.
+
+**Konsekwencje.**
+- Każdy nowy dostawca albo zmiana adresu wymaga okna kontraktowego.
+- Przed wdrożeniem w Vercelu trzeba ustawić `VOICE_DATA_MODE` dla każdego środowiska. Bez tego potok głosowy celowo przestaje wywoływać modele.
+- `VOICE_REAL_DATA_PILOT` przestaje być używane.
+- Po zatwierdzeniu TIA i tego ADR, ADR-015 zostaje zastąpiony, a wpis `GROQ_DEMO_LLM` w `PROVIDERS` traci charakter wyjątku demo.
