@@ -35,7 +35,10 @@ export const PROVIDERS = [
     "exceptionApprovedBy": "Michal, 2026-08-27",
     "exceptionReason": "Darmowy poziom (2000 żądań/dzień, 8h audio/dzień) eliminuje koszt transkrypcji w MVP dla piętnastu do dwudziestu pięciu pensjonariuszy. Umowa powierzenia istnieje, zerowa retencja dostępna do ręcznego włączenia. Wyjątek ograniczony do surowego audio przed redakcją — transkrypt zredagowany i wygenerowany raport zostają w infrastrukturze UE.",
     "requiresManualZeroRetentionToggle": true,
-    "desc": "Whisper Large v3 Turbo przez GroqCloud. Transkrypcja surowego audio na etapie TRANSCRIBE, zanim transkrypt trafi do klasyfikatora strumieni."
+    "allowedModels": [
+      "whisper-large-v3"
+    ],
+    "desc": "Whisper Large v3 (whisper-large-v3, pełny model, nie Turbo — decyzja Michała z 2026-12-04, #413) przez GroqCloud. Transkrypcja surowego audio na etapie TRANSCRIBE, zanim transkrypt trafi do klasyfikatora strumieni."
   },
   {
     "id": "GROQ_DEMO_LLM",

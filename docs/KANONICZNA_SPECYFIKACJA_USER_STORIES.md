@@ -1,6 +1,6 @@
 # 📖 Kanoniczna specyfikacja user stories — Silver Care
 
-> **Wersja:** 2.29 (przełącznik transkrypcji STT UpCloud/Groq, auto-fallback i bezpieczna redakcja — 📝 PROPOZYCJA) · **Ostatnia aktualizacja:** 2026-12-04
+> **Wersja:** 2.30 (brak mowy to nie notatka, `SC-NUR-02/AC5` — 📝 PROPOZYCJA) · **Ostatnia aktualizacja:** 2026-12-04
 > **Właściciele:** Darek Rink, Michał Sznurowski
 
 ## Jak czytać i utrzymywać ten dokument
@@ -234,7 +234,7 @@
 - **AC1 (Uprawnienia multi-tenant):** Personel widzi wyłącznie seniorów ze swojej placówki (wymuszane przez RLS na `organization_id`).
 
 ### [SC-NUR-02] Asystent głosowy (Dyktafon AI)
-🔗 **Kontrakt:** `VOICE-DRAFT-ISOLATION` (AC1), `VOICE-ZERO-GUESSING` (AC2), `VOICE-RETENTION` (AC3), `VOICE-FOLLOWUP` (P2), `VOICE-MEDICAL-STRIP` (P1, P3) · **Status:** ✅
+🔗 **Kontrakt:** `VOICE-DRAFT-ISOLATION` (AC1), `VOICE-ZERO-GUESSING` (AC2), `VOICE-RETENTION` (AC3), `VOICE-STT-NO-FABRICATION` (AC5, 📝 PROPOZYCJA), `VOICE-FOLLOWUP` (P2), `VOICE-MEDICAL-STRIP` (P1, P3) · **Status:** ✅
 
 **User story:** Jako Pielęgniarka, chcę podyktować raport o seniorze do brudnopisu (`daily_logs`). Asystent AI rozdziela treść na brudnopis personelu i wersję bezpieczną dla rodziny. Asystent AI ma poinformować personel, jeśli jakiś podopieczny nie został zaraportowany lub brakuje danych.
 
@@ -251,6 +251,7 @@
 - **AC2 (Nagranie o podopiecznym):** Aplikacja przekazuje UUID podopiecznego wybranego przed nagraniem. Ten tryb wymaga `resident_id` i zachowuje przypisanie z aplikacji. Jednoznaczne fragmenty z karty trafiają do prywatnego potoku. Fragment ze sprzeczną wzmianką czeka w kolejce „Fragmenty do sprawdzenia”, gdzie kierownik placówki albo kierownik właściwej zmiany potwierdza wybrane przypisanie lub wyłącza fragment z przetwarzania. Ponowienie wysyłki zachowuje pierwotne źródło i nie powiela efektów przetwarzania. Tryb nagrania ogólnego opisuje `SC-NUR-19`. Model otrzymuje anonimową treść, a system łączy wynik z właściwym podopiecznym przed zapisem.
 - **AC3 (Retencja):** Surowe zapisy w tabelach `voice_draft_notes` mają ustawiony TTL (czas życia) na 30 dni, po czym są automatycznie usuwane przez bazodanowego Crona.
 - **AC4 (Retencja konfigurowalna i pliki audio — 📝 2026-11-17):** Nagrania z aplikacji i z urządzeń są zapisywane w prywatnym buckecie `voice-recordings` (UE). Retencję ustawia kierownik placówki albo super admin dla danej placówki, w zakresie 7–90 dni, domyślnie 30 dni. Cron usuwa po terminie i plik, i wiersz `voice_draft_notes`; zatwierdzone raporty zostają. Zmiana retencji trafia do `audit_logs`. Decyzja Michała z 2026-11-17; kontrakt: `VOICE_RETENTION`, zasób `voice_retention_settings`.
+- **AC5 (Brak mowy to nie notatka, 📝 PROPOZYCJA, decyzja Michała z 2026-12-04):** Gdy w nagraniu nie ma rozpoznanej mowy (cisza, szum, zbyt cichy głos), system nie zapisuje żadnego tekstu notatki. Personel widzi „Brak rozpoznanej mowy” i może odsłuchać nagranie. Typowe frazy, które model transkrypcji dopisuje na ciszy („Dziękuję.”, „Dzięki za oglądanie!”), nie trafiają do brudnopisu ani do raportu. Dotyczy nagrań z aplikacji i z urządzeń (`SC-NUR-17`, `SC-NUR-19`). Próg i lista fraz: `STT_SPEECH_GATE` w kontrakcie. Źródło: #413.
 
 > ⚖️ **Rozstrzygnięcie (ADR-006, ADR-007):** trzy strumienie `MEDICAL` / `DISCOMFORT` / `BEHAVIORAL` rozdzielane **przed** wejściem do modelu generującego; dane medyczne nigdy nie trafiają do promptu raportu dla bliskich.
 
@@ -1203,3 +1204,4 @@
 | 2026-11-22 | 2.27 | Propozycja nagrania ogólnego (`SC-NUR-19`), przypisania fragmentów i wyjątków (`SC-NUR-18`) oraz zamknięcia zmiany (`SC-NUR-20`). Doprecyzowanie istniejących stories nagrań, przekazania i zadań. |
 | 2026-12-04 | 2.28 | Okno kontraktowe B1 (#355, decyzje Michała z 2026-12-04): rejestr urządzeń przenumerowany z `SC-ADM-24` na `SC-ADM-26` (D12); `SC-ADM-27` wskazuje `VOICE-DEVICE-CHECKIN`, `VOICE-DEVICE-RETURN-ALERT` i powiadomienia A6–A8; `SC-NUR-17` wskazuje `VOICE-DEVICE-SECURITY` i `VOICE-DEVICE-FIRMWARE-UPDATE`, a `AC11` mówi, że placówka nie wstrzymuje aktualizacji bezpieczeństwa. Po review #390: e-mail awaryjny `A9` przy nieudanym SMS-ie (`SC-ADM-27/AC8`). |
 | 2026-12-04 | 2.29 | SC-SUP-07 (#414): globalny wybór transkrypcji UpCloud lub Groq, automatyczny fallback i zatrzymanie przetwarzania przed modelem przy błędzie redakcji. |
+| 2026-12-04 | 2.30 | `SC-NUR-02/AC5` (📝 PROPOZYCJA, decyzja Michała z 2026-12-04, #413): brak rozpoznanej mowy jest jawnym stanem, a frazy wymyślane przez model na ciszy nie trafiają do notatek. Nowe wymaganie `VOICE-STT-NO-FABRICATION`, stała `STT_SPEECH_GATE`, model Groq `whisper-large-v3`. |
