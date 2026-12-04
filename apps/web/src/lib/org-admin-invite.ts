@@ -1,6 +1,37 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { renderAdminInviteEmail } from '@/lib/notification-templates'
 
+// Rozpoznane nazwy błędów (Supabase Auth, fetch) i kody (Supabase Auth ErrorCode dla zaproszeń, sieć Node/undici).
+const KNOWN_ERROR_NAMES = new Set([
+  'Error', 'TypeError', 'AbortError', 'TimeoutError',
+  'AuthApiError', 'AuthRetryableFetchError', 'AuthUnknownError', 'AuthWeakPasswordError',
+  'AuthInvalidCredentialsError', 'AuthSessionMissingError',
+])
+const KNOWN_ERROR_CODES = new Set([
+  'unexpected_failure', 'validation_failed', 'bad_json', 'bad_jwt', 'not_admin', 'no_authorization', 'conflict',
+  'email_exists', 'user_already_exists', 'user_not_found', 'user_banned', 'signup_disabled', 'email_provider_disabled',
+  'email_address_invalid', 'email_address_not_authorized', 'over_request_rate_limit', 'over_email_send_rate_limit',
+  'request_timeout', 'hook_timeout', 'hook_timeout_after_retry',
+  'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN', 'ABORT_ERR', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET',
+])
+
+/**
+ * SEC-NO-PII-LOGS: do logu trafia wyłącznie rozpoznana nazwa, rozpoznany kod i liczbowy status HTTP błędu.
+ * `message`, treść odpowiedzi dostawcy i dowolny tekst w polach metadanych mogą zawierać adres odbiorcy,
+ * link albo token zaproszenia, więc każde pole spoza listy zamienia się w `unknown`.
+ */
+export function errorCodeForLog(err: unknown): string {
+  if (!err || typeof err !== 'object') return 'unknown'
+  const { name, code, status } = err as { name?: unknown; code?: unknown; status?: unknown }
+  const parts: string[] = []
+  if (name !== undefined) parts.push(typeof name === 'string' && KNOWN_ERROR_NAMES.has(name) ? name : 'unknown')
+  if (code !== undefined) parts.push(typeof code === 'string' && KNOWN_ERROR_CODES.has(code) ? code : 'unknown')
+  if (status !== undefined) {
+    parts.push(typeof status === 'number' && Number.isInteger(status) && status >= 100 && status <= 599 ? String(status) : 'unknown')
+  }
+  return [...new Set(parts)].join(' ') || 'unknown'
+}
+
 export async function sendAdminInviteEmail(
   adminEmail: string,
   orgName: string
@@ -45,7 +76,7 @@ export async function sendAdminInviteEmail(
     }
 
     if (linkErr || !linkData?.properties?.action_link) {
-      console.error('[ADMIN_INVITE] Błąd generowania linku:', linkErr)
+      console.error('[ADMIN_INVITE] link_generation_failed', errorCodeForLog(linkErr))
       return { inviteUrl: null, emailSent: false, error: linkErr?.message || 'Nie udało się wygenerować linku zaproszenia.' }
     }
 
@@ -74,21 +105,21 @@ export async function sendAdminInviteEmail(
 
         if (emailRes.ok) {
           emailSent = true
-          console.log(`[ADMIN_INVITE] E-mail z zaproszeniem wysłany pomyślnie do ${adminEmail}`)
+          console.info('[ADMIN_INVITE] sent')
         } else {
-          const errBody = await emailRes.text()
-          console.error(`[ADMIN_INVITE] Błąd wysyłki e-maila:`, errBody)
+          const providerStatus = emailRes.status
+          console.error('[ADMIN_INVITE] mail_provider_rejected status', providerStatus)
         }
       } catch (mailErr) {
-        console.error('[ADMIN_INVITE] Wyjątek podczas wysyłki e-maila:', mailErr)
+        console.error('[ADMIN_INVITE] mail_send_failed', errorCodeForLog(mailErr))
       }
     } else {
-      console.log(`[MOCK EMAIL] Brak EMAIL_PROVIDER_KEY. Link zaproszenia administratora: ${inviteUrl}`)
+      console.warn('[ADMIN_INVITE] mail_skipped: brak EMAIL_PROVIDER_KEY')
     }
 
     return { inviteUrl, emailSent }
   } catch (err: unknown) {
-    console.error('[ADMIN_INVITE] Nieoczekiwany błąd zaproszenia:', err)
+    console.error('[ADMIN_INVITE] unexpected', errorCodeForLog(err))
     return { inviteUrl: null, emailSent: false, error: err instanceof Error ? err.message : 'Błąd zaproszenia.' }
   }
 }
