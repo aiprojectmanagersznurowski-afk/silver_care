@@ -23,7 +23,7 @@ vi.mock('@/lib/supabase/admin', () => ({
 }))
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
 
-const { sendAdminInviteEmail } = await import('../../apps/web/src/lib/org-admin-invite')
+const { sendAdminInviteEmail, errorCodeForLog } = await import('../../apps/web/src/lib/org-admin-invite')
 const { sendFamilyInviteEmail } = await import('../../apps/web/src/lib/family-invite-helpers')
 
 const consoleSpies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) =>
@@ -132,5 +132,47 @@ describe('Logi zaproszeń bez danych osobowych i linków (@REQ: SEC-NO-PII-LOGS)
 
     expect(sent).toBe(false)
     expectNoPiiInLogs()
+  })
+
+  it('dane osobowe w polach name, code i status błędu Auth nie trafiają do logu @REQ: SEC-NO-PII-LOGS', async () => {
+    const authError = Object.assign(new Error('failed'), { name: `User ${EMAIL}`, code: ACTION_LINK, status: TOKEN })
+    generateLink.mockResolvedValue({ data: null, error: authError })
+
+    await sendAdminInviteEmail(EMAIL, 'Placówka testowa')
+
+    expect(loggedText()).toContain('unknown')
+    expectNoPiiInLogs()
+  })
+})
+
+// Review #383 (Darek, 2026-12-04): kształt obiektu nie potwierdza, że pole niesie techniczny kod.
+describe('errorCodeForLog przepuszcza tylko rozpoznane nazwy, kody i liczbowy status (@REQ: SEC-NO-PII-LOGS)', () => {
+  it('rozpoznany błąd Supabase Auth zostaje w logu w całości @REQ: SEC-NO-PII-LOGS', () => {
+    const err = Object.assign(new Error('x'), { name: 'AuthApiError', code: 'email_exists', status: 422 })
+    expect(errorCodeForLog(err)).toBe('AuthApiError email_exists 422')
+  })
+
+  it('kod sieciowy wyjątku fetch jest rozpoznany @REQ: SEC-NO-PII-LOGS', () => {
+    expect(errorCodeForLog(Object.assign(new TypeError('fetch failed'), { code: 'ECONNRESET' }))).toBe('TypeError ECONNRESET')
+  })
+
+  it('nierozpoznane pola dają unknown zamiast treści @REQ: SEC-NO-PII-LOGS', () => {
+    const result = errorCodeForLog({ name: `User ${EMAIL}`, code: ACTION_LINK, status: TOKEN })
+    expect(result).toBe('unknown')
+    for (const value of FORBIDDEN) expect(result).not.toContain(value)
+  })
+
+  it('kod w formacie kodu, ale spoza listy, daje unknown @REQ: SEC-NO-PII-LOGS', () => {
+    expect(errorCodeForLog({ name: 'AuthApiError', code: 'a3f9c0d1e2b4', status: 400 })).toBe('AuthApiError unknown 400')
+  })
+
+  it('status musi być liczbą całkowitą HTTP @REQ: SEC-NO-PII-LOGS', () => {
+    expect(errorCodeForLog({ name: 'AuthApiError', status: '422' })).toBe('AuthApiError unknown')
+    expect(errorCodeForLog({ name: 'AuthApiError', status: 4220 })).toBe('AuthApiError unknown')
+  })
+
+  it('wartość spoza obiektu daje unknown @REQ: SEC-NO-PII-LOGS', () => {
+    expect(errorCodeForLog(EMAIL)).toBe('unknown')
+    expect(errorCodeForLog(null)).toBe('unknown')
   })
 })
