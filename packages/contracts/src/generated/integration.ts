@@ -587,3 +587,19 @@ export const DEVICE_SECURITY = {
   "status": "PLANNED"
 } as const;
 
+export const SYNTHETIC_TARGETS = {
+  "hosts": [
+    "127.0.0.1",
+    "localhost"
+  ],
+  "apiPorts": [
+    54321
+  ],
+  "dbPorts": [
+    54322
+  ],
+  "remoteProjects": [],
+  "onViolation": "REFUSE_BEFORE_CONNECT",
+  "status": "PLANNED"
+} as const;
+

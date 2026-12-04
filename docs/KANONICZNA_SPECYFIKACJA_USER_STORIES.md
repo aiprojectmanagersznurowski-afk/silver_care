@@ -1016,6 +1016,17 @@
 - **AC3:** Rate limiting na trasach wrażliwych (transkrypcja, zaproszenia, rejestracja, sync).
 - **AC4:** Paginacja serwerowa list; indeksy kompozytowe pod polityki RLS.
 
+#### [NFR-SEC-07] Narzędzia deweloperskie i agenci pracują wyłącznie na celach syntetycznych
+🔗 **Kontrakt:** `SEC-DEV-TARGET-GUARD`, `SYNTHETIC_TARGETS` (`integration.contract.mjs`) · **Issue:** #375 (audyt SEC-AI-001) · **Status:** 📝 PROPOZYCJA
+
+**User story:** Jako właściciel produktu, chcę, żeby skrypty deweloperskie, testy i automaty agentów AI nie mogły połączyć się z bazą zawierającą prawdziwe dane podopiecznych, aby pomyłka w konfiguracji lub działanie agenta nie przetworzyło danych z art. 9 RODO poza produkcją.
+
+**Kryteria akceptacji:**
+- **AC1:** Dozwolone cele są jedną listą w kontrakcie (`SYNTHETIC_TARGETS`). Decyzja Michała 2026-12-04: wyłącznie lokalny Supabase (`127.0.0.1` / `localhost`, porty 54321 i 54322), bez projektów zdalnych, także bez stagingu.
+- **AC2:** `scripts/setup-e2e-users.mjs`, `tools/sc-clean-db.mjs`, testy `tests/db` i `e2e/global-setup.ts` sprawdzają cel przed pierwszym połączeniem i odmawiają przy braku konfiguracji, nieznanym hoście lub porcie oraz niespójnych adresach API i bazy.
+- **AC3:** Podgląd `sc-clean-db` (dry-run) wypisuje identyfikatory i liczby, bez adresów e-mail.
+- **AC4:** `auto-issue` nie kopiuje `.env.local` do worktree agenta.
+
 #### [NFR-UI-02] Widoki mobilne, odświeżony motyw i optymalizacja mediów
 🔗 **Kontrakt:** `UI-ACCESSIBILITY`, `UI-FOUR-STATES` · **WO:** [`UI-MOBILE-RESIDENTS`](workorders/UI-MOBILE-RESIDENTS.md), [`UI-DESIGN-SYSTEM-REFRESH`](workorders/UI-DESIGN-SYSTEM-REFRESH.md); commity `SYS-MEDIA-OPTIMIZATION`, `UI-FEEDBACK-TOOLTIPS` · **Status:** ✅ 📝
 
