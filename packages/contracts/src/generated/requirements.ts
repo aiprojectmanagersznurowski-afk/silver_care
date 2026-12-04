@@ -69,6 +69,22 @@ export const REQUIREMENTS = [
     ]
   },
   {
+    "id": "SUP-GLOBAL-AI-CONFIG",
+    "status": "TODO",
+    "risk": "HIGH",
+    "source": "SC-SUP-07",
+    "domain": "infra",
+    "statement": "Administrator platformy przełącza globalnych dostawców AI (STT, Redakcja, LLM) oraz politykę auto-fallbacku w widoku /admin/global-config przez atomowe RPC bez przechowywania sekretów w bazie i z zachowaniem granic EOG, REDACT oraz ADR-015.",
+    "acceptance": [
+      "Dostawca PRIVATE_EOG_VPS (EU_POLAND, BEARER_TOKEN, etapy TRANSCRIBE, REDACT, CLASSIFY, GENERATE, model qwen2.5:3b -> qwen2.5-3b-eu) oraz polityka PLATFORM_AI_CONFIG są zdefiniowane w contracts/integration.contract.mjs, a zasób platform_ai_config i zdarzenie PLATFORM_AI_CONFIG_UPDATED w contracts/roles.contract.mjs",
+      "Tabela singleton platform_ai_config (id = true, poza organizations.settings) przechowuje wyłącznie wybór dostawców i politykę fallbacku bez kluczy API ani tokenów; bezpośredni INSERT/UPDATE/DELETE z sesji aplikacyjnych jest zablokowany (wyłącznie atomowe RPC set_platform_ai_config dla super_admin z MFA i blokadą impersonacji)",
+      "Każda zmiana konfiguracji zapisuje w tej samej transakcji niemutowalny wpis PLATFORM_AI_CONFIG_UPDATED w audit_logs zawierający wyłącznie poprzednie i nowe ustawienia techniczne bez PII i bez sekretów",
+      "Routing STT, Redakcji i LLM respektuje wybranych dostawców i przy auto_fallback_enabled = true przełącza wyłącznie błędy dostępności (timeout, błąd sieci, HTTP 5xx) na dostawcę zapasowego, nigdy nie pomijając etapu REDACT przed zewnętrznym modelem LLM",
+      "Wybór oraz fallback do groq_demo są twardo blokowane po stronie serwera, gdy VOICE_REAL_DATA_PILOT=true lub ALLOW_DEMO_GROQ_FALLBACK nie ma wartości true",
+      "Widok /admin/global-config i link w AdminSidebar są dostępne wyłącznie dla super_admin, blokują edycję przy impersonacji, prezentują obecność zmiennych środowiskowych wyłącznie jako boolean i badają /health prywatnego VPS po stronie serwera"
+    ]
+  },
+  {
     "id": "ADM-RESIDENT-ADD",
     "status": "TODO",
     "risk": "HIGH",

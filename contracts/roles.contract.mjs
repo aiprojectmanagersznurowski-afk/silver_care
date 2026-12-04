@@ -63,6 +63,7 @@ export const RESOURCES = [
   'voice_sanitized_events', 'organization_report_configs', 'operational_reports',
   'voice_segment_proposals', 'family_voice_report_provenance', 'operational_report_jobs', 'voice_storage_deletions',
   'voice_app_report_jobs', SHIFT_TASK_VOICE.resource,
+  'platform_ai_config',
 ];
 
 /**
@@ -140,6 +141,9 @@ export const MATRIX = [
   { resource: 'voice_storage_deletions',        read: [], create: [], update: [], delete: [] },
   { resource: 'voice_app_report_jobs',         read: [], create: [], update: [], delete: [] },
   { resource: SHIFT_TASK_VOICE.resource, read: ['org_admin:own', 'nurse:shift_lead'], create: [], update: ['org_admin:own', 'nurse:shift_lead'], delete: [] },
+  // Globalna konfiguracja dostawców AI i auto-fallbacku (SC-SUP-07, SUP-GLOBAL-AI-CONFIG):
+  // odczyt w panelu wyłącznie super_admin (w potoku przez service_role); zapis wyłącznie przez atomowe RPC set_platform_ai_config (RPC_ONLY).
+  { resource: 'platform_ai_config',      read: ['super_admin'], create: [], update: [], delete: [] },
 ];
 
 /**
@@ -165,7 +169,7 @@ export const SHIFT_LEAD_SCOPE = {
  */
 export const AUDIT_REQUIREMENTS = {
   appendOnly: true,
-  mustLog: ['delete', 'anonymize', 'consent_grant', 'consent_revoke', 'role_change', 'impersonation', 'report_publish', 'access_revoke'],
+  mustLog: ['delete', 'anonymize', 'consent_grant', 'consent_revoke', 'role_change', 'impersonation', 'report_publish', 'access_revoke', 'PLATFORM_AI_CONFIG_UPDATED'],
   legalBases: ['RODO_ERASURE_REQUEST', 'CONSENT_WITHDRAWN', 'OPERATIONAL_ERROR', 'RETENTION_POLICY', 'COURT_ORDER', 'OTHER'],
   requiresJustification: true,
   retentionDays: 1825,

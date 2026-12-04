@@ -56,6 +56,28 @@ export const PROVIDERS = [
       "TASK_PROPOSE"
     ],
     "desc": "llama-3.3-70b-versatile przez Groq OpenAI-compatible endpoint. Zamiennik CLASSIFY/GENERATE (ADR-015) oraz etapów przekazania zmiany HANDOVER_STRUCTURE/TASK_PROPOSE (ADR-021) przed podpisaniem DPA. Domyślnie wyłączony — nieaktywny bez ALLOW_DEMO_GROQ_FALLBACK=true. Dostawca wybierany konfiguracją, ta sama ścieżka kodu dla każdej organizacji."
+  },
+  {
+    "id": "PRIVATE_EOG_VPS",
+    "kind": "AI_PRIVATE_INFRA",
+    "status": "ACTIVE",
+    "region": "EU_POLAND",
+    "auth": "BEARER_TOKEN",
+    "stages": [
+      "TRANSCRIBE",
+      "REDACT",
+      "CLASSIFY",
+      "GENERATE"
+    ],
+    "allowedModels": [
+      "faster-whisper",
+      "qwen2.5:3b"
+    ],
+    "canonicalProvenanceModels": {
+      "qwen2.5:3b": "qwen2.5-3b-eu"
+    },
+    "zeroRetention": true,
+    "desc": "Własny serwer VPS Silver Care w EOG (UpCloud Warszawa, HTTPS + Bearer token). Obsługuje prywatne STT (/v1/private/stt, /v1/audio/transcriptions), redakcję PII/medyczną (/v1/private/redact) oraz lokalny model LLM qwen2.5:3b (/v1/chat/completions) bez transferu danych poza EOG."
   }
 ] as const;
 
@@ -415,6 +437,65 @@ export const DEVICE_INGEST_PROTOCOL = {
       "desc": "Chwilowa niedostępność. Urządzenie ponawia przy kolejnym zrzucie."
     }
   ],
+  "status": "STABLE"
+} as const;
+
+export const PLATFORM_AI_CONFIG = {
+  "resource": "platform_ai_config",
+  "singletonId": true,
+  "forbiddenStorage": "organizations.settings",
+  "writePathPolicy": "RPC_ONLY",
+  "writeRpc": "set_platform_ai_config",
+  "managedBy": [
+    "super_admin"
+  ],
+  "blockImpersonation": true,
+  "neverStoreSecretsInDb": true,
+  "auditAction": "PLATFORM_AI_CONFIG_UPDATED",
+  "sttProviders": [
+    "private_vps",
+    "groq"
+  ],
+  "redactionProviders": [
+    "private_vps",
+    "deterministic_only"
+  ],
+  "llmProviders": [
+    "private_vps",
+    "mistral_eu",
+    "groq_demo"
+  ],
+  "sttFallbackProviders": [
+    "groq"
+  ],
+  "llmFallbackProviders": [
+    "mistral_eu",
+    "groq_demo"
+  ],
+  "defaults": {
+    "sttProvider": "private_vps",
+    "redactionProvider": "private_vps",
+    "llmProvider": "mistral_eu",
+    "autoFallbackEnabled": false,
+    "sttFallbackProvider": null,
+    "llmFallbackProvider": null
+  },
+  "canonicalEuLlmModels": [
+    "mistral-large-eu",
+    "mistral-small-eu",
+    "gemini-2.5-flash-eu",
+    "gemini-2.5-pro-eu",
+    "gpt-4o-mini-eu",
+    "gpt-4o-eu",
+    "claude-3-5-sonnet-eu",
+    "bielik-11b-v2.3-instruct-eu",
+    "qwen2.5-3b-eu"
+  ],
+  "euLlmModelAliases": {
+    "mistral-small-latest": "mistral-small-eu",
+    "mistral-large-latest": "mistral-large-eu",
+    "qwen2.5:3b": "qwen2.5-3b-eu"
+  },
   "status": "STABLE"
 } as const;
 
