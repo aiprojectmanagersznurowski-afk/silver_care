@@ -15,8 +15,7 @@ const RULE = 'adr008-error-object-logging'
 
 const DEBT_2026_12_04 = [
   'app/(admin)/error.tsx', 'app/(family)/error.tsx', 'app/(staff)/error.tsx',
-  'components/PwaRegister.tsx', 
-  'hooks/useAgenda.ts', 'hooks/useLatestReport.ts',
+  
 ].map((path) => `apps/web/src/${path}`)
 
 const ALWAYS_ALLOWED = ['/tests/', '.test.', 'docs/', 'e2e/']
