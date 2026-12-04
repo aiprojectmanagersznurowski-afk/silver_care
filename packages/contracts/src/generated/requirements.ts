@@ -692,7 +692,7 @@ export const REQUIREMENTS = [
       "Numer ma rodzaj: służbowy (domyślny) albo prywatny. Prywatny wymaga osobnego, zapisanego w audycie oświadczenia pracownika o dobrowolnym podaniu numeru (art. 22¹a KP), niezależnego od kodu SMS, który potwierdza tylko dostęp do numeru",
       "Kierownik placówki usuwa numer od razu na prośbę pracownika, bez udziału Silver Care; ustawienia mówią, że alert dotyczy sprzętu i nie ustanawia dyżuru poza czasem pracy (art. 151⁵ KP)",
       "Kolejka A6 przechowuje identyfikator odbiorcy. Bezpośrednio przed każdą próbą wysłania, również ponowieniem, serwer pobiera aktualny numer aktywnego i potwierdzonego odbiorcy. Usunięcie numeru lub wycofanie oświadczenia dla numeru prywatnego kończy zadanie bez wysłania SMS-a",
-      "Błąd dostawcy: ponowienie A6, potem e-mail do Kierownika placówki; powiadomienie A8 trafia do aplikacji niezależnie od wyniku A6",
+      "Błąd dostawcy: ponowienie A6 do QUEUE_POLICY.maxAttempts; gdy A6 do co najmniej jednego odbiorcy wyczerpie próby, e-mail awaryjny A9 do Kierownika placówki, jeden na zmianę i profil (idempotencyKeyShiftProfile), także gdy zawiedzie kilka SMS-ów; powiadomienie A8 trafia do aplikacji niezależnie od wyniku A6",
       "Zgłoszenie unieważnionego urządzenia wyzwala A7"
     ]
   },

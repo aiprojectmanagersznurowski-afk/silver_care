@@ -715,7 +715,7 @@
 > ℹ️ Do 2026-12-04 story miało ID `SC-ADM-24`, nadane dwukrotnie (także „Źródło finansowania pobytu podopiecznego”). Przenumerowane w oknie kontraktowym B1 (#355, decyzja D12 w [VOICE_DEVICES_STATION_REQUIREMENTS.md](architecture/VOICE_DEVICES_STATION_REQUIREMENTS.md)); `VOICE-DEVICE-REGISTRY.source` wskazuje `SC-ADM-26`. Starsze odwołania `SC-ADM-24` w migracjach i testach rejestru urządzeń dotyczą tego story.
 
 #### [SC-ADM-27] Urządzenie nie wróciło do stacji: SMS do wskazanych numerów
-🔗 **Kontrakt:** `VOICE-DEVICE-CHECKIN`, `VOICE-DEVICE-RETURN-ALERT`; powiadomienia `A6` (SMS), `A7`, `A8` w `NOTIFICATIONS` · **ADR:** ADR-022, ADR-005 (powiadomienie o sprzęcie, nie o podopiecznym) · **Status:** 📝 PROPOZYCJA
+🔗 **Kontrakt:** `VOICE-DEVICE-CHECKIN`, `VOICE-DEVICE-RETURN-ALERT`; powiadomienia `A6` (SMS), `A7`, `A8`, `A9` (e-mail awaryjny) w `NOTIFICATIONS` · **ADR:** ADR-022, ADR-005 (powiadomienie o sprzęcie, nie o podopiecznym) · **Status:** 📝 PROPOZYCJA
 
 > ℹ️ Wymagania i decyzje: [VOICE_DEVICES_STATION_REQUIREMENTS.md](architecture/VOICE_DEVICES_STATION_REQUIREMENTS.md), sekcje 3.3 i 3.4. Postępowanie po alercie: [procedury/ZGUBIENIE_URZADZENIA.md](procedury/ZGUBIENIE_URZADZENIA.md).
 
@@ -729,7 +729,7 @@
 - **AC5 (Treść):** SMS zawiera etykiety urządzeń, nazwę zmiany i godzinę. Nie zawiera danych osobowych, nazwisk personelu ani linku.
 - **AC6 (Konfiguracja):** Kierownik placówki włącza i wyłącza powiadomienia, ustawia opóźnienie i dodaje do 5 numerów z etykietą. Każdy numer potwierdza kodem SMS, a SMS testowy wysyła na żądanie. Numery widzi wyłącznie kierownik placówki, po zapisie zamaskowane. Usunięcie numeru kasuje go z bazy.
 - **AC7 (Audyt):** Zmiany konfiguracji i każda wysyłka trafiają do `audit_logs` z identyfikatorem odbiorcy, bez numeru telefonu.
-- **AC8 (Kanały zapasowe):** Kierownik placówki dostaje równolegle powiadomienie w aplikacji. Gdy SMS się nie powiedzie, dostaje e-mail.
+- **AC8 (Kanały zapasowe):** Kierownik placówki dostaje równolegle powiadomienie w aplikacji (A8). Gdy SMS do co najmniej jednego numeru nie powiedzie się mimo ponowień, kierownik dostaje jeden e-mail na zmianę (A9), także gdy zawiedzie kilka SMS-ów.
 - **AC9 (Unieważnione urządzenie):** Zgłoszenie unieważnionego urządzenia w stacji wysyła kierownikowi placówki powiadomienie w aplikacji i e-mail.
 - **AC10 (Sprzęt, nie ludzie):** Alert nie wskazuje, kto miał urządzenie, i nie trafia do żadnych zestawień o pracownikach.
 - **AC11 (Dostawca):** Dostawca SMS działa w EOG, ma umowę powierzenia i jest na wykazie integratorów UKE.
@@ -1186,4 +1186,4 @@
 | 2026-11-20 | 2.25 | Dopisanie `SC-SUP-06` (wielomodułowość platformy sterowana flagami per placówka — 9 dużych modułów systemowych + 2 flagi delegacji dla `org_admin`, issue `#303`, Work Order `WO-SUP-FEATURE-FLAGS.md`) ze statusem 📝 PROPOZYCJA. |
 | 2026-11-20 | 2.26 | Doprecyzowanie `SC-SUP-06` (AC2, AC3) po review: wyłączna ścieżka zapisu `RPC_ONLY`, blokada faktycznej impersonacji na warstwie aplikacji i DB, kanoniczne mapowanie tras wieloflagowych (`REQUIRE_ALL_MATCHING`) oraz egzekwowanie w RLS i domenowych RPC. |
 | 2026-11-22 | 2.27 | Propozycja nagrania ogólnego (`SC-NUR-19`), przypisania fragmentów i wyjątków (`SC-NUR-18`) oraz zamknięcia zmiany (`SC-NUR-20`). Doprecyzowanie istniejących stories nagrań, przekazania i zadań. |
-| 2026-12-04 | 2.28 | Okno kontraktowe B1 (#355, decyzje Michała z 2026-12-04): rejestr urządzeń przenumerowany z `SC-ADM-24` na `SC-ADM-26` (D12); `SC-ADM-27` wskazuje `VOICE-DEVICE-CHECKIN`, `VOICE-DEVICE-RETURN-ALERT` i powiadomienia A6–A8; `SC-NUR-17` wskazuje `VOICE-DEVICE-SECURITY` i `VOICE-DEVICE-FIRMWARE-UPDATE`, a `AC11` mówi, że placówka nie wstrzymuje aktualizacji bezpieczeństwa. |
+| 2026-12-04 | 2.28 | Okno kontraktowe B1 (#355, decyzje Michała z 2026-12-04): rejestr urządzeń przenumerowany z `SC-ADM-24` na `SC-ADM-26` (D12); `SC-ADM-27` wskazuje `VOICE-DEVICE-CHECKIN`, `VOICE-DEVICE-RETURN-ALERT` i powiadomienia A6–A8; `SC-NUR-17` wskazuje `VOICE-DEVICE-SECURITY` i `VOICE-DEVICE-FIRMWARE-UPDATE`, a `AC11` mówi, że placówka nie wstrzymuje aktualizacji bezpieczeństwa. Po review #390: e-mail awaryjny `A9` przy nieudanym SMS-ie (`SC-ADM-27/AC8`). |

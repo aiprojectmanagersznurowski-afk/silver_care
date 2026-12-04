@@ -271,6 +271,29 @@ export const NOTIFICATIONS = [
     "note": "Alert o sprzęcie w panelu Kierownika placówki, również bez aktywnych odbiorców SMS. Gdy all_missing: komunikat o możliwej awarii stacji."
   },
   {
+    "id": "A9",
+    "domain": "ADMIN",
+    "trigger": "voice_device_alert_sms_failed",
+    "channels": [
+      "EMAIL"
+    ],
+    "recipient": "ORG_ADMIN",
+    "vars": [
+      "device_labels",
+      "shift_name",
+      "shift_end_time",
+      "all_missing",
+      "failed_recipient_count"
+    ],
+    "containsPersonalData": false,
+    "templateKey": "admin.device_alert_sms_failed",
+    "req": [
+      "VOICE-DEVICE-RETURN-ALERT"
+    ],
+    "status": "PLANNED",
+    "note": "Wyzwalacz: SMS A6 do co najmniej jednego odbiorcy wyczerpał QUEUE_POLICY.maxAttempts. Jeden e-mail na zmianę i profil Kierownika placówki (idempotencyKeyShiftProfile), także gdy zawiedzie kilka SMS-ów. Liczba odbiorców bez numerów i etykiet, bez linku."
+  },
+  {
     "id": "A3",
     "domain": "ADMIN",
     "trigger": "ingest_rejected_repeatedly",

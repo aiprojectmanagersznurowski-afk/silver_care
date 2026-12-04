@@ -41,7 +41,7 @@ Dane są zbierane i dostępne personelowi. Zakaz dotyczy prezentacji bliskim, ni
 | REJOIN | edge_function | draft + resident_id | daily_reports (draft) |
 | APPROVE | nurse | draft | daily_reports (published) |
 
-## Powiadomienia (15)
+## Powiadomienia (16)
 
 | ID | Wyzwalacz | Odbiorca | Kanały |
 |---|---|---|---|
@@ -58,6 +58,7 @@ Dane są zbierane i dostępne personelowi. Zakaz dotyczy prezentacji bliskim, ni
 | A6 | `voice_device_not_returned` | DEVICE_ALERT_RECIPIENT | SMS |
 | A7 | `voice_device_revoked_seen` | ORG_ADMIN | IN_APP, EMAIL |
 | A8 | `voice_device_not_returned` | ORG_ADMIN | IN_APP |
+| A9 | `voice_device_alert_sms_failed` | ORG_ADMIN | EMAIL |
 | A3 | `ingest_rejected_repeatedly` | ORG_ADMIN | EMAIL |
 | X1 | `access_denied_threshold` | SUPER_ADMIN | EMAIL |
 
