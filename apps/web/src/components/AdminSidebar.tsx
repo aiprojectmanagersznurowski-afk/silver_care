@@ -5,6 +5,7 @@ import {
   BarChart3,
   CalendarClock,
   CalendarDays,
+  ClipboardList,
   LayoutDashboard,
   Mail,
   MessageSquare,
@@ -53,8 +54,10 @@ function facilityGroup(isImpersonating: boolean, unansweredCount = 0): SidebarNa
     items: [
       { href: '/admin', label: 'Pulpit placówki', icon: LayoutDashboard, exact: true },
       { href: '/admin/facility', label: 'Struktura placówki', icon: FacilityIcon },
-      // Konfiguracja zmian tylko dla kierownika placówki — administrator platformy w podglądzie jej nie ma (kontrakt)
-      ...(isImpersonating ? [] : [{ href: '/admin/shifts', label: 'Zmiany i grafik', icon: CalendarClock }]),
+      ...(isImpersonating ? [] : [
+        { href: '/admin/shifts', label: 'Zmiany i grafik', icon: CalendarClock, exact: true },
+        { href: '/admin/shifts/tasks', label: 'Zadania zmiany', icon: ClipboardList },
+      ]),
       { href: '/admin/residents', label: 'Podopieczni', icon: Users },
       { href: '/admin/staff', label: 'Personel', icon: UserPlus },
       { href: '/admin/invitations', label: 'Zaproszenia', icon: Mail },

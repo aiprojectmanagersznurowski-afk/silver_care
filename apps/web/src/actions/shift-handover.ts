@@ -45,5 +45,6 @@ export async function approveShiftHandoverAction(input: ApprovalInput) {
     return { error: 'Nie udało się zatwierdzić przekazania.' }
   }
   revalidatePath('/staff/shift-tasks')
+  revalidatePath('/admin/shifts/tasks')
   return { success: true }
 }
