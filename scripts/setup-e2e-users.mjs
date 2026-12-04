@@ -15,6 +15,7 @@ import { fileURLToPath } from 'url';
 import { createRequire } from 'module';
 import postgres from 'postgres';
 import { buildExistingUserUpdate, buildNewUserCreate, buildTestUsers } from './lib/e2e-user-attributes.mjs';
+import { assertSyntheticTarget } from '../tools/lib/synthetic-target.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
@@ -30,6 +31,14 @@ const dbUrl = process.env.DATABASE_URL;
 
 if (!supabaseUrl || !serviceKey || !dbUrl) {
   console.error('Brak wymaganych zmiennych SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY lub DATABASE_URL.');
+  process.exit(1);
+}
+
+// SEC-DEV-TARGET-GUARD (#375): konta testowe wyłącznie w lokalnym Supabase, sprawdzane przed połączeniem.
+try {
+  assertSyntheticTarget({ apiUrl: supabaseUrl, dbUrl });
+} catch (err) {
+  console.error(err.message);
   process.exit(1);
 }
 
