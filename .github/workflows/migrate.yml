@@ -3,6 +3,8 @@ name: Migrate Supabase
 # Migracje na zdalne bazy wyłącznie przez CI (nigdy z laptopa).
 # Staging wywołuje Silver Care CI po publikacji kandydata. Push na main uruchamia produkcję.
 # (środowisko "production" wymaga zatwierdzenia przez Required reviewers).
+# Integracja Supabase–GitHub ma wyłączone "Deploy to production" w obu projektach (#382):
+# inaczej migracje wchodzą zaraz po scaleniu, bez zatwierdzenia, a ten workflow widzi "Remote database is up to date".
 #
 # Uruchomienie ręczne (workflow_dispatch) służy do diagnozy i naprawy historii migracji (#275):
 #   dry_run         — db push tylko pokazuje, co by zastosował (domyślnie włączone);
