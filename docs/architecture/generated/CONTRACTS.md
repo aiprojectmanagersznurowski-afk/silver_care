@@ -93,7 +93,7 @@ Krój: `-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-
 
 Bazowy rozmiar 14px · minimalny kontrast 4.5:1 · cel dotykowy 38px
 
-## Wymagania (76)
+## Wymagania (77)
 
 | ID | Domena | Ryzyko | Treść |
 |---|---|---|---|
@@ -169,6 +169,7 @@ Bazowy rozmiar 14px · minimalny kontrast 4.5:1 · cel dotykowy 38px
 | SEC-403-LOGGING | security | HIGH | Odmowy dostępu są rejestrowane i alarmują przy serii prób. |
 | SEC-PESEL-HASH | security | HIGH | PESEL przechowywany wyłącznie jako hash z solą. |
 | SEC-RETENTION | security | MEDIUM | System ma zautomatyzowaną politykę retencji danych archiwalnych. |
+| SEC-AI-CI-SECRETS | security | HIGH | CI wykrywa sekrety w zmianach kodu, a bramka weryfikacji działa wyłącznie na stałych wartościach testowych, bez dostępu do sekretów repozytorium. |
 | INFRA-PITR | infra | MEDIUM | Baza produkcyjna ma odtwarzanie do punktu w czasie i rozszerzenie pgAudit. |
 | INFRA-EU-REGION | infra | HIGH | Dane nie opuszczają Europejskiego Obszaru Gospodarczego, poza jawnie udokumentowanymi wyjątkami. |
 | INFRA-GROQ-TRANSCRIPTION | infra | HIGH | Transkrypcja surowego audio odbywa się przez Groq (USA, transfer na bazie SCC) wyłącznie na etapie TRANSCRIBE, przed redakcją danych medycznych. |
