@@ -7,6 +7,7 @@ import { validateOrganizationUpdate } from '@/lib/org-helpers'
 import { sendAdminInviteEmail, executeAdminAssignment } from '@/lib/org-admin-invite'
 import { findUserByEmail, evaluateAdminAssignment } from '@/lib/admin-assign-safety'
 import { getAppRole } from '@/lib/auth/app-role'
+import { errorCodeForLog } from '@/lib/log-safe'
 
 export async function createOrganizationAction(formData: FormData) {
   const orgName = (formData.get('orgName') as string)?.trim()
@@ -50,7 +51,7 @@ export async function createOrganizationAction(formData: FormData) {
     })
 
     if (rpcErr) {
-      console.error('Błąd provisioningu placówki:', rpcErr)
+      console.error('[ORG_PROVISION] rpc_failed', errorCodeForLog(rpcErr))
       return { error: 'Błąd tworzenia placówki: ' + rpcErr.message }
     }
 
@@ -67,7 +68,7 @@ export async function createOrganizationAction(formData: FormData) {
       emailSent: inviteResult.emailSent
     }
   } catch (err: unknown) {
-    console.error('Nieoczekiwany błąd serwera:', err)
+    console.error('[ORG_PROVISION] unexpected', errorCodeForLog(err))
     return { error: err instanceof Error ? err.message : 'Wystąpił błąd serwera.' }
   }
 }
@@ -103,7 +104,7 @@ export async function resendAdminInviteAction(formData: FormData) {
       emailSent: inviteResult.emailSent
     }
   } catch (err: unknown) {
-    console.error('Błąd ponownej wysyłki zaproszenia:', err)
+    console.error('[ORG_ADMIN_INVITE_RESEND] unexpected', errorCodeForLog(err))
     return { error: err instanceof Error ? err.message : 'Wystąpił błąd serwera.' }
   }
 }
@@ -171,7 +172,7 @@ export async function addAdminToOrganizationAction(formData: FormData) {
       emailSent: result.emailSent
     }
   } catch (err: unknown) {
-    console.error('Błąd dodawania administratora do placówki:', err)
+    console.error('[ORG_ADMIN_ASSIGN] unexpected', errorCodeForLog(err))
     return { error: err instanceof Error ? err.message : 'Wystąpił błąd serwera.' }
   }
 }
@@ -217,7 +218,7 @@ export async function updateOrganizationAction(formData: FormData) {
       .single()
 
     if (updateErr) {
-      console.error('Błąd aktualizacji placówki:', updateErr)
+      console.error('[ORG_UPDATE] update_failed', errorCodeForLog(updateErr))
       return { error: 'Błąd aktualizacji placówki: ' + updateErr.message }
     }
 
@@ -240,7 +241,7 @@ export async function updateOrganizationAction(formData: FormData) {
       organization: updatedOrg
     }
   } catch (err: unknown) {
-    console.error('Nieoczekiwany błąd serwera podczas aktualizacji placówki:', err)
+    console.error('[ORG_UPDATE] unexpected', errorCodeForLog(err))
     return { error: err instanceof Error ? err.message : 'Wystąpił błąd serwera.' }
   }
 }

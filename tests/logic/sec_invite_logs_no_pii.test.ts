@@ -23,7 +23,8 @@ vi.mock('@/lib/supabase/admin', () => ({
 }))
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
 
-const { sendAdminInviteEmail, errorCodeForLog } = await import('../../apps/web/src/lib/org-admin-invite')
+const { sendAdminInviteEmail } = await import('../../apps/web/src/lib/org-admin-invite')
+const { errorCodeForLog } = await import('../../apps/web/src/lib/log-safe')
 const { sendFamilyInviteEmail } = await import('../../apps/web/src/lib/family-invite-helpers')
 
 const consoleSpies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) =>
