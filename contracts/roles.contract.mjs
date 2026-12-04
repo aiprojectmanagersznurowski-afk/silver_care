@@ -59,6 +59,7 @@ export const RESOURCES = [
   'resident_events', 'resident_packages',
   'shift_definitions', 'shift_roster', 'shift_tasks', 'shift_plan_approvals', 'shift_handover_versions',
   'voice_devices', 'voice_device_assignments', 'voice_captures', 'voice_segments', 'voice_assignment_queue', 'voice_retention_settings',
+  'voice_device_presence', 'device_alert_recipients', 'device_alert_settings', 'device_firmware_releases',
   'organization_feature_flags',
   'voice_sanitized_events', 'organization_report_configs', 'operational_reports',
   'voice_segment_proposals', 'family_voice_report_provenance', 'operational_report_jobs', 'voice_storage_deletions',
@@ -112,13 +113,20 @@ export const MATRIX = [
   { resource: 'shift_plan_approvals',    read: ['org_admin:own', 'nurse:own'],              create: ['org_admin:own', 'nurse:shift_lead'], update: [], delete: [] },
   { resource: 'shift_handover_versions', read: ['org_admin:own', 'nurse:shift_lead'],       create: ['org_admin:own', 'nurse:shift_lead'], update: [], delete: [] },
 
-  // Kanał urządzeń Zero-UI (ADR-022, SC-ADM-24, SC-NUR-18). Bliscy bez dostępu. Nic nie jest usuwane:
+  // Kanał urządzeń Zero-UI (ADR-022, SC-ADM-26, SC-NUR-18). Bliscy bez dostępu. Nic nie jest usuwane:
   // urządzenie unieważnia się przez revoked_at, wpis wydania zamyka przez ended_at (ewidencja sprzętu,
   // nie autorstwo — od 2026-11-19 autora ustala przedstawienie w sesji).
   // Kolejka „Do przypisania” to jedyne miejsce, w którym kierownicy czytają cudze nagranie, i tylko do czasu decyzji.
   // voice_draft_notes zostaje prywatne dla autora (decyzja Michała z 2026-11-17).
   { resource: 'voice_devices',           read: ['org_admin:own', 'nurse:own'],              create: ['org_admin'],    update: ['org_admin:own'],          delete: [] },
   { resource: 'voice_device_assignments', read: ['org_admin:own', 'nurse:own'],             create: ['org_admin:own', 'nurse:shift_lead'], update: ['org_admin:own', 'nurse:shift_lead'], delete: [] },
+  // B1 (#355, SC-ADM-27): obecność w stacji, alert SMS i wydania firmware'u. Bliscy i nurse nie widzą numerów,
+  // wydań ani obecności urządzeń (alert nie wskazuje osób, ALERT-11). Obecność zapisuje tylko trasa urządzenia (service_role).
+  // Numer odbiorcy usuwa Kierownik placówki od razu na prośbę pracownika; wydanie firmware'u się wstrzymuje, nie usuwa.
+  { resource: 'voice_device_presence',    read: ['org_admin:own'], create: [],                update: [],                delete: [] },
+  { resource: 'device_alert_recipients',  read: ['org_admin:own'], create: ['org_admin:own'], update: ['org_admin:own'], delete: ['org_admin:own'] },
+  { resource: 'device_alert_settings',    read: ['org_admin:own'], create: ['org_admin:own'], update: ['org_admin:own'], delete: [] },
+  { resource: 'device_firmware_releases', read: ['super_admin'],   create: ['super_admin'],   update: ['super_admin'],   delete: [] },
   // Surowy materiał jest dostępny przez niezależne, kontrolowane ścieżki autora i kierownika.
   { resource: 'voice_captures',          read: [], create: [], update: [], delete: [] },
   { resource: 'voice_segments',          read: [], create: [], update: [], delete: [] },
