@@ -14,8 +14,7 @@ const FILE = 'apps/web/src/app/api/example/route.ts'
 const RULE = 'adr008-error-object-logging'
 
 const DEBT_2026_12_04 = [
-  'actions/impersonation.ts', 'actions/resident-lifecycle.ts',
-  'actions/system-status.ts',
+  
   'app/(admin)/admin/facility/FacilityManagementScreen.tsx',
   'app/(admin)/admin/organizations/page.tsx', 
   'app/(admin)/error.tsx', 'app/(family)/error.tsx', 'app/(staff)/error.tsx',
