@@ -41,7 +41,7 @@ Dane są zbierane i dostępne personelowi. Zakaz dotyczy prezentacji bliskim, ni
 | REJOIN | edge_function | draft + resident_id | daily_reports (draft) |
 | APPROVE | nurse | draft | daily_reports (published) |
 
-## Powiadomienia (12)
+## Powiadomienia (16)
 
 | ID | Wyzwalacz | Odbiorca | Kanały |
 |---|---|---|---|
@@ -55,6 +55,10 @@ Dane są zbierane i dostępne personelowi. Zakaz dotyczy prezentacji bliskim, ni
 | A2 | `consent_expiring` | ORG_ADMIN | EMAIL |
 | A4 | `capacity_limit_exceeded` | ORG_ADMIN | IN_APP, EMAIL |
 | A5 | `capacity_limit_exceeded` | SUPER_ADMIN | IN_APP, EMAIL |
+| A6 | `voice_device_not_returned` | DEVICE_ALERT_RECIPIENT | SMS |
+| A7 | `voice_device_revoked_seen` | ORG_ADMIN | IN_APP, EMAIL |
+| A8 | `voice_device_not_returned` | ORG_ADMIN | IN_APP |
+| A9 | `voice_device_alert_sms_failed` | ORG_ADMIN | EMAIL |
 | A3 | `ingest_rejected_repeatedly` | ORG_ADMIN | EMAIL |
 | X1 | `access_denied_threshold` | SUPER_ADMIN | EMAIL |
 
@@ -89,7 +93,7 @@ Krój: `-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-
 
 Bazowy rozmiar 14px · minimalny kontrast 4.5:1 · cel dotykowy 38px
 
-## Wymagania (73)
+## Wymagania (77)
 
 | ID | Domena | Ryzyko | Treść |
 |---|---|---|---|
@@ -139,6 +143,10 @@ Bazowy rozmiar 14px · minimalny kontrast 4.5:1 · cel dotykowy 38px
 | VOICE-DEVICE-INGEST | voice | HIGH | Urządzenie z ekranem tylko ze stanem (bez treści nagrań i nazwisk) przekazuje nagrania przez uwierzytelniony, idempotentny protokół z potwierdzeniem odbioru i czasem serwera. |
 | VOICE-RESIDENT-ASSIGN | voice | HIGH | Serwer przypisuje zakres fragmentu nagrania, a kierownik rozstrzyga wyjątki, koryguje autora i czas oraz dzieli materiał mieszany. |
 | VOICE-DEVICE-REGISTRY | voice | MEDIUM | Kierownik placówki prowadzi rejestr urządzeń placówki. Urządzenia są wspólne: przedstawienie określa deklarowanego autora sesji, a wpis wydania jest opcjonalną ewidencją sprzętu. |
+| VOICE-DEVICE-SECURITY | voice | HIGH | Urządzenie z prawdziwymi danymi działa w profilu zabezpieczeń z DEVICE_SECURITY: Secure Boot V2, szyfrowanie flash i NVS, Secure Download, bez poleceń serwisowych. |
+| VOICE-DEVICE-CHECKIN | voice | MEDIUM | Urządzenie w stacji zgłasza obecność (CHECKIN) i opcjonalnie wyjęcie ze stacji (CHECKOUT). Serwer liczy urządzenia w stacji wyłącznie ze zgłoszeń, bez danych osobowych. |
+| VOICE-DEVICE-RETURN-ALERT | voice | HIGH | Gdy aktywne urządzenie nie wróciło do stacji po zmianie, alert z etykietami urządzeń trafia SMS-em na wskazane numery (A6) i w aplikacji do Kierownika placówki (A8). Treść alertu nie zawiera danych osobowych ani linku. |
+| VOICE-DEVICE-FIRMWARE-UPDATE | voice | HIGH | Firmware aktualizuje się przez Wi-Fi w stacji obrazem podpisanym offline, z pierścieniami wdrożenia i cofnięciem po nieudanym starcie. Placówka nie może wstrzymać aktualizacji bezpieczeństwa (CRA, decyzja Michała z 2026-12-04). |
 | REPORT-APPROVAL | reports | HIGH | Raport trafia do bliskich dopiero po zatwierdzeniu przez personel. |
 | REPORT-AI-FEEDBACK | reports | MEDIUM | Personel może zgłosić błąd w raporcie wygenerowanym przez AI. |
 | VOICE-DOCK-REPORTS | reports | HIGH | Potok głosowy w module module_voice_and_reports zapisuje po etapie ASSIGN i REDACT niemutowalne, zanonimizowane zdarzenia (voice_sanitized_events) i kieruje je do konfigurowalnych per placówka kategorii raportów operacyjnych (organization_report_configs, operational_reports) bez ujawniania strumienia MEDICAL ani dopuszczania ról bliskich. |

@@ -105,6 +105,10 @@ export const RESOURCES = [
   "voice_segments",
   "voice_assignment_queue",
   "voice_retention_settings",
+  "voice_device_presence",
+  "device_alert_recipients",
+  "device_alert_settings",
+  "device_firmware_releases",
   "organization_feature_flags",
   "voice_sanitized_events",
   "organization_report_configs",
@@ -489,6 +493,56 @@ export const MATRIX = [
     "update": [
       "org_admin:own",
       "nurse:shift_lead"
+    ],
+    "delete": []
+  },
+  {
+    "resource": "voice_device_presence",
+    "read": [
+      "org_admin:own"
+    ],
+    "create": [],
+    "update": [],
+    "delete": []
+  },
+  {
+    "resource": "device_alert_recipients",
+    "read": [
+      "org_admin:own"
+    ],
+    "create": [
+      "org_admin:own"
+    ],
+    "update": [
+      "org_admin:own"
+    ],
+    "delete": [
+      "org_admin:own"
+    ]
+  },
+  {
+    "resource": "device_alert_settings",
+    "read": [
+      "org_admin:own"
+    ],
+    "create": [
+      "org_admin:own"
+    ],
+    "update": [
+      "org_admin:own"
+    ],
+    "delete": []
+  },
+  {
+    "resource": "device_firmware_releases",
+    "read": [
+      "super_admin"
+    ],
+    "create": [
+      "super_admin"
+    ],
+    "update": [
+      "super_admin"
     ],
     "delete": []
   },
