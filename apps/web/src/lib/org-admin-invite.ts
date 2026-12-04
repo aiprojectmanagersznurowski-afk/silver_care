@@ -1,16 +1,6 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { renderAdminInviteEmail } from '@/lib/notification-templates'
-
-/**
- * SEC-NO-PII-LOGS: do logu trafia wyłącznie nazwa, kod i status błędu.
- * `message` i treść odpowiedzi dostawcy mogą zawierać adres odbiorcy albo link zaproszenia.
- */
-export function errorCodeForLog(err: unknown): string {
-  if (!err || typeof err !== 'object') return 'unknown'
-  const { name, code, status } = err as { name?: unknown; code?: unknown; status?: unknown }
-  const parts = [name, code, status].filter((v) => typeof v === 'string' || typeof v === 'number')
-  return parts.join(' ') || 'unknown'
-}
+import { errorCodeForLog } from '@/lib/log-safe'
 
 export async function sendAdminInviteEmail(
   adminEmail: string,

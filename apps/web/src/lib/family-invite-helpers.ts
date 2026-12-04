@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { renderFamilyInviteEmail } from '@/lib/notification-templates'
-import { errorCodeForLog } from '@/lib/org-admin-invite'
+import { errorCodeForLog } from '@/lib/log-safe'
 
 export async function getAuthUserFromRequest(request: Request) {
   const authHeader = request.headers.get('authorization')
