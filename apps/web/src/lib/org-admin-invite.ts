@@ -1,15 +1,35 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { renderAdminInviteEmail } from '@/lib/notification-templates'
 
+// Rozpoznane nazwy błędów (Supabase Auth, fetch) i kody (Supabase Auth ErrorCode dla zaproszeń, sieć Node/undici).
+const KNOWN_ERROR_NAMES = new Set([
+  'Error', 'TypeError', 'AbortError', 'TimeoutError',
+  'AuthApiError', 'AuthRetryableFetchError', 'AuthUnknownError', 'AuthWeakPasswordError',
+  'AuthInvalidCredentialsError', 'AuthSessionMissingError',
+])
+const KNOWN_ERROR_CODES = new Set([
+  'unexpected_failure', 'validation_failed', 'bad_json', 'bad_jwt', 'not_admin', 'no_authorization', 'conflict',
+  'email_exists', 'user_already_exists', 'user_not_found', 'user_banned', 'signup_disabled', 'email_provider_disabled',
+  'email_address_invalid', 'email_address_not_authorized', 'over_request_rate_limit', 'over_email_send_rate_limit',
+  'request_timeout', 'hook_timeout', 'hook_timeout_after_retry',
+  'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN', 'ABORT_ERR', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET',
+])
+
 /**
- * SEC-NO-PII-LOGS: do logu trafia wyłącznie nazwa, kod i status błędu.
- * `message` i treść odpowiedzi dostawcy mogą zawierać adres odbiorcy albo link zaproszenia.
+ * SEC-NO-PII-LOGS: do logu trafia wyłącznie rozpoznana nazwa, rozpoznany kod i liczbowy status HTTP błędu.
+ * `message`, treść odpowiedzi dostawcy i dowolny tekst w polach metadanych mogą zawierać adres odbiorcy,
+ * link albo token zaproszenia, więc każde pole spoza listy zamienia się w `unknown`.
  */
 export function errorCodeForLog(err: unknown): string {
   if (!err || typeof err !== 'object') return 'unknown'
   const { name, code, status } = err as { name?: unknown; code?: unknown; status?: unknown }
-  const parts = [name, code, status].filter((v) => typeof v === 'string' || typeof v === 'number')
-  return parts.join(' ') || 'unknown'
+  const parts: string[] = []
+  if (name !== undefined) parts.push(typeof name === 'string' && KNOWN_ERROR_NAMES.has(name) ? name : 'unknown')
+  if (code !== undefined) parts.push(typeof code === 'string' && KNOWN_ERROR_CODES.has(code) ? code : 'unknown')
+  if (status !== undefined) {
+    parts.push(typeof status === 'number' && Number.isInteger(status) && status >= 100 && status <= 599 ? String(status) : 'unknown')
+  }
+  return [...new Set(parts)].join(' ') || 'unknown'
 }
 
 export async function sendAdminInviteEmail(
