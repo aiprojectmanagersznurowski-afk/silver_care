@@ -112,6 +112,18 @@ else
   ok "jedna weryfikacja tożsamości na stronę paneli (getCurrentUser, perf-single-auth)"
 fi
 
+# ADR-008 / SEC-NO-PII-LOGS (#385): reguły logów działają też w CI, nie tylko w pre-commicie i hookach agentów
+# (git commit --no-verify je omija). Zastane pliki są w allowIn reguły i ta lista może tylko maleć.
+for LOG_RULE in adr008-pii-logging adr008-error-object-logging; do
+  LOG_VIOLATIONS=$(scan_rule "$LOG_RULE")
+  if [ -n "$LOG_VIOLATIONS" ]; then
+    printf "%s\n" "$LOG_VIOLATIONS"
+    bad "dane osobowe albo cały obiekt błędu w logu [$LOG_RULE] w apps/web/src/ (ADR-008)"
+  else
+    ok "logi bez danych osobowych i obiektów błędów [$LOG_RULE]"
+  fi
+done
+
 step "7/10 Limit rozmiaru plików aplikacyjnych (max 250 LOC)"
 LOC_VIOLATIONS=$(find apps/web/src -type f \( -name "*.ts" -o -name "*.tsx" \) \
   ! -path "apps/web/src/types/database.types.ts" \
