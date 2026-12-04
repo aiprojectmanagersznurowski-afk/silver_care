@@ -14,9 +14,9 @@ const FILE = 'apps/web/src/app/api/example/route.ts'
 const RULE = 'adr008-error-object-logging'
 
 const DEBT_2026_12_04 = [
-  'actions/iam.ts', 'actions/impersonation.ts', 'actions/resident-lifecycle.ts',
+  'actions/impersonation.ts', 'actions/resident-lifecycle.ts',
   'actions/staff-management.ts', 'actions/system-status.ts',
-  'app/(admin)/admin/facility/FacilityManagementScreen.tsx', 'app/(admin)/admin/iam/page.tsx',
+  'app/(admin)/admin/facility/FacilityManagementScreen.tsx',
   'app/(admin)/admin/organizations/page.tsx', 'app/(admin)/admin/staff/page.tsx',
   'app/(admin)/error.tsx', 'app/(family)/error.tsx', 'app/(staff)/error.tsx',
   'app/api/admin/messages/route.ts', 'app/api/facility/beds/assign/route.ts', 'app/api/facility/beds/deactivate/route.ts',
@@ -28,7 +28,7 @@ const DEBT_2026_12_04 = [
   'components/MediaUploader.tsx', 'components/PwaRegister.tsx', 'components/ResidentZsnCheckbox.tsx',
   'components/facility/AssignBedDialog.tsx', 'components/facility/BedList.tsx',
   'hooks/useAgenda.ts', 'hooks/useLatestReport.ts',
-  'lib/api-errors.ts', 'lib/iam-actions-helpers.ts', 'lib/staff-management-helpers.ts',
+  'lib/api-errors.ts', 'lib/staff-management-helpers.ts',
 ].map((path) => `apps/web/src/${path}`)
 
 const ALWAYS_ALLOWED = ['/tests/', '.test.', 'docs/', 'e2e/']
