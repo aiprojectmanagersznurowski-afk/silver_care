@@ -628,3 +628,72 @@ export const PLATFORM_AI_CONFIG = {
   "status": "STABLE"
 } as const;
 
+export const AI_EGRESS = {
+  "dataModeEnv": "VOICE_DATA_MODE",
+  "dataModes": [
+    "real",
+    "synthetic"
+  ],
+  "llmStages": [
+    "CLASSIFY",
+    "GENERATE",
+    "HANDOVER_STRUCTURE",
+    "TASK_PROPOSE"
+  ],
+  "endpoints": [
+    {
+      "id": "MISTRAL_CHAT",
+      "provider": "MISTRAL",
+      "url": "https://api.mistral.ai/v1/chat/completions",
+      "stages": [
+        "CLASSIFY",
+        "GENERATE",
+        "HANDOVER_STRUCTURE",
+        "TASK_PROPOSE"
+      ],
+      "dataModes": [
+        "real",
+        "synthetic"
+      ]
+    },
+    {
+      "id": "GROQ_CHAT",
+      "provider": "GROQ",
+      "url": "https://api.groq.com/openai/v1/chat/completions",
+      "stages": [
+        "CLASSIFY",
+        "GENERATE",
+        "HANDOVER_STRUCTURE",
+        "TASK_PROPOSE"
+      ],
+      "dataModes": [
+        "real",
+        "synthetic"
+      ],
+      "approval": "Michal, 2026-12-04 (#377); scalenie po TIA #348 i ADR-024"
+    },
+    {
+      "id": "GROQ_STT",
+      "provider": "GROQ",
+      "url": "https://api.groq.com/openai/v1/audio/transcriptions",
+      "stages": [
+        "TRANSCRIBE"
+      ],
+      "dataModes": [
+        "real",
+        "synthetic"
+      ]
+    }
+  ],
+  "localMock": {
+    "hosts": [
+      "localhost",
+      "127.0.0.1"
+    ],
+    "dataModes": [
+      "synthetic"
+    ]
+  },
+  "status": "PROPOSED"
+} as const;
+
