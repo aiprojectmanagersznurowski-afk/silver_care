@@ -26,7 +26,7 @@ describe('Dostawcy głosu w pilotażu z danymi rzeczywistymi', () => {
   beforeEach(() => {
     fetchSpy.mockReset()
     vi.stubGlobal('fetch', fetchSpy)
-    vi.stubEnv('VOICE_REAL_DATA_PILOT', 'true')
+    vi.stubEnv('VOICE_DATA_MODE', 'real')
     vi.stubEnv('ALLOW_DEMO_GROQ_FALLBACK', 'true')
     vi.stubEnv('GROQ_API_KEY', 'synthetic-groq-key')
     vi.stubEnv('EU_LLM_API_KEY', undefined)
@@ -50,6 +50,24 @@ describe('Dostawcy głosu w pilotażu z danymi rzeczywistymi', () => {
     const response = await transcribe(request)
 
     expect(response.status).toBe(503)
+    expect(request.bodyUsed).toBe(false)
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('bez VOICE_DATA_MODE starsza transkrypcja odmawia przed odczytem audio @REQ: SEC-AI-LLM-EGRESS', async () => {
+    vi.stubEnv('VOICE_DATA_MODE', undefined)
+    // Pełna konfiguracja STT: jedyną przyczyną odmowy może być brak trybu danych.
+    vi.stubEnv('VOICE_PRIVATE_STT_URL', 'https://stt.example.test/v1/private/stt')
+    vi.stubEnv('VOICE_PRIVATE_STT_TOKEN', 'synthetic-token')
+    mockStaffSession()
+    const form = new FormData()
+    form.set('file', new Blob(['synthetic-audio'], { type: 'audio/webm' }), 'fixture.webm')
+    const request = new Request('http://localhost/api/voice/transcribe', { method: 'POST', body: form })
+
+    const response = await transcribe(request)
+
+    expect(response.status).toBe(503)
+    expect(await response.json()).toEqual({ error: expect.stringContaining('VOICE_DATA_MODE') })
     expect(request.bodyUsed).toBe(false)
     expect(fetchSpy).not.toHaveBeenCalled()
   })

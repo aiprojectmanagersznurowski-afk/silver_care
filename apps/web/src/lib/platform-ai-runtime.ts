@@ -7,6 +7,7 @@ import {
   type SpeechConfiguration,
 } from '@/lib/voice-private-speech'
 import { getPlatformAiConfig, type PlatformAiConfigInput } from '@/lib/platform-ai-config'
+import { aiEgressUrl, assertAiEgress, readVoiceDataMode } from '@/lib/ai-egress'
 
 function extensionFromMime(mimeType: string): string {
   const lower = mimeType.toLowerCase()
@@ -25,6 +26,9 @@ function isTransientSttFailure(err: unknown): boolean {
 }
 
 async function transcribeWithGroqSegments(audio: Blob, fetcher: typeof fetch = fetch): Promise<PrivateSpeechSegment[]> {
+  // SEC-AI-LLM-EGRESS: tryb danych i adres z listy, zanim powstanie żądanie.
+  const groqSttUrl = aiEgressUrl('GROQ_STT')
+  assertAiEgress('TRANSCRIBE', groqSttUrl, readVoiceDataMode())
   const apiKey = process.env.GROQ_API_KEY
   if (!apiKey) throw new Error('VOICE_STT_CONFIGURATION')
   if (!audio || audio.size === 0) throw new Error('VOICE_STT_RESPONSE_INVALID')
@@ -35,7 +39,7 @@ async function transcribeWithGroqSegments(audio: Blob, fetcher: typeof fetch = f
   formData.append('language', 'pl')
   formData.append('response_format', 'verbose_json')
 
-  const response = await fetcher('https://api.groq.com/openai/v1/audio/transcriptions', {
+  const response = await fetcher(groqSttUrl, {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}` },
     body: formData,

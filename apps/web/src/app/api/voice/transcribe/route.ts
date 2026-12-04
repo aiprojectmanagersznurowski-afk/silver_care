@@ -6,7 +6,7 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getAppOrganizationId, getAppRole } from '@/lib/auth/app-role'
-import { isVoiceRealDataPilot } from '@/lib/eu-llm-client'
+import { readVoiceDataMode } from '@/lib/ai-egress'
 import { getPlatformAiConfig } from '@/lib/platform-ai-config'
 import { transcribeSpeechWithRouting } from '@/lib/platform-ai-runtime'
 import { checkRateLimit } from '@/lib/rate-limiter'
@@ -48,7 +48,16 @@ export async function POST(req: Request) {
     const featureDenied = await assertOrgFeatureForApi(supabase, user, '/api/voice/transcribe')
     if (featureDenied) return featureDenied
 
-    if (isVoiceRealDataPilot()) {
+    let dataMode: ReturnType<typeof readVoiceDataMode>
+    try {
+      dataMode = readVoiceDataMode()
+    } catch {
+      return NextResponse.json(
+        { error: 'Brak zatwierdzonego trybu danych (VOICE_DATA_MODE). Transkrypcja jest wyłączona.' },
+        { status: 503 },
+      )
+    }
+    if (dataMode === 'real') {
       return NextResponse.json(
         { error: 'Starsza transkrypcja jest wyłączona w trybie pilotażu.' },
         { status: 503 },

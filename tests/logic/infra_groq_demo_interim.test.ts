@@ -91,13 +91,13 @@ describe('Tryb demo Groq dla CLASSIFY/GENERATE (@REQ: INFRA-GROQ-DEMO-INTERIM)',
     }) as any
 
     await withEnv(
-      { EU_LLM_API_KEY: 'test_eu_key', EU_LLM_ENDPOINT: 'https://mistral.ai/v1/chat/completions', GROQ_API_KEY: 'test_groq_key', ALLOW_DEMO_GROQ_FALLBACK: 'true' },
+      { EU_LLM_API_KEY: 'test_eu_key', EU_LLM_ENDPOINT: 'https://api.mistral.ai/v1/chat/completions', GROQ_API_KEY: 'test_groq_key', ALLOW_DEMO_GROQ_FALLBACK: 'true' },
       async () => {
         const result = await callEuLlmCompletion([{ role: 'user', content: 'test' }])
         expect(result).toBe('Raport z EU')
       },
     )
-    expect(calls).toEqual(['https://mistral.ai/v1/chat/completions'])
+    expect(calls).toEqual(['https://api.mistral.ai/v1/chat/completions'])
   })
 
   it('AC4: nieprawidłowy EU_LLM_ENDPOINT nadal odrzucany, niezależnie od trybu demo @REQ: INFRA-GROQ-DEMO-INTERIM', async () => {

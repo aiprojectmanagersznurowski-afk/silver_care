@@ -5,8 +5,7 @@
  * Brak klucza lub endpoint spoza EOG kończy się odmową — bez zapasowego dostawcy.
  */
 
-import { existsSync, readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { aiEgressUrl, assertLlmEgress, readVoiceDataMode, type VoiceDataMode } from '@/lib/ai-egress'
 
 export interface EuLlmMessage {
   role: 'system' | 'user' | 'assistant'
@@ -50,7 +49,7 @@ export function resolveCanonicalEuLlmModelId(rawModel: string): CanonicalEuLlmMo
 
 export function getEuLlmConfig(): EuLlmConfig {
   // Domyślny dostawca europejski: Mistral AI (Francja / UE) lub dedykowany gateway EU
-  const endpoint = process.env.EU_LLM_ENDPOINT || 'https://api.mistral.ai/v1/chat/completions'
+  const endpoint = process.env.EU_LLM_ENDPOINT || aiEgressUrl('MISTRAL_CHAT')
   const apiKey = process.env.EU_LLM_API_KEY || process.env.MISTRAL_API_KEY || 'mock_eu_llm_key'
   const model = process.env.EU_LLM_MODEL || 'mistral-small-latest'
 
@@ -63,6 +62,10 @@ export function getEuLlmConfig(): EuLlmConfig {
 }
 
 /**
+ * @deprecated Nie decyduje o ruchu sieciowym (SEC-AI-LLM-EGRESS, ADR-024): o tym, dokąd wychodzi
+ * żądanie, decyduje wyłącznie dokładna lista AI_EGRESS (assertLlmEgress). Zostaje tylko dla
+ * starszych testów; do usunięcia razem z nimi.
+ *
  * Sprawdza nazwę hosta, nie cały adres: podciąg w ścieżce lub w parametrach
  * nie może uczynić endpointu „europejskim". Lokalny mock deweloperski jest dozwolony.
  */
@@ -85,46 +88,9 @@ export function isEuEndpoint(endpoint: string): boolean {
   )
 }
 
-function ensureEnvLoaded() {
-  if (typeof process === 'undefined' || !process.env) return
-  if (process.env.VITEST) return // nie nadpisuj w testach izolowanych vitest
-  if (process.env.ALLOW_DEMO_GROQ_FALLBACK === 'true' && process.env.GROQ_API_KEY) return
-
-  try {
-    const candidates = [
-      resolve(process.cwd(), '.env.local'),
-      resolve(process.cwd(), '../../.env.local'),
-      resolve(process.cwd(), '../.env.local'),
-    ]
-    for (const p of candidates) {
-      if (existsSync(p)) {
-        const content = readFileSync(p, 'utf8')
-        for (const line of content.split('\n')) {
-          const trimmed = line.trim()
-          if (trimmed && !trimmed.startsWith('#')) {
-            const idx = trimmed.indexOf('=')
-            if (idx > 0) {
-              const key = trimmed.slice(0, idx).trim()
-              let val = trimmed.slice(idx + 1).trim()
-              if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
-                val = val.slice(1, -1)
-              }
-              if (!process.env[key]) {
-                process.env[key] = val
-              }
-            }
-          }
-        }
-        break
-      }
-    }
-  } catch {
-    // ignoruj błędy odczytu plików
-  }
-}
-
+/** Tryb danych rzeczywistych: wyłącznie jawne VOICE_DATA_MODE=real. Brak trybu rzuca [AI-EGRESS-MODE]. */
 export function isVoiceRealDataPilot(): boolean {
-  return process.env.VOICE_REAL_DATA_PILOT === 'true'
+  return readVoiceDataMode() === 'real'
 }
 
 /**
@@ -136,25 +102,22 @@ export function isVoiceRealDataPilot(): boolean {
  * podpisania DPA (operacyjne, nie wymuszone tu technicznie — tak jak zerowa
  * retencja Groq dla TRANSCRIBE w ADR-009 jest przełącznikiem w panelu, nie kodem).
  */
-function getDemoGroqFallbackConfig(): EuLlmConfig | null {
-  ensureEnvLoaded()
-  if (isVoiceRealDataPilot() || process.env.ALLOW_DEMO_GROQ_FALLBACK !== 'true') return null
+function getDemoGroqFallbackConfig(mode: VoiceDataMode): EuLlmConfig | null {
+  if (mode === 'real' || process.env.ALLOW_DEMO_GROQ_FALLBACK !== 'true') return null
   const apiKey = process.env.GROQ_API_KEY
   if (!apiKey) return null
   const model = process.env.GROQ_LLM_MODEL || 'llama-3.3-70b-versatile'
   return {
-    endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+    endpoint: aiEgressUrl('GROQ_CHAT'),
     apiKey,
     model,
     region: 'US_DEMO_INTERIM',
   }
 }
 
-function assertValidLlmConfig(config: EuLlmConfig): void {
-  // Weryfikacja suwerenności danych EOG (zgodność z ADR-009) — przed jakimkolwiek żądaniem.
-  if (config.region === 'EU' && !isEuEndpoint(config.endpoint)) {
-    throw new Error('[EU-LLM-REGION] Endpoint modelu językowego nie znajduje się w EOG. Żądanie nie zostało wysłane.')
-  }
+function assertValidLlmConfig(config: EuLlmConfig, mode: VoiceDataMode): void {
+  // Dokładna lista adresów z kontraktu (SEC-AI-LLM-EGRESS) — przed jakimkolwiek żądaniem.
+  assertLlmEgress(config.endpoint, mode, config.region === 'EU' ? 'EU' : undefined)
   if (!config.apiKey || config.apiKey === 'mock_eu_llm_key') {
     throw new Error(
       '[EU-LLM-CONFIG] Brak skonfigurowanego klucza API europejskiego modelu LLM (EU_LLM_API_KEY lub MISTRAL_API_KEY). ' +
@@ -181,11 +144,12 @@ async function postChatCompletion(
 
 async function executeLlmCompletion(
   config: EuLlmConfig,
+  mode: VoiceDataMode,
   messages: EuLlmMessage[],
   temperature: number,
   maxTokens: number
 ): Promise<string> {
-  assertValidLlmConfig(config)
+  assertValidLlmConfig(config, mode)
   const requestMaxTokens = config.region === 'US_DEMO_INTERIM' ? Math.max(maxTokens, 1500) : maxTokens
   let response = await postChatCompletion(config, config.model, messages, temperature, requestMaxTokens)
 
@@ -218,11 +182,11 @@ export async function callEuLlmCompletionWithProvenance(
   temperature: number = 0.1,
   maxTokens: number = 600
 ): Promise<EuLlmCompletionWithProvenance> {
-  ensureEnvLoaded()
+  const mode = readVoiceDataMode()
   const euConfig = getEuLlmConfig()
-  assertValidLlmConfig(euConfig)
+  assertValidLlmConfig(euConfig, mode)
   const model = resolveCanonicalEuLlmModelId(euConfig.model)
-  const text = await executeLlmCompletion(euConfig, messages, temperature, maxTokens)
+  const text = await executeLlmCompletion(euConfig, mode, messages, temperature, maxTokens)
   return { text, model, region: 'EU' }
 }
 
@@ -231,12 +195,13 @@ export async function callEuLlmCompletion(
   temperature: number = 0.1,
   maxTokens: number = 600
 ): Promise<string> {
-  ensureEnvLoaded()
+  const mode = readVoiceDataMode()
   const euConfig = getEuLlmConfig()
+  assertLlmEgress(euConfig.endpoint, mode, 'EU')
   const hasEuKey = !!euConfig.apiKey && euConfig.apiKey !== 'mock_eu_llm_key'
   let config: EuLlmConfig = euConfig
-  if (!hasEuKey && isEuEndpoint(euConfig.endpoint)) {
-    const demo = getDemoGroqFallbackConfig()
+  if (!hasEuKey) {
+    const demo = getDemoGroqFallbackConfig(mode)
     if (demo) {
       config = demo
       console.warn(
@@ -245,5 +210,5 @@ export async function callEuLlmCompletion(
       )
     }
   }
-  return executeLlmCompletion(config, messages, temperature, maxTokens)
+  return executeLlmCompletion(config, mode, messages, temperature, maxTokens)
 }
