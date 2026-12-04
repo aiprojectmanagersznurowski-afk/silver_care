@@ -55,6 +55,30 @@ describe('Reguła adr008-pii-logging (@REQ: SEC-NO-PII-LOGS)', () => {
     }
   })
 
+  // Review #386 (Darek, 2026-12-04): analiza obejmuje argumenty całego wywołania, nie tekst do pierwszego „)”.
+  it('zagnieżdżone wywołanie przed danymi osobowymi nie ucina analizy @REQ: SEC-NO-PII-LOGS', () => {
+    for (const code of [
+      "console.error('x', errorCodeForLog(err), adminEmail)",
+      "console.warn('x', fn(a, g(b)), user.phone)",
+      "console.info('x', String(count), `link: ${inviteUrl}`)",
+    ]) {
+      expect(blocked(code), code).toBe(true)
+    }
+  })
+
+  it('nawias w tekście nie ucina analizy @REQ: SEC-NO-PII-LOGS', () => {
+    expect(blocked("console.error('nie udało się (krok 2)', adminEmail)")).toBe(true)
+    expect(blocked("console.error(')', token)")).toBe(true)
+  })
+
+  it('wywołanie w wielu liniach i klucz w nawiasach @REQ: SEC-NO-PII-LOGS', () => {
+    expect(blocked("console.log(\n  '[X]',\n  compute(a),\n  payload['email'],\n)")).toBe(true)
+  })
+
+  it('wywołanie z zagnieżdżeniem bez danych osobowych przechodzi @REQ: SEC-NO-PII-LOGS', () => {
+    expect(blocked("console.error('[ADMIN_INVITE] unexpected', errorCodeForLog(err), residentId)")).toBe(false)
+  })
+
   it('nie dotyczy testów @REQ: SEC-NO-PII-LOGS', () => {
     expect(checkWrite('tests/logic/example.test.ts', "console.log('x', adminEmail)").blocked).toBe(false)
   })
