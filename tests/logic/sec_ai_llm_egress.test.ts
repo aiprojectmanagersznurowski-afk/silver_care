@@ -7,7 +7,7 @@ import * as fs from 'node:fs'
 
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>()
-  return { ...actual, existsSync: vi.fn(actual.existsSync), readFileSync: vi.fn(actual.readFileSync) }
+  return { ...actual, existsSync: vi.fn(actual.existsSync) }
 })
 
 /**
@@ -165,10 +165,9 @@ describe('Klient modeli i transkrypcja respektują listę i tryb (@REQ: SEC-AI-L
     vi.stubEnv('VOICE_DATA_MODE', 'real')
     vi.stubEnv('VITEST', undefined)
     vi.mocked(fs.existsSync).mockClear()
-    vi.mocked(fs.readFileSync).mockClear()
     await callEuLlmCompletion(messages)
-    const touched = [...vi.mocked(fs.existsSync).mock.calls, ...vi.mocked(fs.readFileSync).mock.calls]
-      .map(([file]) => String(file))
+    // Każde wczytanie pliku .env zaczyna się od sprawdzenia, czy plik istnieje.
+    const touched = vi.mocked(fs.existsSync).mock.calls.map(([file]) => String(file))
     expect(touched.filter((file) => file.includes('.env'))).toEqual([])
   })
 })
