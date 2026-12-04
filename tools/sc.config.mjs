@@ -85,8 +85,7 @@ export const config = {
         + '|[^)]*\\$\\{\\s*[A-Za-z_]\\w*\\.message\\s*\\})',
       appliesTo: '\\.(ts|tsx)$',
       allowIn: ['/tests/', '.test.', 'docs/', 'e2e/', ...[
-        'actions/impersonation.ts', 'actions/resident-lifecycle.ts',
-        'actions/system-status.ts',
+        
         'app/(admin)/admin/facility/FacilityManagementScreen.tsx',
         'app/(admin)/admin/organizations/page.tsx', 
         'app/(admin)/error.tsx', 'app/(family)/error.tsx', 'app/(staff)/error.tsx',
