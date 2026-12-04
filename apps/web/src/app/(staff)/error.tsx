@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react'
 import { Button } from '@/components/ui/button'
+import { errorCodeForLog } from '@/lib/log-safe'
 
 export default function StaffError({
   error,
@@ -11,7 +12,7 @@ export default function StaffError({
   reset: () => void
 }) {
   useEffect(() => {
-    console.error(error)
+    console.error('[STAFF_PANEL] render_failed', errorCodeForLog(error), error.digest)
   }, [error])
 
   return (

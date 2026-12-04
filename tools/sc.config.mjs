@@ -77,17 +77,15 @@ export const config = {
     {
       // #385: cały obiekt błędu albo jego message niesie treść z Supabase Auth, PostgREST i dostawców
       // (adres e-mail, wartości z zapytania). Logujemy nazwę i kod błędu, np. errorCodeForLog(err) albo error.code.
-      // allowIn poza testami to dług z 2026-12-04: lista może tylko maleć (tests/logic/sec_error_object_logging_rule.test.ts).
+      // Dług z 2026-12-04 spłacony w #385: allowIn obejmuje tylko testy i dokumentację i nie może urosnąć
+      // (tests/logic/sec_error_object_logging_rule.test.ts).
       id: 'adr008-error-object-logging',
       re: 'console\\.(log|info|warn|error|debug)\\s*\\((?:[^)]*,)?\\s*(?:'
         + '(?:err|error|e|ex|exception|reason|[a-z][A-Za-z]*(?:Err|Error))\\s*\\)'
         + '|[A-Za-z_]\\w*\\.message\\s*\\)'
         + '|[^)]*\\$\\{\\s*[A-Za-z_]\\w*\\.message\\s*\\})',
       appliesTo: '\\.(ts|tsx)$',
-      allowIn: ['/tests/', '.test.', 'docs/', 'e2e/', ...[
-        'app/(admin)/error.tsx', 'app/(family)/error.tsx', 'app/(staff)/error.tsx',
-        
-      ].map((path) => `apps/web/src/${path}`)],
+      allowIn: ['/tests/', '.test.', 'docs/', 'e2e/'],
       msg: 'ADR-008 / NFR-SEC-01: cały obiekt błędu albo jego message w logu (może zawierać adres lub dane z zapytania). Loguj nazwę i kod błędu, np. errorCodeForLog(err) albo error.code.',
     },
     {

@@ -13,10 +13,7 @@ import { checkWrite, kkConfig } from '../../tools/guard-core.mjs'
 const FILE = 'apps/web/src/app/api/example/route.ts'
 const RULE = 'adr008-error-object-logging'
 
-const DEBT_2026_12_04 = [
-  'app/(admin)/error.tsx', 'app/(family)/error.tsx', 'app/(staff)/error.tsx',
-  
-].map((path) => `apps/web/src/${path}`)
+const DEBT_2026_12_04: string[] = []
 
 const ALWAYS_ALLOWED = ['/tests/', '.test.', 'docs/', 'e2e/']
 
