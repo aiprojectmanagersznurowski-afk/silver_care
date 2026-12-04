@@ -15,16 +15,14 @@ const RULE = 'adr008-error-object-logging'
 
 const DEBT_2026_12_04 = [
   'actions/impersonation.ts', 'actions/resident-lifecycle.ts',
-  'actions/staff-management.ts', 'actions/system-status.ts',
+  'actions/system-status.ts',
   'app/(admin)/admin/facility/FacilityManagementScreen.tsx',
-  'app/(admin)/admin/organizations/page.tsx', 'app/(admin)/admin/staff/page.tsx',
+  'app/(admin)/admin/organizations/page.tsx', 
   'app/(admin)/error.tsx', 'app/(family)/error.tsx', 'app/(staff)/error.tsx',
-  
   'components/CommunicationWidget.tsx', 'components/FamilyMessageForm.tsx', 'components/ManageResidentBedDialog.tsx',
   'components/MediaUploader.tsx', 'components/PwaRegister.tsx', 'components/ResidentZsnCheckbox.tsx',
   'components/facility/AssignBedDialog.tsx', 'components/facility/BedList.tsx',
   'hooks/useAgenda.ts', 'hooks/useLatestReport.ts',
-  'lib/staff-management-helpers.ts',
 ].map((path) => `apps/web/src/${path}`)
 
 const ALWAYS_ALLOWED = ['/tests/', '.test.', 'docs/', 'e2e/']

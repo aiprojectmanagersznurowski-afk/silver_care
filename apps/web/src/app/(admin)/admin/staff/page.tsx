@@ -9,6 +9,7 @@ import { StaffListView, type StaffListItem } from '@/components/staff/StaffListV
 import { redirect } from 'next/navigation'
 import { getAppRole } from '@/lib/auth/app-role'
 import { getCurrentUser } from '@/lib/supabase/current-user'
+import { errorCodeForLog } from '@/lib/log-safe'
 
 export default async function AdminStaffPage() {
   if (!(await requireOrgFeature('module_facility_management')).allowed) return <FeatureDisabledState />
@@ -30,7 +31,7 @@ export default async function AdminStaffPage() {
   const { data: { users }, error } = await adminClient.auth.admin.listUsers()
 
   if (error) {
-    console.error('Error fetching users:', error)
+    console.error('[STAFF_PAGE] users_load_failed', errorCodeForLog(error))
   }
 
   const staff = (users || []).filter(u => 
