@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { AgendaItem } from '@/lib/agenda';
+import { errorCodeForLog } from '@/lib/log-safe';
 
 export function useAgenda(residentId: string | undefined) {
   const [agenda, setAgenda] = useState<AgendaItem[]>([]);
@@ -33,7 +34,7 @@ export function useAgenda(residentId: string | undefined) {
       })
       .catch((err) => {
         if (mounted) {
-          console.error(err);
+          console.error('[USE_AGENDA] load_failed', errorCodeForLog(err));
           setError(err.message || 'Wystąpił błąd');
           setLoading(false);
         }
