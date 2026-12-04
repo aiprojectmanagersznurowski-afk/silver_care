@@ -15,11 +15,9 @@ const RULE = 'adr008-error-object-logging'
 
 const DEBT_2026_12_04 = [
   
-  
   'app/(admin)/error.tsx', 'app/(family)/error.tsx', 'app/(staff)/error.tsx',
-  'components/CommunicationWidget.tsx', 'components/FamilyMessageForm.tsx', 'components/ManageResidentBedDialog.tsx',
-  'components/MediaUploader.tsx', 'components/PwaRegister.tsx', 'components/ResidentZsnCheckbox.tsx',
-  'components/facility/AssignBedDialog.tsx', 
+  'components/CommunicationWidget.tsx', 'components/FamilyMessageForm.tsx', 
+  'components/MediaUploader.tsx', 'components/PwaRegister.tsx', 
   'hooks/useAgenda.ts', 'hooks/useLatestReport.ts',
 ].map((path) => `apps/web/src/${path}`)
 
