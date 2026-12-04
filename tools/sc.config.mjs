@@ -85,7 +85,6 @@ export const config = {
         + '|[^)]*\\$\\{\\s*[A-Za-z_]\\w*\\.message\\s*\\})',
       appliesTo: '\\.(ts|tsx)$',
       allowIn: ['/tests/', '.test.', 'docs/', 'e2e/', ...[
-        'app/(admin)/error.tsx', 'app/(family)/error.tsx', 'app/(staff)/error.tsx',
         
       ].map((path) => `apps/web/src/${path}`)],
       msg: 'ADR-008 / NFR-SEC-01: cały obiekt błędu albo jego message w logu (może zawierać adres lub dane z zapytania). Loguj nazwę i kod błędu, np. errorCodeForLog(err) albo error.code.',
