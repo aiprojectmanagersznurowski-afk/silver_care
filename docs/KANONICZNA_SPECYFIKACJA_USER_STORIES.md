@@ -734,6 +734,16 @@
 - **AC10 (Sprzęt, nie ludzie):** Alert nie wskazuje, kto miał urządzenie, i nie trafia do żadnych zestawień o pracownikach.
 - **AC11 (Dostawca):** Dostawca SMS działa w EOG, ma umowę powierzenia i jest na wykazie integratorów UKE.
 
+#### [SC-ADM-29] Tworzenie kategorii raportu po delegacji
+🔗 **Kontrakt:** `VOICE-DOCK-REPORTS` (proponowana zmiana) · **Status:** 📝 PROPOZYCJA
+
+**User story:** Jako kierownik placówki chcę po włączeniu delegacji utworzyć kategorię raportów dla własnej placówki, aby zbierać fakty potrzebne do jej organizacji.
+
+**Kryteria akceptacji:**
+- Formularz przyjmuje nazwę, opis pasujących faktów, harmonogram, sekcje, role odbiorców i opcjonalną domyślną grupę zadań.
+- Zapis wymaga uprawnienia dla własnej placówki, aktywnego modułu i delegacji, MFA oraz sesji poza trybem podglądu. Utworzona kategoria pojawia się na liście.
+- Podanie istniejącego kodu kategorii zachowuje dotychczasową konfigurację i daje czytelną informację o konflikcie.
+
 ### Domena 2 — Personel
 
 #### [SC-NUR-07] Skrzynka wiadomości od rodzin (wyłącznie dla Kierownika / Administratora Placówki)
