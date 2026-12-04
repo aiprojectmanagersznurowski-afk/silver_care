@@ -163,6 +163,38 @@ export const VOICE_RETENTION = {
   status: 'STABLE',
 };
 
+/**
+ * Bramka mowy po etapie TRANSCRIBE (VOICE-STT-NO-FABRICATION, SC-NUR-02/AC5, #413, decyzja Michała z 2026-12-04).
+ * Whisper na ciszy i niezrozumiałym dźwięku zwraca frazy z danych uczących („Dziękuję.”,
+ * „Dzięki za oglądanie!”). W notatce personelu byłby to sfabrykowany fakt, więc brak mowy
+ * jest jawnym stanem NO_SPEECH, a nie tekstem. Pomiar na 44 nagraniach StickS3: segmenty
+ * z mową miały no_speech_prob 0,01–0,09, wymyślone 0,60–0,75; jeden przypadek (0,30)
+ * łapie dopiero lista fraz — dlatego dwa filtry naraz.
+ * Fraza porównywana jest z całym transkryptem po normalizacji (małe litery, bez interpunkcji
+ * i nadmiarowych spacji): pojedyncze „dziękuję” w środku notatki zostaje.
+ */
+export const STT_SPEECH_GATE = {
+  stage: 'TRANSCRIBE',
+  providers: ['GROQ', 'PRIVATE_EOG_VPS'],
+  request: { responseFormat: 'verbose_json', temperature: 0 },
+  noSpeechProbMax: 0.5,
+  missingNoSpeechProb: 'PHRASE_FILTER_ONLY',
+  phraseMatch: 'WHOLE_TRANSCRIPT_NORMALIZED',
+  hallucinationPhrases: [
+    'dziękuję',
+    'dziękuję bardzo',
+    'dzięki',
+    'dzięki za oglądanie',
+    'dziękuję za oglądanie',
+    'dziękuję za uwagę',
+    'napisy stworzone przez społeczność amara.org',
+    'zapraszam do subskrypcji',
+  ],
+  noSpeechState: 'NO_SPEECH',
+  logCode: 'VOICE_STT_NO_SPEECH',
+  status: 'PROPOSED',
+};
+
 /** Metadane pochodzenia treści AI, wymagane do audytu (SC-NUR-03/AC1). */
 export const AI_PROVENANCE_FIELDS = ['ai_model', 'ai_prompt_version', 'ai_generated_at', 'approved_by', 'approved_at'];
 

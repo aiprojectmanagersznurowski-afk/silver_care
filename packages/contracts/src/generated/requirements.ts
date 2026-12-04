@@ -576,6 +576,22 @@ export const REQUIREMENTS = [
     ]
   },
   {
+    "id": "VOICE-STT-NO-FABRICATION",
+    "status": "TODO",
+    "risk": "HIGH",
+    "source": "SC-NUR-02/AC5, SC-NUR-17, SC-NUR-19, #413",
+    "domain": "voice",
+    "statement": "Transkrypcja nie zamienia ciszy ani niezrozumiałego dźwięku w tekst notatki: brak mowy jest jawnym stanem, a nie sfabrykowanym faktem.",
+    "acceptance": [
+      "Etap TRANSCRIBE u każdego dostawcy z STT_SPEECH_GATE.providers prosi o segmenty z metrykami (verbose_json) przy temperature 0, a model Groq pochodzi z allowedModels wpisu GROQ",
+      "Segment z no_speech_prob powyżej STT_SPEECH_GATE.noSpeechProbMax jest odrzucany przed złożeniem transkryptu",
+      "Transkrypt, który po normalizacji jest w całości frazą z STT_SPEECH_GATE.hallucinationPhrases albo jest pusty lub składa się z samej interpunkcji, jest odrzucany",
+      "Segment bez no_speech_prob przechodzi wyłącznie filtr fraz (missingNoSpeechProb), bez zgadywania wartości",
+      "Nagranie bez rozpoznanej mowy dostaje stan NO_SPEECH: nie powstaje tekst notatki ani zdarzenie dla dalszych etapów (ASSIGN, CLASSIFY, GENERATE), a personel widzi „Brak rozpoznanej mowy” z możliwością odsłuchu",
+      "Odrzucenie trafia do logów wyłącznie jako kod VOICE_STT_NO_SPEECH z identyfikatorem nagrania, bez treści transkryptu"
+    ]
+  },
+  {
     "id": "VOICE-OFFLINE",
     "status": "TODO",
     "risk": "MEDIUM",
