@@ -86,12 +86,11 @@ export const config = {
       appliesTo: '\\.(ts|tsx)$',
       allowIn: ['/tests/', '.test.', 'docs/', 'e2e/', ...[
         
-        'app/(admin)/admin/facility/FacilityManagementScreen.tsx',
-        'app/(admin)/admin/organizations/page.tsx', 
+        
         'app/(admin)/error.tsx', 'app/(family)/error.tsx', 'app/(staff)/error.tsx',
         'components/CommunicationWidget.tsx', 'components/FamilyMessageForm.tsx', 'components/ManageResidentBedDialog.tsx',
         'components/MediaUploader.tsx', 'components/PwaRegister.tsx', 'components/ResidentZsnCheckbox.tsx',
-        'components/facility/AssignBedDialog.tsx', 'components/facility/BedList.tsx',
+        'components/facility/AssignBedDialog.tsx', 
         'hooks/useAgenda.ts', 'hooks/useLatestReport.ts',
       ].map((path) => `apps/web/src/${path}`)],
       msg: 'ADR-008 / NFR-SEC-01: cały obiekt błędu albo jego message w logu (może zawierać adres lub dane z zapytania). Loguj nazwę i kod błędu, np. errorCodeForLog(err) albo error.code.',

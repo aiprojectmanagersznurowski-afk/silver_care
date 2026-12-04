@@ -12,6 +12,7 @@ import { ObjectCard, ObjectGrid } from '@/components/patterns/ObjectCard'
 import { useViewPreference, VIEW_PREFERENCE_KEYS } from '@/hooks/use-view-preference'
 import { TableCard } from '@/components/patterns/TableCard'
 import { ListEmpty, ListError, ListLoading } from '@/components/patterns/ListState'
+import { errorCodeForLog } from '@/lib/log-safe'
 
 interface BedListProps {
   roomId: string
@@ -43,7 +44,7 @@ export default function BedList({ roomId, roomNumber, floor, onUpdate }: BedList
       }
     } catch (error) {
       setLoadFailed(true)
-      console.error('Failed to fetch beds', error)
+      console.error('[BED_LIST] load_failed', errorCodeForLog(error))
     } finally {
       setIsLoading(false)
     }
@@ -69,7 +70,7 @@ export default function BedList({ roomId, roomNumber, floor, onUpdate }: BedList
         toast.error(data.error || 'Nie udało się zmienić statusu łóżka')
       }
     } catch (error) {
-      console.error(error)
+      console.error('[BED_LIST] status_change_failed', errorCodeForLog(error))
       toast.error('Wystąpił błąd połączenia z serwerem')
     }
   }
@@ -93,7 +94,7 @@ export default function BedList({ roomId, roomNumber, floor, onUpdate }: BedList
         toast.error(data.error || 'Nie udało się wypisać podopiecznego')
       }
     } catch (error) {
-      console.error(error)
+      console.error('[BED_LIST] unassign_failed', errorCodeForLog(error))
       toast.error('Wystąpił błąd połączenia z serwerem')
     } finally {
       setIsUnassigning(false)

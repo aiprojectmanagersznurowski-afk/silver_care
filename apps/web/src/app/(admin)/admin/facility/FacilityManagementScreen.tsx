@@ -8,6 +8,7 @@ import { FacilityImportExportDialog } from '@/components/facility/FacilityImport
 import { BedAllocationOptimizerDialog } from '@/components/facility/BedAllocationOptimizerDialog'
 import RoomList, { RoomItem } from '@/components/facility/RoomList'
 import { PageHeader } from '@/components/patterns/PageHeader'
+import { errorCodeForLog } from '@/lib/log-safe'
 
 export default function FacilityManagementPage() {
   const [rooms, setRooms] = useState<RoomItem[]>([])
@@ -22,7 +23,7 @@ export default function FacilityManagementPage() {
         setRooms(data.rooms || [])
       }
     } catch (error) {
-      console.error('Failed to fetch rooms', error)
+      console.error('[FACILITY_SCREEN] rooms_load_failed', errorCodeForLog(error))
     } finally {
       setIsLoading(false)
     }

@@ -7,6 +7,7 @@ import { CreateOrganizationDialog } from '@/components/CreateOrganizationDialog'
 import { PageHeader } from '@/components/patterns/PageHeader'
 import { getAppRole } from '@/lib/auth/app-role'
 import { getCurrentUser } from '@/lib/supabase/current-user'
+import { errorCodeForLog } from '@/lib/log-safe'
 
 export default async function OrganizationsPage() {
   const supabase = await createClient()
@@ -42,7 +43,7 @@ interface SuperadminOrgSummaryRow {
   try {
     const { data, error } = await supabase.rpc('get_superadmin_organization_summary')
     if (error) {
-      console.error('Błąd pobierania podsumowania placówek:', error)
+      console.error('[ORGANIZATIONS_PAGE] summary_load_failed', errorCodeForLog(error))
       errorMessage = error.message
     } else {
       organizations = ((data as SuperadminOrgSummaryRow[]) || []).map((row) => ({
