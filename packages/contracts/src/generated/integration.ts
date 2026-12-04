@@ -65,19 +65,13 @@ export const PROVIDERS = [
     "auth": "BEARER_TOKEN",
     "stages": [
       "TRANSCRIBE",
-      "REDACT",
-      "CLASSIFY",
-      "GENERATE"
+      "REDACT"
     ],
     "allowedModels": [
-      "faster-whisper",
-      "qwen2.5:3b"
+      "faster-whisper"
     ],
-    "canonicalProvenanceModels": {
-      "qwen2.5:3b": "qwen2.5-3b-eu"
-    },
     "zeroRetention": true,
-    "desc": "Własny serwer VPS Silver Care w EOG (UpCloud Warszawa, HTTPS + Bearer token). Obsługuje prywatne STT (/v1/private/stt, /v1/audio/transcriptions), redakcję PII/medyczną (/v1/private/redact) oraz lokalny model LLM qwen2.5:3b (/v1/chat/completions) bez transferu danych poza EOG."
+    "desc": "Własny serwer VPS Silver Care w EOG (UpCloud Warszawa, HTTPS + Bearer token). Obsługuje prywatne STT (/v1/private/stt) oraz redakcję PII/medyczną (/v1/private/redact) bez transferu danych poza EOG."
   }
 ] as const;
 
@@ -456,45 +450,11 @@ export const PLATFORM_AI_CONFIG = {
     "private_vps",
     "groq"
   ],
-  "redactionProviders": [
-    "private_vps",
-    "deterministic_only"
-  ],
-  "llmProviders": [
-    "private_vps",
-    "mistral_eu",
-    "groq_demo"
-  ],
-  "sttFallbackProviders": [
-    "groq"
-  ],
-  "llmFallbackProviders": [
-    "mistral_eu",
-    "groq_demo"
-  ],
+  "sttFallbackProvider": "groq",
+  "redactFailClosed": true,
   "defaults": {
     "sttProvider": "private_vps",
-    "redactionProvider": "private_vps",
-    "llmProvider": "mistral_eu",
-    "autoFallbackEnabled": false,
-    "sttFallbackProvider": null,
-    "llmFallbackProvider": null
-  },
-  "canonicalEuLlmModels": [
-    "mistral-large-eu",
-    "mistral-small-eu",
-    "gemini-2.5-flash-eu",
-    "gemini-2.5-pro-eu",
-    "gpt-4o-mini-eu",
-    "gpt-4o-eu",
-    "claude-3-5-sonnet-eu",
-    "bielik-11b-v2.3-instruct-eu",
-    "qwen2.5-3b-eu"
-  ],
-  "euLlmModelAliases": {
-    "mistral-small-latest": "mistral-small-eu",
-    "mistral-large-latest": "mistral-large-eu",
-    "qwen2.5:3b": "qwen2.5-3b-eu"
+    "autoFallbackEnabled": false
   },
   "status": "STABLE"
 } as const;

@@ -63,8 +63,8 @@ export const PROVIDERS = [
   },
   /**
    * PRIVATE_EOG_VPS — własna infrastruktura AI Silver Care w EOG (SC-SUP-07, SUP-GLOBAL-AI-CONFIG).
-   * Serwer VPS na UpCloud (Warszawa, PL) obsługujący lokalnie prywatne STT (faster-whisper),
-   * redakcję PII/medyczną oraz model LLM (qwen2.5:3b) po HTTPS z uwierzytelnieniem Bearer token.
+   * Serwer VPS na UpCloud (Warszawa, PL) obsługujący prywatne STT (faster-whisper)
+   * oraz redakcję PII/medyczną po HTTPS z uwierzytelnieniem Bearer token.
    */
   {
     id: 'PRIVATE_EOG_VPS',
@@ -72,15 +72,14 @@ export const PROVIDERS = [
     status: 'ACTIVE',
     region: 'EU_POLAND',
     auth: 'BEARER_TOKEN',
-    stages: ['TRANSCRIBE', 'REDACT', 'CLASSIFY', 'GENERATE'],
-    allowedModels: ['faster-whisper', 'qwen2.5:3b'],
-    canonicalProvenanceModels: { 'qwen2.5:3b': 'qwen2.5-3b-eu' },
+    stages: ['TRANSCRIBE', 'REDACT'],
+    allowedModels: ['faster-whisper'],
     zeroRetention: true,
-    desc: 'Własny serwer VPS Silver Care w EOG (UpCloud Warszawa, HTTPS + Bearer token). Obsługuje prywatne STT (/v1/private/stt, /v1/audio/transcriptions), redakcję PII/medyczną (/v1/private/redact) oraz lokalny model LLM qwen2.5:3b (/v1/chat/completions) bez transferu danych poza EOG.',
+    desc: 'Własny serwer VPS Silver Care w EOG (UpCloud Warszawa, HTTPS + Bearer token). Obsługuje prywatne STT (/v1/private/stt) oraz redakcję PII/medyczną (/v1/private/redact) bez transferu danych poza EOG.',
   },
 ];
 
-/** Globalna konfiguracja wyboru dostawców AI i polityki auto-fallbacku (SC-SUP-07, SUP-GLOBAL-AI-CONFIG). */
+/** Globalna konfiguracja dostawcy transkrypcji STT i automatycznego fallbacku do Groq (SC-SUP-07, SUP-GLOBAL-AI-CONFIG). */
 export const PLATFORM_AI_CONFIG = {
   resource: 'platform_ai_config',
   singletonId: true,
@@ -92,33 +91,11 @@ export const PLATFORM_AI_CONFIG = {
   neverStoreSecretsInDb: true,
   auditAction: 'PLATFORM_AI_CONFIG_UPDATED',
   sttProviders: ['private_vps', 'groq'],
-  redactionProviders: ['private_vps', 'deterministic_only'],
-  llmProviders: ['private_vps', 'mistral_eu', 'groq_demo'],
-  sttFallbackProviders: ['groq'],
-  llmFallbackProviders: ['mistral_eu', 'groq_demo'],
+  sttFallbackProvider: 'groq',
+  redactFailClosed: true,
   defaults: {
     sttProvider: 'private_vps',
-    redactionProvider: 'private_vps',
-    llmProvider: 'mistral_eu',
     autoFallbackEnabled: false,
-    sttFallbackProvider: null,
-    llmFallbackProvider: null,
-  },
-  canonicalEuLlmModels: [
-    'mistral-large-eu',
-    'mistral-small-eu',
-    'gemini-2.5-flash-eu',
-    'gemini-2.5-pro-eu',
-    'gpt-4o-mini-eu',
-    'gpt-4o-eu',
-    'claude-3-5-sonnet-eu',
-    'bielik-11b-v2.3-instruct-eu',
-    'qwen2.5-3b-eu',
-  ],
-  euLlmModelAliases: {
-    'mistral-small-latest': 'mistral-small-eu',
-    'mistral-large-latest': 'mistral-large-eu',
-    'qwen2.5:3b': 'qwen2.5-3b-eu',
   },
   status: 'STABLE',
 };
