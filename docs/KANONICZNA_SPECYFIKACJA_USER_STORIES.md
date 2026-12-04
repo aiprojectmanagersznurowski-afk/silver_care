@@ -1,6 +1,6 @@
 # 📖 Kanoniczna specyfikacja user stories — Silver Care
 
-> **Wersja:** 2.28 (kontrakt urządzeń B1: obecność w stacji, alert, aktualizacje — 📝 PROPOZYCJA) · **Ostatnia aktualizacja:** 2026-12-04
+> **Wersja:** 2.29 (jakość nagrania na urządzeniu, `SC-NUR-17/AC12` — 📝 PROPOZYCJA) · **Ostatnia aktualizacja:** 2026-12-04
 > **Właściciele:** Darek Rink, Michał Sznurowski
 
 ## Jak czytać i utrzymywać ten dokument
@@ -898,6 +898,7 @@
 - **AC9 (Restart nie kasuje notatek):** Restart, wyłączenie ani rozładowanie nie usuwa zapisanych notatek. Nagranie trafia do zaszyfrowanej pamięci w trakcie mówienia, a po starcie urządzenie odtwarza kolejkę i licznik z tej pamięci. Nagranie przerwane restartem zostaje do miejsca przerwania.
 - **AC10 (Przypadkowe kliknięcie):** Pojedyncze kliknięcie przycisku zasilania nie restartuje urządzenia, tylko wybudza ekran (M5PM1 `SINGLE_RST_DIS`, ustawiane przy każdym starcie).
 - **AC11 (Aktualizacje, 📝 PROPOZYCJA, decyzja Michała z 2026-11-26):** Urządzenie w stacji instaluje aktualizacje oprogramowania przez Wi-Fi z Silver Care, bez udziału opiekunki i tylko wtedy, gdy są podpisane przez Silver Care. Nieudana aktualizacja wraca do poprzedniej wersji, a notatki na urządzeniu zostają. Placówka nie może wstrzymać aktualizacji bezpieczeństwa; wydanie wstrzymuje wyłącznie Silver Care (decyzja Michała z 2026-12-04, CRA). REQ: `VOICE-DEVICE-FIRMWARE-UPDATE`. Szczegóły: [VOICE_DEVICES_STATION_REQUIREMENTS.md](architecture/VOICE_DEVICES_STATION_REQUIREMENTS.md), sekcja 3.7.
+- **AC12 (Jakość nagrania, 📝 PROPOZYCJA, decyzja Michała z 2026-12-04):** Urządzenie nie gubi dźwięku w trakcie nagrywania: zapis na pamięć nie przerywa odczytu mikrofonu, więc w notatce nie ma przerw ani trzasków. Wzmocnienie mikrofonu siedzi w torze analogowym, a jego wartość wynika z pomiaru mowy z odległości noszenia na piersi. Kliknięcie przycisku na początku i na końcu nie trafia do nagrania. REQ: `VOICE-DEVICE-INGEST` (najbliższe istniejące wymaganie). Szczegóły: silver-care-devices#28.
 
 #### [SC-NUR-18] Przypisanie fragmentów i kolejka wyjątków
 🔗 **Kontrakt:** `VOICE-RESIDENT-ASSIGN`, `VOICE-ZERO-GUESSING` · **ADR:** ADR-006, ADR-022 · **Status:** 📝 PROPOZYCJA
@@ -1187,3 +1188,4 @@
 | 2026-11-20 | 2.26 | Doprecyzowanie `SC-SUP-06` (AC2, AC3) po review: wyłączna ścieżka zapisu `RPC_ONLY`, blokada faktycznej impersonacji na warstwie aplikacji i DB, kanoniczne mapowanie tras wieloflagowych (`REQUIRE_ALL_MATCHING`) oraz egzekwowanie w RLS i domenowych RPC. |
 | 2026-11-22 | 2.27 | Propozycja nagrania ogólnego (`SC-NUR-19`), przypisania fragmentów i wyjątków (`SC-NUR-18`) oraz zamknięcia zmiany (`SC-NUR-20`). Doprecyzowanie istniejących stories nagrań, przekazania i zadań. |
 | 2026-12-04 | 2.28 | Okno kontraktowe B1 (#355, decyzje Michała z 2026-12-04): rejestr urządzeń przenumerowany z `SC-ADM-24` na `SC-ADM-26` (D12); `SC-ADM-27` wskazuje `VOICE-DEVICE-CHECKIN`, `VOICE-DEVICE-RETURN-ALERT` i powiadomienia A6–A8; `SC-NUR-17` wskazuje `VOICE-DEVICE-SECURITY` i `VOICE-DEVICE-FIRMWARE-UPDATE`, a `AC11` mówi, że placówka nie wstrzymuje aktualizacji bezpieczeństwa. Po review #390: e-mail awaryjny `A9` przy nieudanym SMS-ie (`SC-ADM-27/AC8`). |
+| 2026-12-04 | 2.29 | `SC-NUR-17/AC12` (📝 PROPOZYCJA, decyzja Michała z 2026-12-04): jakość nagrania na urządzeniu — bez gubienia dźwięku przy zapisie, wzmocnienie mikrofonu w torze analogowym z pomiaru, bez kliknięć przycisku. Pomiar: `R10` gubił 675 ms na 10 s. Firmware: silver-care-devices#28. |
