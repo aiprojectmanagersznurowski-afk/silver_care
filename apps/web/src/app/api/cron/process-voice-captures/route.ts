@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { SHIFT_TASK_POLICY } from '@silvercare/contracts/src/generated/facility'
+import { readVoiceQueueReadiness } from '@/lib/platform-ai-runtime'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { processNextVoiceAssignmentPart } from '@/lib/voice-assignment-worker'
 import { processNextVoiceCapture } from '@/lib/voice-capture-worker'
@@ -20,6 +21,12 @@ async function refreshDueShiftHandovers() {
   return data > 0 ? 'processed' : 'idle'
 }
 
+/** #434: etap bez konfiguracji nie pobiera zadań, więc nie zużywa prób. Ślad bez treści i bez PII. */
+async function skipStage(stage: 'TRANSCRIBE' | 'REDACT') {
+  console.warn(`[VOICE-QUEUE-CONFIG] stage=${stage} reason=CONFIGURATION_MISSING`)
+  return 'skipped' as const
+}
+
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET
   const supplied = request.headers.get('authorization') ?? ''
@@ -27,11 +34,12 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'UNAUTHORIZED' }, { status: 401 })
   }
   try {
+    const ready = await readVoiceQueueReadiness()
     const [capture, part, projection, selectedWeb, operational, retention, handover] = await Promise.allSettled([
-      processNextVoiceCapture(),
-      processNextVoiceAssignmentPart(),
-      processNextVoiceProjection(),
-      processNextSelectedVoiceOperationalReport(),
+      ready.transcribe ? processNextVoiceCapture() : skipStage('TRANSCRIBE'),
+      ready.transcribe ? processNextVoiceAssignmentPart() : skipStage('TRANSCRIBE'),
+      ready.redact ? processNextVoiceProjection() : skipStage('REDACT'),
+      ready.redact ? processNextSelectedVoiceOperationalReport() : skipStage('REDACT'),
       processNextOperationalReport(),
       removeExpiredVoiceStorage(),
       refreshDueShiftHandovers(),
