@@ -73,10 +73,11 @@ export function RosterCell({ shiftDefinitionId, date, code, entries, staff }: Ro
 
   return (
     <div data-testid={`roster-cell-${date}-${code}`} className="space-y-2">
-      <ul className="space-y-1">
+      <ul aria-label="Obsada zmiany" className="max-h-52 space-y-1 overflow-y-auto">
+        {entries.length === 0 && <li className="text-sm text-muted-foreground">Brak obsady</li>}
         {entries.map((e) => (
           <li key={e.id} data-testid="roster-entry" className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="font-medium text-foreground">{e.label}</span>
+            <span className="min-w-0 break-words font-medium text-foreground">{e.label}</span>
             {e.isLead && <StatusBadge tone="brand">Kierownik zmiany</StatusBadge>}
             {!e.isLead && e.role === 'nurse' && (
               <Button type="button" variant="outline" size="sm" className="min-h-touch" disabled={busy}
