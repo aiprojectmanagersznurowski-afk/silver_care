@@ -1,6 +1,7 @@
 import { requireOrgFeature } from '@/lib/feature-flags'
 import { FeatureDisabledState } from '@/components/patterns/FeatureDisabledState'
 import { redirect } from 'next/navigation'
+import { ChevronRight } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { getCurrentUser } from '@/lib/supabase/current-user'
 import { getAppRole } from '@/lib/auth/app-role'
@@ -58,46 +59,49 @@ export default async function ShiftsPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <PageHeader
-        title="Zmiany i grafik"
-        description="Zdefiniuj 2 albo 3 zmiany na dobę. Poniżej ułożysz grafik tygodnia i wyznaczysz kierownika zmiany."
-        actions={<AddShiftDialog />}
-      />
-
-      <TableCard
-        title="Zmiany placówki"
-        description={<span data-testid="shift-count-hint">{shiftCountMessage(activeCount)}</span>}
-      >
-        <Table aria-label="Zmiany placówki">
-          <TableHeader className="text-muted-foreground">
-            <TableRow>
-              <TableHead>Zmiana</TableHead>
-              <TableHead>Godziny</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="w-40 text-right">Akcje</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {definitions.map((d) => (
-              <TableRow key={d.id} data-testid="shift-definition-row">
-                <TableCell className="font-medium text-foreground">{d.name}</TableCell>
-                <TableCell className="text-muted-foreground">{formatShiftRange(trimSeconds(d.start_time), trimSeconds(d.end_time))}</TableCell>
-                <TableCell>
-                  <StatusBadge tone={d.is_active ? 'brand' : 'neutral'}>{d.is_active ? 'Aktywna' : 'Nieaktywna'}</StatusBadge>
-                </TableCell>
-                <TableCell className="text-right">
-                  <ShiftActiveToggle definitionId={d.id} isActive={d.is_active} />
-                </TableCell>
-              </TableRow>
-            ))}
-            {definitions.length === 0 && (
-              <TableStateRow colSpan={4} state="empty" title="Brak zdefiniowanych zmian" description="Dodaj pierwszą zmianę przyciskiem u góry strony." />
-            )}
-          </TableBody>
-        </Table>
-      </TableCard>
-
+      <PageHeader title="Zmiany i grafik" />
       <RosterGrid weekStart={weekStart} shifts={activeShifts} entriesByCell={entriesByCell} staff={staff} />
+
+      <details className="group space-y-3">
+        <summary className="inline-flex min-h-touch min-w-touch cursor-pointer list-none items-center gap-2 rounded-lg border border-input px-3 text-sm font-medium hover:bg-muted focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+          <ChevronRight className="size-4 group-open:rotate-90" aria-hidden />
+          Konfiguracja zmian
+        </summary>
+        <TableCard
+          title="Zmiany placówki"
+          actions={<AddShiftDialog />}
+          description={<span data-testid="shift-count-hint">{shiftCountMessage(activeCount)}</span>}
+        >
+          <Table aria-label="Zmiany placówki">
+            <TableHeader className="text-muted-foreground">
+              <TableRow>
+                <TableHead>Zmiana</TableHead>
+                <TableHead>Godziny</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="w-40 text-right">Akcje</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {definitions.map((d) => (
+                <TableRow key={d.id} data-testid="shift-definition-row">
+                  <TableCell className="font-medium text-foreground">{d.name}</TableCell>
+                  <TableCell className="text-muted-foreground">{formatShiftRange(trimSeconds(d.start_time), trimSeconds(d.end_time))}</TableCell>
+                  <TableCell>
+                    <StatusBadge tone={d.is_active ? 'brand' : 'neutral'}>{d.is_active ? 'Aktywna' : 'Nieaktywna'}</StatusBadge>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <ShiftActiveToggle definitionId={d.id} isActive={d.is_active} />
+                  </TableCell>
+                </TableRow>
+              ))}
+              {definitions.length === 0 && (
+                <TableStateRow colSpan={4} state="empty" title="Brak zdefiniowanych zmian" description="Dodaj pierwszą zmianę." />
+              )}
+            </TableBody>
+          </Table>
+        </TableCard>
+      </details>
+
     </div>
   )
 }
