@@ -15,6 +15,8 @@ const PREFIX = 'E2E ';
 const WEEK = '2026-11-02';
 const DAY = '2026-11-02';
 const DAY_CODE = 'E2E-DZIENNA';
+const NIGHT_CODE = 'E2E-NOCNA';
+const SUNDAY = '2026-11-08';
 
 test.describe('Grafik zmian (@REQ: NUR-SHIFT-LEAD)', () => {
   test.describe.configure({ mode: 'serial' });
@@ -31,7 +33,8 @@ test.describe('Grafik zmian (@REQ: NUR-SHIFT-LEAD)', () => {
       ORDER BY email LIMIT 2` as unknown as { id: string; email: string }[];
     await sql`DELETE FROM public.shift_definitions WHERE organization_id = ${orgId} AND name LIKE ${PREFIX + '%'}`;
     await sql`INSERT INTO public.shift_definitions (organization_id, code, name, start_time, end_time, order_index) VALUES
-      (${orgId}, ${DAY_CODE}, ${PREFIX + 'Dzienna'}, '07:00', '19:00', 901), (${orgId}, ${'E2E-NOCNA'}, ${PREFIX + 'Nocna'}, '19:00', '07:00', 902)`;
+      (${orgId}, ${DAY_CODE}, ${PREFIX + 'Dzienna'}, '07:00', '19:00', 901), (${orgId}, ${NIGHT_CODE}, ${PREFIX + 'Nocna'}, '19:00', '07:00', 902),
+      (${orgId}, 'E2E-POPOŁUDNIOWA', ${PREFIX + 'Popołudniowa'}, '15:00', '23:00', 903)`;
   });
 
   test.afterAll(async () => {
@@ -76,6 +79,93 @@ test.describe('Grafik zmian (@REQ: NUR-SHIFT-LEAD)', () => {
     await expect(shifts.weekLabel).toContainText('9.11–15.11.2026');
     await shifts.prevWeekLink.click();
     await expect(shifts.weekLabel).toContainText('2.11–8.11.2026');
-    await expect(shifts.cell(DAY, DAY_CODE)).toBeVisible();
+    await expect(shifts.summary(DAY, DAY_CODE)).toBeVisible();
   });
+  test('@REQ: NUR-SHIFT-LEAD - tygodniowa tabela zachowuje wymiary, a filtr wskazuje zmianę nocną', async ({ loginPage, page }) => {
+    const longName = 'E2EGrafik Bardzodługienazwiskopersonelu'.repeat(4);
+    const people = await sql<{ id: string; label: string }[]>`
+      INSERT INTO auth.users (id, aud, role, email, raw_app_meta_data, raw_user_meta_data)
+      SELECT gen_random_uuid(), 'authenticated', 'authenticated',
+        'e2e-roster-size-' || gen_random_uuid() || '@example.test',
+        jsonb_build_object('role', 'nurse', 'organization_id', ${orgId}::text),
+        jsonb_build_object('full_name', CASE WHEN i = 1 THEN ${longName}::text ELSE 'E2EGrafik Członek ' || i END)
+      FROM generate_series(1, 18) AS i
+      RETURNING id, raw_user_meta_data->>'full_name' AS label
+    `;
+    try {
+      const lead = people.find((person) => person.label === longName)!;
+      await sql`INSERT INTO shift_roster (organization_id, shift_definition_id, shift_date, user_id, is_shift_lead)
+        SELECT ${orgId}, d.id, ${SUNDAY}, member, member = ${lead.id}
+        FROM shift_definitions d CROSS JOIN unnest(${sql.array(people.map(person => person.id), 2950)}) AS member
+        WHERE d.organization_id = ${orgId} AND d.code = ${NIGHT_CODE}`;
+
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await loginPage.loginAs('org_admin');
+      const shifts = new ShiftsPage(page);
+      await page.goto(`/admin/shifts?week=${WEEK}`);
+      const table = shifts.rosterTable;
+      await expect(table).toHaveCount(1);
+      const columns = table.getByRole('columnheader');
+      await expect(columns).toHaveCount(8);
+      await expect(columns.nth(1)).toHaveAccessibleName(/poniedziałek 2.11/i);
+      await expect(columns.nth(7)).toHaveAccessibleName(/niedziela 8.11/i);
+      await expect(table.getByRole('rowheader')).toHaveCount(3);
+      await expect(table.getByRole('rowheader', { name: /E2E Popołudniowa.*15:00–23:00/ })).toBeVisible();
+
+      const night = shifts.summary(SUNDAY, NIGHT_CODE);
+      const emptyNight = shifts.summary(DAY, NIGHT_CODE);
+      await expect(night).toContainText('Obsada: 18');
+      await expect(night).toContainText(longName);
+      await expect(emptyNight).toContainText('Brak obsady');
+      const cellBefore = await night.boundingBox();
+      const emptyCell = await emptyNight.boundingBox();
+      expect(cellBefore?.width).toBeCloseTo(emptyCell!.width, 0);
+      expect(cellBefore?.height).toBe(emptyCell?.height);
+      const tableBefore = await table.boundingBox();
+
+      await shifts.openRosterCell(SUNDAY, NIGHT_CODE);
+      const details = page.getByRole('dialog', { name: 'E2E Nocna' });
+      await expect(details).toContainText(/niedziela 8.11.2026/i);
+      await expect(details).toContainText('19:00–07:00 (przez północ)');
+      await expect(details.getByTestId('roster-entry')).toHaveCount(18);
+      const removed = people.find((person) => person.id !== lead.id)!;
+      await shifts.entry(SUNDAY, NIGHT_CODE, removed.label).getByRole('button', { name: /z grafiku/ }).click();
+      await expect(details.getByTestId('roster-entry')).toHaveCount(17);
+      await shifts.closeRosterCell();
+
+      const cellAfter = await night.boundingBox();
+      const tableAfter = await table.boundingBox();
+      expect(cellAfter?.width).toBe(cellBefore?.width);
+      expect(cellAfter?.height).toBe(cellBefore?.height);
+      expect(tableAfter?.width).toBe(tableBefore?.width);
+      expect(tableAfter?.height).toBe(tableBefore?.height);
+
+      await shifts.rosterPerson.selectOption(lead.id);
+      await expect(night).toContainText('Obsada: 17');
+      await expect(emptyNight).toBeHidden();
+      await shifts.rosterPerson.selectOption('');
+      await expect(emptyNight).toBeVisible();
+    } finally {
+      await sql`DELETE FROM auth.users WHERE id = ANY(${sql.array(people.map(person => person.id), 2950)})`;
+    }
+  });
+
+  test('@REQ: NUR-SHIFT-CONFIG - przy 320 px tabela pokazuje tylko wybrany dzień', async ({ loginPage, page }) => {
+    await loginPage.loginAs('org_admin');
+    await page.setViewportSize({ width: 320, height: 720 });
+    const shifts = new ShiftsPage(page);
+    await page.goto(`/admin/shifts?week=${WEEK}`);
+    await expect(shifts.rosterDay).toBeVisible();
+    await expect(shifts.rosterTable.getByRole('columnheader')).toHaveCount(2);
+    await expect(shifts.rosterTable.getByRole('rowheader')).toHaveCount(3);
+    await expect(shifts.summary(DAY, NIGHT_CODE)).toBeVisible();
+    await shifts.rosterDay.selectOption(SUNDAY);
+    await expect(shifts.summary(DAY, NIGHT_CODE)).toBeHidden();
+    await expect(shifts.summary(SUNDAY, NIGHT_CODE)).toBeVisible();
+    await shifts.openRosterCell(SUNDAY, NIGHT_CODE);
+    await expect(page.getByRole('dialog')).toContainText(/niedziela 8.11.2026/i);
+    await shifts.closeRosterCell();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  });
+
 });

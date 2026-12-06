@@ -65,8 +65,35 @@ export class ShiftsPage {
     return this.cell(date, shiftCode).locator('[data-testid="roster-entry"]').filter({ hasText: who });
   }
 
+  get rosterTable() {
+    return this.page.getByRole('table', { name: 'Grafik zmian' });
+  }
+
+  get rosterDay() {
+    return this.page.getByRole('combobox', { name: 'Dzień grafiku' });
+  }
+
+  get rosterPerson() {
+    return this.page.getByRole('combobox', { name: 'Osoba' });
+  }
+
+  summary(date: string, shiftCode: string) {
+    return this.page.getByTestId(`roster-summary-${date}-${shiftCode}`);
+  }
+
+  async openRosterCell(date: string, shiftCode: string) {
+    await this.summary(date, shiftCode).click();
+    await expect(this.cell(date, shiftCode)).toBeVisible();
+  }
+
+  async closeRosterCell() {
+    await this.page.getByRole('dialog').getByRole('button', { name: 'Zamknij', exact: true }).click();
+    await expect(this.page.getByRole('dialog')).toBeHidden();
+  }
+
   async addToRoster(date: string, shiftCode: string, userId: string) {
     const cell = this.cell(date, shiftCode);
+    if (!await cell.isVisible()) await this.openRosterCell(date, shiftCode);
     await cell.getByLabel('Dodaj osobę do grafiku').selectOption(userId);
     await cell.getByRole('button', { name: 'Dodaj do grafiku' }).click();
   }
