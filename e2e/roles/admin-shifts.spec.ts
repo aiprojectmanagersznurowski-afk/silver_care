@@ -13,6 +13,14 @@ import { TEST_USERS } from '../fixtures/test-users';
 const dbUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;
 const PREFIX = 'E2E ';
 
+class ShiftConfigurationPage extends ShiftsPage {
+  async openConfiguration() {
+    await this.page.getByRole('button', { name: 'Konfiguracja zmian' }).click();
+    await expect(this.page.getByRole('dialog', { name: 'Konfiguracja zmian' })).toBeVisible();
+    await expect(this.countHint).toBeVisible();
+  }
+}
+
 test.describe('Zmiany placówki (@REQ: NUR-SHIFT-CONFIG)', () => {
   test.describe.configure({ mode: 'serial' });
   let sql: postgres.Sql;
@@ -32,15 +40,25 @@ test.describe('Zmiany placówki (@REQ: NUR-SHIFT-CONFIG)', () => {
 
   test('@REQ: NUR-SHIFT-CONFIG - kierownik dodaje zmianę dzienną i nocną; nocna oznaczona jako przechodząca przez północ', async ({ loginPage, page }) => {
     await loginPage.loginAs('org_admin');
-    const shifts = new ShiftsPage(page);
+    const shifts = new ShiftConfigurationPage(page);
     await shifts.goto();
     await shifts.expectLoaded();
-    await expect(shifts.weekLabel).toBeVisible();
+    await page.setViewportSize({ width: 320, height: 720 });
+    await expect(page.getByText('Ułóż grafik tygodnia i skonfiguruj zmiany placówki.')).toBeVisible();
     await expect(shifts.countHint).toBeHidden();
     await expect(shifts.addButton).toBeHidden();
-    await shifts.openConfiguration();
+    const first = page.getByRole('button', { name: 'Dodaj pierwszą zmianę' });
+    await expect(first).toBeInViewport();
+    await first.click();
+    await expect(page.getByRole('dialog', { name: 'Nowa zmiana' })).toBeVisible();
+    await shifts.nameInput.fill('E2E Dzienna');
+    await shifts.startInput.fill('07:00');
+    await shifts.endInput.fill('19:00');
+    await shifts.saveButton.click();
+    await expect(shifts.weekLabel).toBeVisible();
+    await expect(first).toBeHidden();
 
-    await shifts.addShift('E2E Dzienna', '07:00', '19:00');
+    await shifts.openConfiguration();
     await expect(shifts.rowFor('E2E Dzienna')).toContainText('07:00–19:00');
     await shifts.addShift('E2E Nocna', '19:00', '07:00');
     await expect(shifts.rowFor('E2E Nocna')).toContainText('19:00–07:00 (przez północ)');
@@ -49,7 +67,7 @@ test.describe('Zmiany placówki (@REQ: NUR-SHIFT-CONFIG)', () => {
 
   test('@REQ: NUR-SHIFT-CONFIG - czwartej aktywnej zmiany nie da się dodać; dezaktywacja zwalnia miejsce', async ({ loginPage, page }) => {
     await loginPage.loginAs('org_admin');
-    const shifts = new ShiftsPage(page);
+    const shifts = new ShiftConfigurationPage(page);
     await shifts.goto();
     await shifts.openConfiguration();
 
