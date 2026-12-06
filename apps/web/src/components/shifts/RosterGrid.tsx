@@ -5,12 +5,14 @@ import Link from 'next/link'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { TableCard, TableStateRow } from '@/components/patterns/TableCard'
 import { RosterCell, type RosterEntry } from '@/components/shifts/RosterCell'
-import { Button } from '@/components/ui/button'
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { formatDayLabel, formatWeekLabel, shiftWeek, weekDays } from '@/lib/shifts/roster-week'
+import { formatDayLabel, formatWeekLabel, shiftWeek, todayWarsaw, weekDays } from '@/lib/shifts/roster-week'
 import { formatShiftRange, trimSeconds } from '@/lib/shifts/shift-definitions'
+import { cn } from '@/lib/utils'
 import type { ShiftStaffOption } from '@/lib/shifts/shift-staff'
 
 export interface RosterShift {
@@ -28,13 +30,14 @@ interface RosterGridProps {
   staff: ShiftStaffOption[]
 }
 
-const navClass = 'inline-flex min-h-touch min-w-touch items-center justify-center gap-1 rounded-lg border border-input px-3 text-sm hover:bg-muted'
+const navClass = buttonVariants({ variant: 'outline', className: 'min-h-touch min-w-touch' })
 
-function RosterSummary({ shift, date, entries, staff }: {
+function RosterSummary({ shift, date, entries, staff, match }: {
   shift: RosterShift
   date: string
   entries: RosterEntry[]
   staff: ShiftStaffOption[]
+  match?: RosterEntry
 }) {
   const lead = entries.find((entry) => entry.isLead)
   const hours = formatShiftRange(trimSeconds(shift.start_time), trimSeconds(shift.end_time))
@@ -43,27 +46,35 @@ function RosterSummary({ shift, date, entries, staff }: {
     <Dialog>
       <DialogTrigger
         data-testid={`roster-summary-${date}-${shift.code}`}
-        render={<Button type="button" variant="ghost" className="min-h-touch min-w-touch w-full flex-col items-start justify-center gap-0 overflow-hidden px-1 text-left" />}
+        data-highlight={match ? 'true' : undefined}
+        render={
+          <Button type="button" variant="ghost" className={cn(
+            'h-16 min-h-touch min-w-touch w-full flex-col items-start justify-center gap-0 px-1 text-left whitespace-normal',
+            match && 'border-primary/50 bg-primary/10 hover:bg-primary/15',
+          )} />
+        }
       >
         {entries.length ? (
           <>
-            <span className="text-xs font-medium">Obsada: {entries.length}</span>
-            <span className="block w-full truncate text-xs text-muted-foreground" title={lead ? `Kierownik zmiany: ${lead.label}` : undefined}>
-              {lead && <span className="sr-only">Kierownik zmiany: </span>}
-              {lead?.label ?? 'Brak kierownika'}
-            </span>
+            <span className="block w-full text-xs font-medium">Obsada: {entries.length}</span>
+            {match ? (
+              <span className="block w-full text-xs font-medium text-primary">{match.isLead ? 'Kierownik' : 'Pracuje'}</span>
+            ) : lead ? (
+              <span className="block w-full truncate text-xs text-muted-foreground" title={`Kierownik zmiany: ${lead.label}`}>
+                <span className="sr-only">Kierownik zmiany: </span>{lead.label}
+              </span>
+            ) : <span className="block w-full text-xs text-muted-foreground">Brak kierownika</span>}
           </>
-        ) : <span className="text-xs text-muted-foreground">Brak obsady</span>}
+        ) : <span className="block w-full text-xs text-muted-foreground">Brak obsady</span>}
       </DialogTrigger>
-      <DialogContent showCloseButton={false}>
-        <DialogHeader>
+      <DialogContent className="[&>[data-slot=dialog-close]]:min-h-touch [&>[data-slot=dialog-close]]:min-w-touch">
+        <DialogHeader className="pr-10">
           <DialogTitle className="break-words">{shift.name}</DialogTitle>
           <DialogDescription className="first-letter:uppercase">{formatDayLabel(date)}.{date.slice(0, 4)} · {hours}</DialogDescription>
         </DialogHeader>
         <div className="min-w-0 [overflow-wrap:anywhere]">
           <RosterCell shiftDefinitionId={shift.id} date={date} code={shift.code} entries={entries} staff={staff} />
         </div>
-        <DialogClose render={<Button type="button" variant="outline" className="min-h-touch justify-self-end" />}>Zamknij</DialogClose>
       </DialogContent>
     </Dialog>
   )
@@ -72,9 +83,14 @@ function RosterSummary({ shift, date, entries, staff }: {
 /** Grafik tygodnia (NUR-SHIFT-LEAD). Na małym ekranie ta sama tabela pokazuje tylko wybrany dzień. */
 export function RosterGrid({ weekStart, shifts, entriesByCell, staff }: RosterGridProps) {
   const days = weekDays(weekStart)
-  const [dayIndex, setDayIndex] = useState(0)
+  const currentDay = todayWarsaw()
+  const [selectedDay, setSelectedDay] = useState('')
   const [person, setPerson] = useState('')
-  const dayClass = (index: number) => index === dayIndex ? undefined : 'hidden lg:table-cell'
+  const dayToShow = days.find((day) => day === selectedDay) ?? days.find((day) => day === currentDay) ?? days[0]
+  const dayClass = (day: string) => day === dayToShow ? undefined : 'hidden md:table-cell'
+  const matches = person ? shifts.reduce((count, shift) => count + days.filter((date) =>
+    entriesByCell[`${shift.id}|${date}`]?.some((entry) => entry.userId === person),
+  ).length, 0) : 0
 
   return (
     <TableCard
@@ -91,33 +107,41 @@ export function RosterGrid({ weekStart, shifts, entriesByCell, staff }: RosterGr
         </nav>
       }
       toolbar={shifts.length > 0 && (
-        <div className="flex flex-wrap gap-3">
-          <label className="grid w-full max-w-64 gap-1 lg:hidden">
-            <span className="text-sm font-medium">Dzień</span>
-            <NativeSelect aria-label="Dzień grafiku" className="w-full capitalize" value={days[dayIndex]} onChange={(event) => setDayIndex(days.indexOf(event.target.value))}>
-              {days.map((day) => <NativeSelectOption key={day} value={day}>{formatDayLabel(day)}</NativeSelectOption>)}
-            </NativeSelect>
-          </label>
-          <label className="grid w-full max-w-64 gap-1">
-            <span className="text-sm font-medium">Osoba</span>
-            <NativeSelect className="w-full" value={person} onChange={(event) => setPerson(event.target.value)}>
-              <NativeSelectOption value="">Wszystkie osoby</NativeSelectOption>
-              {staff.map(({ id, label }) => <NativeSelectOption key={id} value={id}>{label}</NativeSelectOption>)}
-            </NativeSelect>
-          </label>
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-3">
+            <div className="grid w-full max-w-64 gap-1 md:hidden">
+              <Label htmlFor="roster-day">Dzień grafiku</Label>
+              <NativeSelect id="roster-day" className="w-full min-w-touch capitalize" value={dayToShow} onChange={(event) => setSelectedDay(event.target.value)}>
+                {days.map((day) => <NativeSelectOption key={day} value={day}>{formatDayLabel(day)}</NativeSelectOption>)}
+              </NativeSelect>
+            </div>
+            <div className="grid w-full max-w-64 gap-1">
+              <Label htmlFor="roster-person">Osoba</Label>
+              <NativeSelect id="roster-person" className="w-full min-w-touch" value={person} onChange={(event) => setPerson(event.target.value)}>
+                <NativeSelectOption value="">Wszystkie osoby</NativeSelectOption>
+                {staff.map(({ id, label }) => <NativeSelectOption key={id} value={id}>{label}</NativeSelectOption>)}
+              </NativeSelect>
+            </div>
+          </div>
+          {person && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {matches ? `Wyróżnione zmiany w tym tygodniu: ${matches}.` : 'Wybrana osoba nie ma zmian w tym tygodniu.'}
+            </p>
+          )}
         </div>
       )}
     >
-      <Table aria-label="Grafik zmian" className="table-fixed">
+      <Table aria-label="Grafik zmian" className="table-fixed md:min-w-[44rem]">
         <TableHeader>
           <TableRow>
-            <TableHead scope="col" className="w-[45%] lg:w-36">Zmiana</TableHead>
-            {days.map((day, index) => {
+            <TableHead scope="col" className="sticky left-0 z-10 w-[45%] bg-card md:w-28">Zmiana</TableHead>
+            {days.map((day) => {
               const label = formatDayLabel(day)
               const [weekday, shortDate] = label.split(' ')
               return (
-                <TableHead key={day} scope="col" aria-label={label} className={dayClass(index)}>
-                  <span className="block truncate capitalize" title={label}>{weekday}</span>
+                <TableHead key={day} scope="col" aria-label={label} className={dayClass(day)}>
+                  <span className="block capitalize md:hidden xl:block">{weekday}</span>
+                  <span className="hidden capitalize md:block xl:hidden" aria-hidden>{weekday.slice(0, 3)}.</span>
                   <span className="block text-xs text-muted-foreground">{shortDate}</span>
                 </TableHead>
               )
@@ -127,18 +151,16 @@ export function RosterGrid({ weekStart, shifts, entriesByCell, staff }: RosterGr
         <TableBody>
           {shifts.map((shift) => (
             <TableRow key={shift.id}>
-              <TableHead scope="row" className="whitespace-normal">
+              <TableHead scope="row" className="sticky left-0 z-10 bg-card whitespace-normal">
                 <span className="block break-words">{shift.name}</span>
                 <span className="block text-xs font-normal text-muted-foreground">{formatShiftRange(trimSeconds(shift.start_time), trimSeconds(shift.end_time))}</span>
               </TableHead>
-              {days.map((date, index) => {
+              {days.map((date) => {
                 const entries = entriesByCell[`${shift.id}|${date}`] ?? []
-                const matches = !person || entries.some((entry) => entry.userId === person)
+                const match = person ? entries.find((entry) => entry.userId === person) : undefined
                 return (
-                  <TableCell key={date} className={dayClass(index)}>
-                    {matches
-                      ? <RosterSummary shift={shift} date={date} entries={entries} staff={staff} />
-                      : <span className="text-muted-foreground" aria-label="Brak przypisania wybranej osoby">—</span>}
+                  <TableCell key={date} className={dayClass(date)}>
+                    <RosterSummary shift={shift} date={date} entries={entries} staff={staff} match={match} />
                   </TableCell>
                 )
               })}
