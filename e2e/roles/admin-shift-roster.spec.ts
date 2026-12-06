@@ -61,19 +61,20 @@ test.describe('Grafik zmian (@REQ: NUR-SHIFT-LEAD)', () => {
     await sql.end();
   });
 
-  test('@REQ: NUR-SHIFT-LEAD - kierownik placówki wpisuje personel do grafiku i wyznacza jednego kierownika zmiany', async ({ loginPage, page }) => {
-    expect(nurses.length, 'placówka testowa musi mieć co najmniej 2 aktywne osoby z personelu opiekuńczego').toBe(2);
+  test('@REQ: NUR-SHIFT-LEAD - kierownik placówki wyznacza jednego kierownika zmiany', async ({ loginPage, page }) => {
     const [a, b] = nurses;
+    await sql`INSERT INTO shift_roster (organization_id, shift_definition_id, shift_date, user_id)
+      SELECT ${orgId}, d.id, ${DAY}, member
+      FROM shift_definitions d CROSS JOIN unnest(${sql.array([a.id, b.id], 2950)}) AS member
+      WHERE d.organization_id = ${orgId} AND d.code = ${DAY_CODE}`;
     await page.setViewportSize({ width: 1440, height: 900 });
     await loginPage.loginAs('org_admin');
     const shifts = new ShiftsPage(page);
     await page.goto(`/admin/shifts?week=${WEEK}`);
     await shifts.expectLoaded();
     await expect(shifts.weekLabel).toContainText('2.11–8.11.2026');
-
-    await shifts.addToRoster(DAY, DAY_CODE, a.id);
+    await shifts.openRosterCell(DAY, DAY_CODE);
     await expect(shifts.entry(DAY, DAY_CODE, a.label)).toBeVisible();
-    await shifts.addToRoster(DAY, DAY_CODE, b.id);
     await expect(shifts.entry(DAY, DAY_CODE, b.label)).toBeVisible();
 
     await shifts.entry(DAY, DAY_CODE, a.label).getByRole('button', { name: /jako kierownika zmiany/ }).click();

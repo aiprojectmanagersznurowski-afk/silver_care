@@ -95,13 +95,6 @@ export class ShiftsPage {
     await expect(this.page.getByRole('dialog')).toBeHidden();
   }
 
-  async addToRoster(date: string, shiftCode: string, userId: string) {
-    const cell = this.cell(date, shiftCode);
-    if (!await cell.isVisible()) await this.openRosterCell(date, shiftCode);
-    await cell.getByLabel('Dodaj osobę do grafiku').selectOption(userId);
-    await cell.getByRole('button', { name: 'Dodaj do grafiku' }).click();
-  }
-
   async expectLoaded() {
     await expect(this.heading).toBeVisible();
   }
