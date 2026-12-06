@@ -4,6 +4,7 @@ import { OPERATIONAL_REPORT_ENGINE } from '@silvercare/contracts/src/generated/v
 import postgres from 'postgres'
 import { createClient } from '../apps/web/node_modules/@supabase/supabase-js'
 import { LoginPage } from './page-objects/LoginPage'
+import { OperationalReportsPage } from './page-objects/OperationalReportsPage'
 import { StaffMfaPage } from './page-objects/StaffMfaPage'
 
 class ManagerOperationalReportsPage {
@@ -88,16 +89,28 @@ test('@REQ: VOICE-DOCK-REPORTS @REQ: ORG-ISOLATION @REQ: SEC-MFA-STAFF — kiero
     const login = new LoginPage(page)
     const mfa = new StaffMfaPage(page)
     const reports = new ManagerOperationalReportsPage(page)
+    const nav = new OperationalReportsPage(page)
+    await page.setViewportSize(isMobile ? { width: 320, height: 568 } : { width: 1440, height: 900 })
     await login.goto()
     await login.login(email, password)
     await mfa.expectChallenge()
     await mfa.enrollTotp()
-    await reports.showMenu(isMobile)
-    await reports.openFromMenu()
-    await reports.expectCategories(foreignCategory)
+    await nav.navigateFromAdminMenu(isMobile)
+    await nav.expectAdminSidebarActive(isMobile)
+    await nav.expectNoHorizontalOverflow()
+    await expect(page.getByText('Brak raportów operacyjnych', { exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Kategorie raportów' })).toHaveCount(0)
 
-    await insertReport(org, summary)
-    await reports.openGeneratedReport(summary)
+    const [inserted] = await insertReport(org, summary).returning('id')
+    await page.reload()
+    await nav.openReportByTitleOrSummary(inserted.id, summary)
+    await expect(page).toHaveURL(new RegExp(`/admin/reports/operational/${inserted.id}/?$`))
+    await nav.expectAdminSidebarActive(isMobile)
+    await page.reload()
+    await nav.expectAdminSidebarActive(isMobile)
+    await page.getByRole('link', { name: 'Wróć do raportów operacyjnych', exact: true }).click()
+    await expect(page).toHaveURL(/\/admin\/reports\/operational\/?$/)
+    await nav.expectAdminSidebarActive(isMobile)
     await page.screenshot({ path: testInfo.outputPath('raporty-operacyjne.png'), fullPage: true })
 
     await sql`INSERT INTO public.organization_feature_flags (organization_id, feature_key, enabled, updated_by)
