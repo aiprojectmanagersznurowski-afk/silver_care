@@ -41,12 +41,17 @@ test.describe('Grafik zmian (@REQ: NUR-SHIFT-LEAD)', () => {
     const [admin] = await sql`SELECT raw_app_meta_data->>'organization_id' AS org FROM auth.users WHERE email = ${TEST_USERS.org_admin.email}`;
     orgId = admin.org;
     nurses = await sql<{ id: string; label: string }[]>`
-      INSERT INTO auth.users (id, instance_id, aud, role, email, raw_app_meta_data, raw_user_meta_data)
+      INSERT INTO auth.users (
+        id, instance_id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+        confirmation_token, recovery_token, email_change_token_new, email_change, email_change_token_current,
+        phone_change, phone_change_token, reauthentication_token
+      )
       SELECT gen_random_uuid(), (SELECT instance_id FROM auth.users WHERE email = ${TEST_USERS.org_admin.email}),
         'authenticated', 'authenticated',
         'e2e-roster-lead-' || gen_random_uuid() || '@example.test',
         jsonb_build_object('role', 'nurse', 'organization_id', ${orgId}::text),
-        jsonb_build_object('full_name', 'E2EGrafik Zmianowy ' || i)
+        jsonb_build_object('full_name', 'E2EGrafik Zmianowy ' || i),
+        now(), now(), '', '', '', '', '', '', '', ''
       FROM generate_series(1, 2) AS i
       RETURNING id, raw_user_meta_data->>'full_name' AS label
     `;
@@ -93,12 +98,17 @@ test.describe('Grafik zmian (@REQ: NUR-SHIFT-LEAD)', () => {
 
   test('@REQ: NUR-SHIFT-CONFIG - grupowy zapis zachowuje wybór i nie powiela wpisów', async ({ loginPage, page }) => {
     const people = await sql<{ id: string; label: string }[]>`
-      INSERT INTO auth.users (id, instance_id, aud, role, email, raw_app_meta_data, raw_user_meta_data)
+      INSERT INTO auth.users (
+        id, instance_id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+        confirmation_token, recovery_token, email_change_token_new, email_change, email_change_token_current,
+        phone_change, phone_change_token, reauthentication_token
+      )
       SELECT gen_random_uuid(), (SELECT instance_id FROM auth.users WHERE email = ${TEST_USERS.org_admin.email}),
         'authenticated', 'authenticated',
         'e2e-roster-' || gen_random_uuid() || '@example.test',
         jsonb_build_object('role', 'nurse', 'organization_id', ${orgId}::text),
-        jsonb_build_object('full_name', 'E2EGrafik Opiekun' || lpad(i::text, 2, '0'))
+        jsonb_build_object('full_name', 'E2EGrafik Opiekun' || lpad(i::text, 2, '0')),
+        now(), now(), '', '', '', '', '', '', '', ''
       FROM generate_series(1, 60) AS i
       RETURNING id, raw_user_meta_data->>'full_name' AS label
     `;
