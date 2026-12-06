@@ -40,9 +40,15 @@ test.describe('Grafik zmian (@REQ: NUR-SHIFT-LEAD)', () => {
     sql = postgres(dbUrl!, { prepare: false });
     const [admin] = await sql`SELECT raw_app_meta_data->>'organization_id' AS org FROM auth.users WHERE email = ${TEST_USERS.org_admin.email}`;
     orgId = admin.org;
-    nurses = await sql`SELECT id::text AS id, COALESCE(NULLIF(trim(raw_user_meta_data->>'full_name'), ''), email) AS label FROM auth.users
-      WHERE raw_app_meta_data->>'organization_id' = ${orgId} AND raw_app_meta_data->>'role' = 'nurse' AND COALESCE(raw_app_meta_data->>'is_active', 'true') <> 'false'
-      ORDER BY email LIMIT 2` as unknown as { id: string; label: string }[];
+    nurses = await sql<{ id: string; label: string }[]>`
+      INSERT INTO auth.users (id, aud, role, email, raw_app_meta_data, raw_user_meta_data)
+      SELECT gen_random_uuid(), 'authenticated', 'authenticated',
+        'e2e-roster-lead-' || gen_random_uuid() || '@example.test',
+        jsonb_build_object('role', 'nurse', 'organization_id', ${orgId}::text),
+        jsonb_build_object('full_name', 'E2EGrafik Zmianowy ' || i)
+      FROM generate_series(1, 2) AS i
+      RETURNING id, raw_user_meta_data->>'full_name' AS label
+    `;
     await sql`DELETE FROM public.shift_definitions WHERE organization_id = ${orgId} AND name LIKE ${PREFIX + '%'}`;
     await sql`INSERT INTO public.shift_definitions (organization_id, code, name, start_time, end_time, order_index) VALUES
       (${orgId}, ${DAY_CODE}, ${PREFIX + 'Dzienna'}, '07:00', '19:00', 901), (${orgId}, ${'E2E-NOCNA'}, ${PREFIX + 'Nocna'}, '19:00', '07:00', 902)`;
@@ -50,6 +56,7 @@ test.describe('Grafik zmian (@REQ: NUR-SHIFT-LEAD)', () => {
 
   test.afterAll(async () => {
     await sql`DELETE FROM public.shift_definitions WHERE organization_id = ${orgId} AND name LIKE ${PREFIX + '%'}`;
+    if (nurses.length) await sql`DELETE FROM auth.users WHERE id = ANY(${sql.array(nurses.map(person => person.id), 2950)})`;
     await sql.end();
   });
 
