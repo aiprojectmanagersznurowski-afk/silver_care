@@ -62,7 +62,7 @@ export class ShiftsPage {
   }
 
   entry(date: string, shiftCode: string, who: string): Locator {
-    return this.cell(date, shiftCode).locator('[data-testid="roster-entry"]').filter({ hasText: who });
+    return this.cell(date, shiftCode).locator('[data-testid="roster-entry"]').filter({ has: this.page.getByText(who, { exact: true }) });
   }
 
   get rosterTable() {
@@ -83,11 +83,15 @@ export class ShiftsPage {
 
   async openRosterCell(date: string, shiftCode: string) {
     await this.summary(date, shiftCode).click();
-    await expect(this.cell(date, shiftCode)).toBeVisible();
+    const editor = this.cell(date, shiftCode);
+    await expect(editor).toBeVisible();
+    return editor;
   }
 
   async closeRosterCell() {
-    await this.page.getByRole('dialog').getByRole('button', { name: 'Zamknij', exact: true }).click();
+    const close = this.page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true });
+    await expect(close).toBeVisible();
+    await close.click();
     await expect(this.page.getByRole('dialog')).toBeHidden();
   }
 
