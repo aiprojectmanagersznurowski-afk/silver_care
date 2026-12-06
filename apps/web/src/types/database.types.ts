@@ -1,6 +1,6 @@
 // ==============================================================================
 // Automatycznie wygenerowane typy bazy danych Silver Care (PostgreSQL/Supabase)
-// Wygenerowano: 2026-11-22T20:32:21.324Z
+// Wygenerowano: 2026-12-06T20:07:59.851Z
 // ==============================================================================
 
 export type Json =
@@ -448,13 +448,17 @@ export interface Database {
           report_id: string
           last_generated_fingerprint: string
           source_segment_ids: unknown[]
+          app_draft_entries: Json
+          manually_edited: boolean
         }
         Insert: {
           resident_id: string
           report_day: string
           report_id: string
           last_generated_fingerprint: string
-          source_segment_ids: unknown[]
+          source_segment_ids?: unknown[]
+          app_draft_entries?: Json
+          manually_edited?: boolean
         }
         Update: {
           resident_id?: string
@@ -462,6 +466,8 @@ export interface Database {
           report_id?: string
           last_generated_fingerprint?: string
           source_segment_ids?: unknown[]
+          app_draft_entries?: Json
+          manually_edited?: boolean
         }
         Relationships: [
           {
@@ -497,6 +503,153 @@ export interface Database {
           depends_on?: unknown[]
         }
         Relationships: [
+        ]
+      }
+      operational_group_tasks: {
+        Row: {
+          id: string
+          organization_id: string
+          group_id: string
+          proposal_id: string
+          source_report_id: string | null
+          title: string
+          status: string
+          assigned_by: string | null
+          claimed_by: string | null
+          claimed_at: string | null
+          completed_by: string | null
+          completed_at: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          organization_id: string
+          group_id: string
+          proposal_id: string
+          source_report_id?: string | null
+          title: string
+          status?: string
+          assigned_by?: string | null
+          claimed_by?: string | null
+          claimed_at?: string | null
+          completed_by?: string | null
+          completed_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          organization_id?: string
+          group_id?: string
+          proposal_id?: string
+          source_report_id?: string | null
+          title?: string
+          status?: string
+          assigned_by?: string | null
+          claimed_by?: string | null
+          claimed_at?: string | null
+          completed_by?: string | null
+          completed_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operational_group_tasks_group_id_organization_id_fkey"
+            columns: ["group_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "operational_task_groups"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "operational_group_tasks_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "operational_group_tasks_proposal_id_organization_id_fkey"
+            columns: ["proposal_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "operational_report_action_proposals"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "operational_group_tasks_source_report_id_fkey"
+            columns: ["source_report_id"]
+            isOneToOne: false
+            referencedRelation: "operational_reports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      operational_report_action_proposals: {
+        Row: {
+          id: string
+          organization_id: string
+          report_id: string
+          source_version: number
+          item_index: number
+          original_text: string
+          edited_text: string
+          target_group_id: string | null
+          status: string
+          decided_by: string | null
+          decided_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          organization_id: string
+          report_id: string
+          source_version: number
+          item_index: number
+          original_text: string
+          edited_text: string
+          target_group_id?: string | null
+          status?: string
+          decided_by?: string | null
+          decided_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          organization_id?: string
+          report_id?: string
+          source_version?: number
+          item_index?: number
+          original_text?: string
+          edited_text?: string
+          target_group_id?: string | null
+          status?: string
+          decided_by?: string | null
+          decided_at?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operational_report_action_pro_target_group_id_organization_fkey"
+            columns: ["target_group_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "operational_task_groups"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "operational_report_action_proposals_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "operational_report_action_proposals_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "operational_reports"
+            referencedColumns: ["id"]
+          },
         ]
       }
       operational_report_jobs: {
@@ -558,6 +711,7 @@ export interface Database {
           approved_at: string | null
           created_at: string
           updated_at: string
+          content_version: number
         }
         Insert: {
           id?: string
@@ -576,6 +730,7 @@ export interface Database {
           approved_at?: string | null
           created_at?: string
           updated_at?: string
+          content_version?: number
         }
         Update: {
           id?: string
@@ -594,6 +749,7 @@ export interface Database {
           approved_at?: string | null
           created_at?: string
           updated_at?: string
+          content_version?: number
         }
         Relationships: [
           {
@@ -605,6 +761,86 @@ export interface Database {
           },
           {
             foreignKeyName: "operational_reports_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      operational_task_group_members: {
+        Row: {
+          id: string
+          organization_id: string
+          group_id: string
+          user_id: string
+          created_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          organization_id: string
+          group_id: string
+          user_id: string
+          created_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          organization_id?: string
+          group_id?: string
+          user_id?: string
+          created_by?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operational_task_group_members_group_id_organization_id_fkey"
+            columns: ["group_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "operational_task_groups"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "operational_task_group_members_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      operational_task_groups: {
+        Row: {
+          id: string
+          organization_id: string
+          name: string
+          archived_at: string | null
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          organization_id: string
+          name: string
+          archived_at?: string | null
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          organization_id?: string
+          name?: string
+          archived_at?: string | null
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operational_task_groups_organization_id_fkey"
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
@@ -651,30 +887,6 @@ export interface Database {
           },
         ]
       }
-      platform_ai_config: {
-        Row: {
-          id: boolean
-          stt_provider: string
-          auto_fallback_enabled: boolean
-          updated_by: string | null
-          updated_at: string
-        }
-        Insert: {
-          id?: boolean
-          stt_provider: string
-          auto_fallback_enabled?: boolean
-          updated_by?: string | null
-          updated_at?: string
-        }
-        Update: {
-          id?: boolean
-          stt_provider?: string
-          auto_fallback_enabled?: boolean
-          updated_by?: string | null
-          updated_at?: string
-        }
-        Relationships: []
-      }
       organization_report_configs: {
         Row: {
           id: string
@@ -691,6 +903,7 @@ export interface Database {
           archived_at: string | null
           created_at: string
           updated_at: string
+          default_group_id: string | null
         }
         Insert: {
           id?: string
@@ -707,6 +920,7 @@ export interface Database {
           archived_at?: string | null
           created_at?: string
           updated_at?: string
+          default_group_id?: string | null
         }
         Update: {
           id?: string
@@ -723,8 +937,16 @@ export interface Database {
           archived_at?: string | null
           created_at?: string
           updated_at?: string
+          default_group_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "organization_report_configs_default_group_fkey"
+            columns: ["default_group_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "operational_task_groups"
+            referencedColumns: ["id", "organization_id"]
+          },
           {
             foreignKeyName: "organization_report_configs_organization_id_fkey"
             columns: ["organization_id"]
@@ -857,6 +1079,31 @@ export interface Database {
             referencedRelation: "residents"
             referencedColumns: ["id"]
           },
+        ]
+      }
+      platform_ai_config: {
+        Row: {
+          id: boolean
+          stt_provider: string
+          auto_fallback_enabled: boolean
+          updated_by: string | null
+          updated_at: string
+        }
+        Insert: {
+          id?: boolean
+          stt_provider: string
+          auto_fallback_enabled?: boolean
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          stt_provider?: string
+          auto_fallback_enabled?: boolean
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Relationships: [
         ]
       }
       polar_oauth_tokens: {
@@ -1609,79 +1856,79 @@ export interface Database {
       }
       shift_task_voice_suggestions: {
         Row: {
-          author_attribution: string
-          author_id: string
-          decided_at: string | null
-          decided_by: string | null
-          decision: string | null
-          draft_id: string | null
-          draft_updated_at: string | null
-          fragment_index: number
           id: string
-          kind: string
           organization_id: string
-          quote: string
-          received_at: string
-          recorded_at: string
-          resident_id: string | null
-          result_task_id: string | null
-          segment_id: string | null
-          shift_date: string
           shift_definition_id: string
-          source_id: string
-          source_kind: string
+          shift_date: string
           task_id: string
+          resident_id: string | null
+          segment_id: string | null
+          draft_id: string | null
+          source_id: string
+          fragment_index: number
+          source_kind: string
+          author_id: string
+          author_attribution: string
+          recorded_at: string
+          received_at: string
+          draft_updated_at: string | null
           task_updated_at: string
+          kind: string
+          quote: string
+          decision: string | null
+          decided_by: string | null
+          decided_at: string | null
+          result_task_id: string | null
         }
         Insert: {
-          author_attribution: string
-          author_id: string
-          decided_at?: string | null
-          decided_by?: string | null
-          decision?: string | null
-          draft_id?: string | null
-          draft_updated_at?: string | null
-          fragment_index: number
           id?: string
-          kind: string
           organization_id: string
-          quote: string
-          received_at: string
-          recorded_at: string
-          resident_id?: string | null
-          result_task_id?: string | null
-          segment_id?: string | null
-          shift_date: string
           shift_definition_id: string
-          source_id: string
-          source_kind: string
+          shift_date: string
           task_id: string
+          resident_id?: string | null
+          segment_id?: string | null
+          draft_id?: string | null
+          source_id: string
+          fragment_index: number
+          source_kind: string
+          author_id: string
+          author_attribution: string
+          recorded_at: string
+          received_at: string
+          draft_updated_at?: string | null
           task_updated_at: string
+          kind: string
+          quote: string
+          decision?: string | null
+          decided_by?: string | null
+          decided_at?: string | null
+          result_task_id?: string | null
         }
         Update: {
-          author_attribution?: string
-          author_id?: string
-          decided_at?: string | null
-          decided_by?: string | null
-          decision?: string | null
-          draft_id?: string | null
-          draft_updated_at?: string | null
-          fragment_index?: number
           id?: string
-          kind?: string
           organization_id?: string
-          quote?: string
-          received_at?: string
-          recorded_at?: string
-          resident_id?: string | null
-          result_task_id?: string | null
-          segment_id?: string | null
-          shift_date?: string
           shift_definition_id?: string
-          source_id?: string
-          source_kind?: string
+          shift_date?: string
           task_id?: string
+          resident_id?: string | null
+          segment_id?: string | null
+          draft_id?: string | null
+          source_id?: string
+          fragment_index?: number
+          source_kind?: string
+          author_id?: string
+          author_attribution?: string
+          recorded_at?: string
+          received_at?: string
+          draft_updated_at?: string | null
           task_updated_at?: string
+          kind?: string
+          quote?: string
+          decision?: string | null
+          decided_by?: string | null
+          decided_at?: string | null
+          result_task_id?: string | null
         }
         Relationships: [
           {
@@ -1697,13 +1944,6 @@ export interface Database {
             isOneToOne: false
             referencedRelation: "organizations"
             referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "shift_task_voice_suggestions_resident_id_fkey"
-            columns: ["resident_id"]
-            isOneToOne: false
-            referencedRelation: "resident_sync_status"
-            referencedColumns: ["resident_id"]
           },
           {
             foreignKeyName: "shift_task_voice_suggestions_resident_id_fkey"
@@ -2501,60 +2741,6 @@ export interface Database {
       }
     }
     Functions: {
-      split_voice_segment: {
-        Args: {
-          p_segment_id: string
-          p_expected_version: number
-          p_request_id: string
-          p_parts: Json
-        }
-        Returns: Json
-      }
-      sync_voice_task_suggestions: {
-        Args: {
-          p_draft_id: string | null
-          p_matches: Json
-          p_segment_id: string | null
-          p_token: string
-        }
-        Returns: Json
-      }
-      decide_shift_task_voice_suggestion: {
-        Args: {
-          p_decision: string
-          p_evidence_id: string
-          p_reason: string | null
-          p_target_date: string | null
-          p_target_definition_id: string | null
-        }
-        Returns: string
-      }
-      read_shift_handover_audit: {
-        Args: {
-          p_shift: string
-          p_date: string
-          p_offset: number
-        }
-        Returns: Json
-      }
-      read_shift_task_carries: {
-        Args: {
-          p_shift: string
-          p_date: string
-        }
-        Returns: { task_id: string }[]
-      }
-      record_app_voice_task_draft: {
-        Args: {
-          p_audio_hash: string
-          p_author_id: string
-          p_client_uuid: string
-          p_recorded_at: string
-          p_resident_id: string
-          p_transcript: string
-        }
-        Returns: Json
-      }
       admit_resident_with_bed: {
         Args: {
           p_first_name: string
@@ -2569,6 +2755,12 @@ export interface Database {
         }
         Returns: Json
       }
+      approve_operational_report: {
+        Args: {
+          p_report_id: string
+        }
+        Returns: Database["public"]["Tables"]["operational_reports"]["Row"] | null
+      }
       approve_shift_handover: {
         Args: {
           p_shift: string
@@ -2576,36 +2768,21 @@ export interface Database {
           p_revision: string
           p_completeness: string
           p_reason: string
-          p_expected_source_ids?: string[]
+          p_expected_source_ids?: unknown[] | null
         }
         Returns: number
-      }
-      refresh_due_shift_handovers: {
-        Args: { p_buffer_minutes: number; p_now?: string; p_org?: string }
-        Returns: number
-      }
-      register_shift_handover_manifest: {
-        Args: {
-          p_org: string
-          p_shift: string
-          p_date: string
-          p_version: number
-          p_manifest_id: string
-          p_source_ids: string[]
-        }
-        Returns: undefined
-      }
-      approve_operational_report: {
-        Args: {
-          p_report_id: string
-        }
-        Returns: Database["public"]["Tables"]["operational_reports"]["Row"] | null
       }
       bed_count: {
         Args: {
           r: Database["public"]["Tables"]["rooms"]["Row"]
         }
         Returns: number
+      }
+      can_play_voice_segment: {
+        Args: {
+          p_segment_id: string
+        }
+        Returns: boolean
       }
       cancel_resident_death_report_atomic: {
         Args: {
@@ -2614,10 +2791,6 @@ export interface Database {
         Returns: undefined
       }
       check_mfa_requirement: {
-        Args: Record<PropertyKey, never>
-        Returns: boolean
-      }
-      staff_mfa_satisfied: {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
@@ -2634,12 +2807,6 @@ export interface Database {
         }
         Returns: Json
       }
-      can_play_voice_segment: {
-        Args: {
-          p_segment_id: string
-        }
-        Returns: boolean
-      }
       claim_voice_capture: {
         Args: {
           p_capture_id?: string | null
@@ -2647,6 +2814,12 @@ export interface Database {
         Returns: Database["public"]["Tables"]["voice_captures"]["Row"][]
       }
       claim_voice_segment_projection: {
+        Args: {
+          p_segment_id?: string | null
+        }
+        Returns: Json
+      }
+      claim_voice_segment_transcription: {
         Args: {
           p_segment_id?: string | null
         }
@@ -2666,15 +2839,6 @@ export interface Database {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
-      commit_voice_device_upload: {
-        Args: {
-          p_token_hash: string
-          p_capture_id: string
-          p_attempt_id: string
-          p_sha256: string
-        }
-        Returns: string
-      }
       commit_facility_structure: {
         Args: {
           p_rooms: Json
@@ -2688,6 +2852,15 @@ export interface Database {
           p_confirm_capacity: boolean
         }
         Returns: Json
+      }
+      commit_voice_device_upload: {
+        Args: {
+          p_token_hash: string
+          p_capture_id: string
+          p_attempt_id: string
+          p_sha256: string
+        }
+        Returns: string
       }
       complete_operational_report_job: {
         Args: {
@@ -2703,12 +2876,6 @@ export interface Database {
           p_result: Json
         }
         Returns: boolean
-      }
-      claim_voice_segment_transcription: {
-        Args: {
-          p_segment_id?: string | null
-        }
-        Returns: Json
       }
       complete_voice_capture_failure: {
         Args: {
@@ -2738,6 +2905,38 @@ export interface Database {
         }
         Returns: Database["public"]["Tables"]["organization_report_configs"]["Row"] | null
       }
+      correct_voice_segment_time: {
+        Args: {
+          p_segment_id: string
+          p_expected_version: number
+          p_request_id: string
+          p_mode: string
+          p_basis: string
+          p_local_start?: string | null
+          p_utc_offset_minutes?: number | null
+          p_shift_definition_id?: string | null
+          p_shift_date?: string | null
+        }
+        Returns: Json
+      }
+      decide_operational_report_proposals: {
+        Args: {
+          p_report_id: string
+          p_expected_version: number
+          p_decisions: Json
+        }
+        Returns: Json
+      }
+      decide_shift_task_voice_suggestion: {
+        Args: {
+          p_evidence_id: string
+          p_decision: string
+          p_reason: string
+          p_target_definition_id: string
+          p_target_date: string
+        }
+        Returns: string
+      }
       declare_voice_capture_author: {
         Args: {
           p_capture_id: string
@@ -2752,19 +2951,9 @@ export interface Database {
         }
         Returns: undefined
       }
-      correct_voice_segment_time: {
-        Args: {
-          p_segment_id: string
-          p_expected_version: number
-          p_request_id: string
-          p_mode: string
-          p_basis: string
-          p_local_start?: string | null
-          p_utc_offset_minutes?: number | null
-          p_shift_definition_id?: string | null
-          p_shift_date?: string | null
-        }
-        Returns: Json
+      enforce_staff_mfa: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
       }
       expire_voice_captures: {
         Args: Record<PropertyKey, never>
@@ -2968,6 +3157,16 @@ export interface Database {
         }
         Returns: Database["public"]["Tables"]["organization_report_configs"]["Row"][]
       }
+      get_shift_plan_status: {
+        Args: {
+          p_shift: string
+          p_date: string
+        }
+        Returns: {
+          version: number
+          stale: boolean
+        }[]
+      }
       get_superadmin_organization_summary: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -3029,16 +3228,6 @@ export interface Database {
           target_resident_id: string
         }
         Returns: boolean
-      }
-      get_shift_plan_status: {
-        Args: {
-          p_shift: string
-          p_date: string
-        }
-        Returns: {
-          version: number
-          stale: boolean
-        }[]
       }
       is_shift_lead: {
         Args: {
@@ -3185,20 +3374,49 @@ export interface Database {
         }
         Returns: string
       }
+      queue_abandoned_voice_transcripts: {
+        Args: {
+          p_capture_id: string
+          p_paths: unknown[]
+        }
+        Returns: number
+      }
       read_operational_report_material: {
         Args: {
           p_token: string
         }
         Returns: Json
       }
-      queue_abandoned_voice_transcripts: {
-        Args: { p_capture_id: string; p_paths: string[] }
-        Returns: number
+      read_shift_handover_audit: {
+        Args: {
+          p_shift: string
+          p_date: string
+          p_offset: number
+        }
+        Returns: Json
+      }
+      read_shift_task_carries: {
+        Args: {
+          p_shift: string
+          p_date: string
+        }
+        Returns: string[]
       }
       read_voice_capture_context: {
         Args: {
           p_capture_id: string
           p_token: string
+        }
+        Returns: Json
+      }
+      record_app_voice_task_draft: {
+        Args: {
+          p_author_id: string
+          p_resident_id: string
+          p_client_uuid: string
+          p_transcript: string
+          p_recorded_at: string
+          p_audio_hash: string
         }
         Returns: Json
       }
@@ -3238,6 +3456,25 @@ export interface Database {
           p_metadata_json: string
         }
         Returns: Database["public"]["Tables"]["voice_sanitized_events"]["Row"] | null
+      }
+      refresh_due_shift_handovers: {
+        Args: {
+          p_buffer_minutes: number
+          p_now?: string | null
+          p_org?: string | null
+        }
+        Returns: number
+      }
+      register_shift_handover_manifest: {
+        Args: {
+          p_org: string
+          p_shift: string
+          p_date: string
+          p_version: number
+          p_manifest_id: string
+          p_source_ids: unknown[]
+        }
+        Returns: undefined
       }
       register_stored_device_capture: {
         Args: {
@@ -3282,17 +3519,6 @@ export interface Database {
         }
         Returns: boolean
       }
-      review_voice_segment_scope: {
-        Args: {
-          p_segment_id: string
-          p_expected_version: number
-          p_request_id: string
-          p_scope: string
-          p_resident_id?: string | null
-          p_author_id?: string | null
-        }
-        Returns: Json
-      }
       resolve_voice_segment: {
         Args: {
           p_segment_id: string
@@ -3309,6 +3535,17 @@ export interface Database {
         }
         Returns: string
       }
+      review_voice_segment_scope: {
+        Args: {
+          p_segment_id: string
+          p_expected_version: number
+          p_request_id: string
+          p_scope: string
+          p_resident_id?: string | null
+          p_author_id?: string | null
+        }
+        Returns: Json
+      }
       revoke_consent: {
         Args: {
           p_id: string
@@ -3321,6 +3558,15 @@ export interface Database {
         }
         Returns: undefined
       }
+      set_operational_task_group_member: {
+        Args: {
+          p_org_id: string
+          p_group_id: string
+          p_user_id: string
+          p_member: boolean
+        }
+        Returns: boolean
+      }
       set_organization_feature_flag: {
         Args: {
           p_org_id: string
@@ -3329,12 +3575,20 @@ export interface Database {
         }
         Returns: Json
       }
+      set_organization_report_category_default_group: {
+        Args: {
+          p_org_id: string
+          p_category_code: string
+          p_group_id?: string | null
+        }
+        Returns: Database["public"]["Tables"]["organization_report_configs"]["Row"] | null
+      }
       set_platform_ai_config: {
         Args: {
           p_stt_provider: string
           p_auto_fallback_enabled: boolean
         }
-        Returns: Database["public"]["Tables"]["platform_ai_config"]["Row"]
+        Returns: Database["public"]["Tables"]["platform_ai_config"]["Row"] | null
       }
       set_voice_capture_retention: {
         Args: {
@@ -3353,12 +3607,56 @@ export interface Database {
         }
         Returns: string
       }
+      split_voice_segment: {
+        Args: {
+          p_segment_id: string
+          p_expected_version: number
+          p_request_id: string
+          p_parts: Json
+        }
+        Returns: Json
+      }
+      staff_mfa_satisfied: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      sync_operational_report_proposals: {
+        Args: {
+          p_report_id: string
+        }
+        Returns: Database["public"]["Tables"]["operational_report_action_proposals"]["Row"][]
+      }
+      sync_voice_task_suggestions: {
+        Args: {
+          p_segment_id: string
+          p_draft_id: string
+          p_token: string
+          p_matches: Json
+        }
+        Returns: Json
+      }
       transfer_resident_bed: {
         Args: {
           p_resident_id: string
           p_new_bed_id: string
         }
         Returns: undefined
+      }
+      update_operational_group_task_status: {
+        Args: {
+          p_task_id: string
+          p_status: string
+        }
+        Returns: Database["public"]["Tables"]["operational_group_tasks"]["Row"] | null
+      }
+      upsert_operational_task_group: {
+        Args: {
+          p_org_id: string
+          p_group_id?: string | null
+          p_name?: string | null
+          p_archived?: boolean | null
+        }
+        Returns: Database["public"]["Tables"]["operational_task_groups"]["Row"] | null
       }
       upsert_organization_report_category: {
         Args: {

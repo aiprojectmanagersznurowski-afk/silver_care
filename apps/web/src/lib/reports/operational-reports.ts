@@ -153,7 +153,7 @@ export async function fetchOperationalReportDetail(params: {
   }
   const result = await supabase
     .from(OPERATIONAL_REPORT_ENGINE.reportResource)
-    .select('id, status, requires_regeneration, period_start, period_end, content, organization_report_configs(category_label)')
+    .select('id, status, requires_regeneration, period_start, period_end, content, content_version, organization_report_configs(category_label)')
     .eq('id', reportId)
     .eq('organization_id', orgId)
     .maybeSingle()
