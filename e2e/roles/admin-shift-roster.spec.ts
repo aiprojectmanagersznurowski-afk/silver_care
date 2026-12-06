@@ -84,8 +84,9 @@ test.describe('Grafik zmian (@REQ: NUR-SHIFT-LEAD)', () => {
   test('@REQ: NUR-SHIFT-LEAD - tygodniowa tabela zachowuje wymiary, a filtr wskazuje zmianę nocną', async ({ loginPage, page }) => {
     const longName = 'E2EGrafik Bardzodługienazwiskopersonelu'.repeat(4);
     const people = await sql<{ id: string; label: string }[]>`
-      INSERT INTO auth.users (id, aud, role, email, raw_app_meta_data, raw_user_meta_data)
-      SELECT gen_random_uuid(), 'authenticated', 'authenticated',
+      INSERT INTO auth.users (id, instance_id, aud, role, email, raw_app_meta_data, raw_user_meta_data)
+      SELECT gen_random_uuid(), (SELECT instance_id FROM auth.users WHERE email = ${TEST_USERS.org_admin.email}),
+        'authenticated', 'authenticated',
         'e2e-roster-size-' || gen_random_uuid() || '@example.test',
         jsonb_build_object('role', 'nurse', 'organization_id', ${orgId}::text),
         jsonb_build_object('full_name', CASE WHEN i = 1 THEN ${longName}::text ELSE 'E2EGrafik Członek ' || i END)
