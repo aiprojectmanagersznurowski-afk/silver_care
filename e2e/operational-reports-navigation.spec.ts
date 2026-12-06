@@ -79,12 +79,13 @@ test('@REQ: VOICE-DOCK-REPORTS @REQ: ORG-ISOLATION @REQ: SEC-MFA-STAFF — kiero
     userId = data.user.id
     await sql`UPDATE public.organization_report_configs SET category_label = ${foreignCategory}
       WHERE organization_id = ${otherOrg} AND category_code = ${category.code}`
-    const insertReport = (organizationId: string, text: string) => sql`
+    const insertReport = (organizationId: string, text: string, periodEnd = '2026-11-19T00:00:00Z', categoryCode = category.code, status: 'DRAFT' | 'APPROVED' = 'DRAFT') => sql`
       INSERT INTO public.operational_reports (organization_id, category_code, period_start, period_end,
-        source_event_ids, content, ai_model, ai_prompt_version, ai_generated_at)
-      VALUES (${organizationId}, ${category.code}, '2026-11-18T00:00:00Z', '2026-11-19T00:00:00Z',
-        '{}', ${sql.json({ summary: text })}, 'fixture', 'fixture', now())`
-    await insertReport(otherOrg, 'Raport drugiej placówki.')
+        source_event_ids, content, status, ai_model, ai_prompt_version, ai_generated_at)
+      VALUES (${organizationId}, ${categoryCode}, '2026-11-18T00:00:00Z', ${periodEnd},
+        '{}', ${sql.json({ summary: text })}, ${status}, 'fixture', 'fixture', now())
+      RETURNING id`
+    const [foreignReport] = await insertReport(otherOrg, 'Raport drugiej placówki.')
 
     const login = new LoginPage(page)
     const mfa = new StaffMfaPage(page)
@@ -101,7 +102,7 @@ test('@REQ: VOICE-DOCK-REPORTS @REQ: ORG-ISOLATION @REQ: SEC-MFA-STAFF — kiero
     await expect(page.getByText('Brak raportów operacyjnych', { exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Kategorie raportów' })).toHaveCount(0)
 
-    const [inserted] = await insertReport(org, summary).returning('id')
+    const [inserted] = await insertReport(org, summary)
     await page.reload()
     await nav.openReportByTitleOrSummary(inserted.id, summary)
     await expect(page).toHaveURL(new RegExp(`/admin/reports/operational/${inserted.id}/?$`))
@@ -113,9 +114,13 @@ test('@REQ: VOICE-DOCK-REPORTS @REQ: ORG-ISOLATION @REQ: SEC-MFA-STAFF — kiero
     await nav.expectAdminSidebarActive(isMobile)
     await page.screenshot({ path: testInfo.outputPath('raporty-operacyjne.png'), fullPage: true })
 
+    // Izolacja drugiej placówki i błąd nieistniejącego raportu przy bezpośrednim wejściu
+    await page.goto(`/admin/reports/operational/${foreignReport.id}`)
+    await expect(page.getByText('Nie znaleziono raportu', { exact: true })).toBeVisible()
+
     await sql`INSERT INTO public.organization_feature_flags (organization_id, feature_key, enabled, updated_by)
       VALUES (${org}, ${OPERATIONAL_REPORT_ENGINE.moduleKey}, false, ${userId})`
-    await reports.expectDisabled(page.url())
+    await reports.expectDisabled('/admin/reports/operational')
   } finally {
     await sql`DELETE FROM public.operational_reports WHERE organization_id IN (${org}, ${otherOrg})`
     await sql`DELETE FROM public.organization_feature_flags WHERE organization_id = ${org}`
