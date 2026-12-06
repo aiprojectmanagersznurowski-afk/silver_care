@@ -119,6 +119,10 @@ export const RESOURCES = [
   "voice_storage_deletions",
   "voice_app_report_jobs",
   "shift_task_voice_suggestions",
+  "operational_task_groups",
+  "operational_task_group_members",
+  "operational_report_action_proposals",
+  "operational_group_tasks",
   "platform_ai_config"
 ] as const;
 
@@ -708,6 +712,61 @@ export const MATRIX = [
     ],
     "create": [],
     "update": [],
+    "delete": []
+  },
+  {
+    "resource": "operational_task_groups",
+    "read": [
+      "org_admin:own",
+      "nurse:own"
+    ],
+    "create": [
+      "org_admin"
+    ],
+    "update": [
+      "org_admin:own"
+    ],
+    "delete": []
+  },
+  {
+    "resource": "operational_task_group_members",
+    "read": [
+      "org_admin:own",
+      "nurse:own"
+    ],
+    "create": [
+      "org_admin"
+    ],
+    "update": [],
+    "delete": [
+      "org_admin:own"
+    ]
+  },
+  {
+    "resource": "operational_report_action_proposals",
+    "read": [
+      "org_admin:own",
+      "nurse:own"
+    ],
+    "create": [],
+    "update": [
+      "org_admin:own"
+    ],
+    "delete": []
+  },
+  {
+    "resource": "operational_group_tasks",
+    "read": [
+      "org_admin:own",
+      "nurse:own"
+    ],
+    "create": [
+      "org_admin"
+    ],
+    "update": [
+      "org_admin:own",
+      "nurse:own"
+    ],
     "delete": []
   }
 ] as const;
