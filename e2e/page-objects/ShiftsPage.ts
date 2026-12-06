@@ -40,6 +40,15 @@ export class ShiftsPage {
     await this.page.waitForLoadState('networkidle');
   }
 
+  get configurationAction() {
+    return this.page.getByText('Konfiguracja zmian', { exact: true });
+  }
+
+  async openConfiguration() {
+    await this.configurationAction.click();
+    await expect(this.countHint).toBeVisible();
+  }
+
   rowFor(name: string): Locator {
     return this.rows.filter({ hasText: name });
   }

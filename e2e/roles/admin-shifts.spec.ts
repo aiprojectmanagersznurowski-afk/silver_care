@@ -35,6 +35,10 @@ test.describe('Zmiany placówki (@REQ: NUR-SHIFT-CONFIG)', () => {
     const shifts = new ShiftsPage(page);
     await shifts.goto();
     await shifts.expectLoaded();
+    await expect(shifts.weekLabel).toBeVisible();
+    await expect(shifts.countHint).toBeHidden();
+    await expect(shifts.addButton).toBeHidden();
+    await shifts.openConfiguration();
 
     await shifts.addShift('E2E Dzienna', '07:00', '19:00');
     await expect(shifts.rowFor('E2E Dzienna')).toContainText('07:00–19:00');
@@ -47,6 +51,7 @@ test.describe('Zmiany placówki (@REQ: NUR-SHIFT-CONFIG)', () => {
     await loginPage.loginAs('org_admin');
     const shifts = new ShiftsPage(page);
     await shifts.goto();
+    await shifts.openConfiguration();
 
     await shifts.addShift('E2E Popołudniowa', '15:00', '23:00');
     await expect(shifts.rowFor('E2E Popołudniowa')).toBeVisible();
