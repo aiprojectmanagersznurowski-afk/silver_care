@@ -13,8 +13,10 @@
 | Dostawca | Zakres przetwarzania | Status DPA | Mechanizm transferu | Referencja DPA | Data podpisania | Zatwierdził | Dopuszczalne dane |
 |---|---|---|---|---|---|---|---|
 | Groq (GroqCloud) | `TRANSCRIBE` (surowe audio) | ✅ PODPISANE | SCC, zerowa retencja potwierdzona ręcznie w panelu Groq | *(do uzupełnienia realnym numerem)* | 2026-08-27 (ADR-009) | Michał Sznurowski | Rzeczywiste dane pensjonariuszy — zgodnie z ADR-009 |
-| Groq (GroqCloud) | `CLASSIFY`, `GENERATE` (klasyfikacja i raport) | ⏳ **PENDING — niesfinalizowane** | Brak — DPA w trakcie negocjacji | — | — | — | **Wyłącznie dane syntetyczne/demonstracyjne**, nie rzeczywiste dane pensjonariuszy — patrz ADR-015 |
+| Groq (GroqCloud) | `CLASSIFY`, `GENERATE`, `HANDOVER_STRUCTURE`, `TASK_PROPOSE` (klasyfikacja, raport, przekazanie zmiany) | ✅ Customer DPA standardowe | SCC (moduły 2 i 3), Customer DPA z 15.10.2025, zawarte przez akceptację Services Agreement na koncie firmowym; globalna zerowa retencja (potwierdzona 2026-12-03) | Groq Customer DPA, wersja z 15.10.2025 | 2026-12-07 (ADR-024) | Michał Sznurowski i Darek Rink | Rzeczywiste dane pensjonariuszy; raport dla bliskich wyłącznie z transkryptu po redakcji danych medycznych (ADR-007) |
 
+> ✅ **Aktualizacja 2026-12-07 (ADR-024).** Groq jest jedynym zewnętrznym dostawcą AI. Etapy modelu językowego działają na standardowym Customer DPA, a tryb demonstracyjny z ADR-015 został wycofany. Pytania o warunki DPA (strona umowy, limit odpowiedzialności, niespójności terminów) czekają w #348 jako uzupełnienie DPIA.
+>
 > ⚠️ **Korekta 2026-10-06.** Wcześniejsza wersja tego rejestru błędnie opisywała DPA dla `CLASSIFY`/`GENERATE` jako istniejące (placeholder `TEST-1223` sugerujący gotowy dokument). Po wyjaśnieniu z Michałem: **DPA na te dwa etapy nie jest podpisane.** System dopuszcza ich użycie przez Groq wyłącznie w jawnie włączonym trybie demonstracyjnym, bez rzeczywistych danych pensjonariuszy, do czasu podpisania DPA — zob. ADR-015 (`01-ADR-decisions.md`) i `docs/workorders/INFRA-GROQ-DEMO-INTERIM.md`.
 
 ## Dostawcy bez bezpośredniego dostępu do danych szczególnej kategorii

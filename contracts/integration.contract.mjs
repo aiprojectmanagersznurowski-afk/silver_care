@@ -17,49 +17,32 @@ export const PROVIDERS = [
   { id: 'TERRA',  kind: 'AGGREGATOR', status: 'PLANNED', region: 'UNKNOWN', auth: 'API_KEY', desc: 'Agregator wielu producentów. Uniezależnia od jednego dostawcy.' },
 
   /**
-   * GROQ — transkrypcja audio (ADR-009, rozstrzygnięte 2026-08-27).
+   * GROQ — jedyny zewnętrzny dostawca AI (ADR-009 dla TRANSCRIBE, ADR-024 dla etapów LLM).
    *
-   * Jedyny dostawca w systemie z UDOKUMENTOWANYM WYJĄTKIEM od reguły „dane nie
-   * opuszczają EOG". Infrastruktura Groq jest podstawowo w USA — transfer surowego
-   * audio odbywa się na bazie standardowych klauzul umownych (SCC), nie fizycznej
-   * rezydencji w Europejskim Obszarze Gospodarczym.
+   * Udokumentowany wyjątek od reguły „dane nie opuszczają EOG" (INFRA-EU-REGION, R22): Groq
+   * przetwarza w USA, bez regionu UE. Transfer na SCC (moduły 2 i 3) z Groq Customer DPA,
+   * zawartego przez akceptację Services Agreement na koncie firmowym Silver Care. Globalna
+   * zerowa retencja (Global ZDR) włączona w panelu Groq, potwierdzona 2026-12-03 (#365).
    *
-   * Wyjątek jest ograniczony do etapu TRANSCRIBE w potoku głosowym (surowe audio,
-   * PRZED klasyfikacją strumieni i redakcją z ADR-007). Transkrypt tekstowy, po
-   * usunięciu danych medycznych, trafia do modelu generującego raport wyłącznie
-   * w infrastrukturze europejskiej. Wyjątek dotyczy więc jednego, izolowanego
-   * etapu — nie całego potoku.
+   * Od 2026-12-07 Groq obsługuje także etapy modelu językowego: decyzja Michała i Darka,
+   * rezygnacja z Mistrala (ADR-024, zastępuje ADR-015). Granica MDR bez zmian: GENERATE
+   * dostaje wyłącznie transkrypt po REDACT (ADR-007), a treść MEDICAL trafia do modelu tylko
+   * na etapach HANDOVER_STRUCTURE i TASK_PROPOSE, czyli na ścieżce personelu (ADR-021).
+   *
+   * Dozwolone są wyłącznie modele produkcyjne Groq: DPA nie obejmuje usług Beta ani modeli
+   * w wersji preview (Services Agreement §3.6). Modeli „Compound" nie używamy, bo wnoszą
+   * dodatkowych podprzetwarzających.
    */
   {
-    id: 'GROQ', kind: 'TRANSCRIPTION', status: 'ACTIVE', region: 'US', auth: 'API_KEY',
-    transferMechanism: 'SCC',
-    exceptionApprovedBy: 'Michal, 2026-08-27',
-    exceptionReason: 'Darmowy poziom (2000 żądań/dzień, 8h audio/dzień) eliminuje koszt transkrypcji w MVP dla piętnastu do dwudziestu pięciu pensjonariuszy. Umowa powierzenia istnieje, zerowa retencja dostępna do ręcznego włączenia. Wyjątek ograniczony do surowego audio przed redakcją — transkrypt zredagowany i wygenerowany raport zostają w infrastrukturze UE.',
+    id: 'GROQ', kind: 'AI', status: 'ACTIVE', region: 'US', auth: 'API_KEY',
+    transferMechanism: 'SCC (moduły 2 i 3) z Groq Customer DPA z 15.10.2025, zawartego przez akceptację Services Agreement na koncie firmowym Silver Care.',
+    exceptionApprovedBy: 'Michal, 2026-08-27 (TRANSCRIBE, ADR-009); Michal i Darek, 2026-12-03 i 2026-12-07 (etapy LLM, #365, ADR-024)',
+    exceptionReason: 'Groq jest jedynym zewnętrznym dostawcą AI po rezygnacji z Mistrala (decyzja Michała i Darka, 2026-12-07). Transkrypcja surowego audio oraz klasyfikacja, raport dla bliskich i przekazanie zmiany idą do jednego dostawcy z jedną umową powierzenia i globalną zerową retencją. Granica MDR pozostaje w potoku: raport dla bliskich powstaje wyłącznie z transkryptu po redakcji danych medycznych.',
     requiresManualZeroRetentionToggle: true,
-    desc: 'Whisper Large v3 Turbo przez GroqCloud. Transkrypcja surowego audio na etapie TRANSCRIBE, zanim transkrypt trafi do klasyfikatora strumieni.',
-  },
-  /**
-   * GROQ_DEMO_LLM — tymczasowy fallback CLASSIFY/GENERATE na czas demo (ADR-015, 2026-10-06).
-   *
-   * Odrębny wpis od `GROQ` powyżej celowo: ten dotyczy innych etapów (CLASSIFY, GENERATE,
-   * nie TRANSCRIBE) i ma inną podstawę prawną — a raczej jej BRAK. DPA z Groq na te dwa
-   * etapy nie jest podpisane (stan na 2026-10-06, zob.
-   * docs/REJESTR_PODMIOTOW_PRZETWARZAJACYCH.md). Dopuszczony wyłącznie jako jawnie włączany
-   * wyjątek demo (zmienna ALLOW_DEMO_GROQ_FALLBACK, odrębna od GROQ_API_KEY), ograniczony do
-   * danych syntetycznych — nigdy rzeczywistych danych pensjonariuszy. Gdy DPA zostanie
-   * podpisane, ten wpis traci status wyjątku i może zostać scalony z GROQ albo zastąpiony
-   * wpisem bez słowa „demo".
-   */
-  {
-    id: 'GROQ_DEMO_LLM', kind: 'LLM_DEMO_INTERIM', status: 'ACTIVE', region: 'US', auth: 'API_KEY',
-    transferMechanism: 'BRAK — DPA z Groq na CLASSIFY/GENERATE nie jest podpisane, w trakcie negocjacji (stan 2026-10-06). Patrz docs/REJESTR_PODMIOTOW_PRZETWARZAJACYCH.md.',
-    exceptionApprovedBy: 'Michal, 2026-10-06; rozszerzenie na przekazanie zmiany: Michal, 2026-10-29 (ADR-021)',
-    exceptionReason: 'Wyjątek na czas demonstracji i product discovery przed podpisaniem DPA. Od 2026-10-29 (ADR-021) obejmuje także przekazanie zmiany i propozycje zadań (HANDOVER_STRUCTURE, TASK_PROPOSE), łącznie z treścią MEDICAL z nagrania przekazania — wyłącznie ścieżka personelu, nigdy raport dla bliskich. Testy idą tą samą ścieżką kodu co produkcja, bez rozgałęzień „organizacja demo”. Dotyczy jedynie danych syntetycznych/testowych (w produkcyjnej bazie brak prawdziwych pensjonariuszy, potwierdzone 2026-10-29) — zakazane użycie z rzeczywistymi danymi pensjonariuszy do czasu ukończenia DPA albo przełączenia na model w UE. Wymaga jawnej zmiennej ALLOW_DEMO_GROQ_FALLBACK=true, niezależnej od GROQ_API_KEY używanego już do transkrypcji w wpisie GROQ powyżej.',
-    requiresManualZeroRetentionToggle: false,
-    demoOnly: true,
-    dpaStatus: 'PENDING',
-    stages: ['CLASSIFY', 'GENERATE', 'HANDOVER_STRUCTURE', 'TASK_PROPOSE'],
-    desc: 'llama-3.3-70b-versatile przez Groq OpenAI-compatible endpoint. Zamiennik CLASSIFY/GENERATE (ADR-015) oraz etapów przekazania zmiany HANDOVER_STRUCTURE/TASK_PROPOSE (ADR-021) przed podpisaniem DPA. Domyślnie wyłączony — nieaktywny bez ALLOW_DEMO_GROQ_FALLBACK=true. Dostawca wybierany konfiguracją, ta sama ścieżka kodu dla każdej organizacji.',
+    zeroRetention: true,
+    stages: ['TRANSCRIBE', 'CLASSIFY', 'GENERATE', 'HANDOVER_STRUCTURE', 'TASK_PROPOSE'],
+    allowedModels: { TRANSCRIBE: ['whisper-large-v3'], LLM: ['llama-3.3-70b-versatile'] },
+    desc: 'GroqCloud (OpenAI-compatible API). Whisper do transkrypcji i model językowy do etapów CLASSIFY, GENERATE, HANDOVER_STRUCTURE i TASK_PROPOSE. Adresy wyłącznie z AI_EGRESS, zmienne wyłącznie z AI_ENV.',
   },
   /**
    * PRIVATE_EOG_VPS — własna infrastruktura AI Silver Care w EOG (SC-SUP-07, SUP-GLOBAL-AI-CONFIG).
@@ -106,19 +89,15 @@ export const PLATFORM_AI_CONFIG = {
 /**
  * Dokładna lista endpointów zewnętrznych modeli AI per etap i tryb danych (SEC-AI-LLM-EGRESS, #377).
  *
- * Kod nie ocenia już „europejskości" po końcówce nazwy hosta: żądanie wychodzi wyłącznie na adres
+ * Kod nie ocenia „europejskości" ani zaufania po nazwie hosta: żądanie wychodzi wyłącznie na adres
  * z tej listy (schemat + host + ścieżka), dla etapu i trybu danych, w którym adres jest dozwolony.
  *
  * Tryb danych pochodzi ze zmiennej VOICE_DATA_MODE i musi mieć jedną z wartości `dataModes`.
- * Brak zmiennej albo wartość nieznana = odmowa każdego wywołania zewnętrznego modelu (fail-closed),
- * a nie „tryb poza pilotażem".
+ * Brak zmiennej albo wartość nieznana = odmowa każdego wywołania zewnętrznego modelu (fail-closed).
  *
- * Konfiguracja modelu EOG (EU_LLM_ENDPOINT) przyjmuje wyłącznie wpisy z region: 'EU' (INFRA-EU-REGION);
- * Groq jest osiągalny tylko swoją osobną ścieżką.
- * Groq dla etapów LLM w trybie `real`: decyzja Michała z 2026-12-04 (#377, #365). Warunek scalenia
- * do staging: TIA od kancelarii (#348) i zatwierdzony ADR-024 zastępujący ADR-015.
- * Prywatny VPS w EOG (PRIVATE_EOG_VPS, TRANSCRIBE/REDACT) jest własną infrastrukturą i nie podlega
- * tej liście — jego adres i token kontroluje PLATFORM_AI_CONFIG.
+ * Od 2026-12-07 jedynym zewnętrznym dostawcą jest Groq (ADR-024). Prywatny VPS w EOG
+ * (PRIVATE_EOG_VPS, TRANSCRIBE/REDACT) jest własną infrastrukturą i nie podlega tej liście —
+ * jego adres i token kontroluje PLATFORM_AI_CONFIG.
  */
 export const AI_EGRESS = {
   dataModeEnv: 'VOICE_DATA_MODE',
@@ -126,13 +105,8 @@ export const AI_EGRESS = {
   llmStages: ['CLASSIFY', 'GENERATE', 'HANDOVER_STRUCTURE', 'TASK_PROPOSE'],
   endpoints: [
     {
-      id: 'MISTRAL_CHAT', provider: 'MISTRAL', region: 'EU', url: 'https://api.mistral.ai/v1/chat/completions',
-      stages: ['CLASSIFY', 'GENERATE', 'HANDOVER_STRUCTURE', 'TASK_PROPOSE'], dataModes: ['real', 'synthetic'],
-    },
-    {
       id: 'GROQ_CHAT', provider: 'GROQ', region: 'US', url: 'https://api.groq.com/openai/v1/chat/completions',
       stages: ['CLASSIFY', 'GENERATE', 'HANDOVER_STRUCTURE', 'TASK_PROPOSE'], dataModes: ['real', 'synthetic'],
-      approval: 'Michal, 2026-12-04 (#377); scalenie po TIA #348 i ADR-024',
     },
     {
       id: 'GROQ_STT', provider: 'GROQ', region: 'US', url: 'https://api.groq.com/openai/v1/audio/transcriptions',
@@ -141,7 +115,30 @@ export const AI_EGRESS = {
   ],
   // Lokalny mock deweloperski: tylko w trybie synthetic, tylko http(s)://localhost lub 127.0.0.1.
   localMock: { hosts: ['localhost', '127.0.0.1'], dataModes: ['synthetic'] },
-  status: 'PROPOSED',
+  status: 'STABLE',
+};
+
+/**
+ * Jedyne zmienne środowiskowe konfiguracji AI (SEC-AI-LLM-EGRESS, ADR-024).
+ *
+ * Kod czyta wyłącznie zmienne z `vars`. Nazwy z `retired` nie mają prawa pojawić się w kodzie
+ * aplikacji — pilnuje tego reguła bramki `ai-env-allowlist`. `.env.example` i karta diagnostyki
+ * Super Admina biorą nazwy i opisy stąd. `secret: true` = wartości nigdy nie wypisujemy.
+ */
+export const AI_ENV = {
+  vars: [
+    { name: 'GROQ_API_KEY', secret: true, required: true, purpose: 'Klucz Groq: transkrypcja i etapy modelu językowego' },
+    { name: 'GROQ_LLM_MODEL', secret: false, required: false, purpose: 'Model językowy Groq z PROVIDERS.GROQ.allowedModels.LLM; domyślnie pierwszy z listy' },
+    { name: 'VOICE_DATA_MODE', secret: false, required: true, purpose: 'Tryb danych środowiska: real albo synthetic (AI_EGRESS.dataModes)' },
+    { name: 'VOICE_PRIVATE_STT_URL', secret: false, required: false, purpose: 'Prywatny endpoint STT na UpCloud (HTTPS); wymagany, gdy transkrypcja idzie przez prywatny VPS' },
+    { name: 'VOICE_PRIVATE_REDACT_URL', secret: false, required: true, purpose: 'Prywatny endpoint redakcji tekstu na UpCloud (HTTPS)' },
+    { name: 'VOICE_PRIVATE_TOKEN', secret: true, required: true, purpose: 'Token Bearer prywatnego VPS, wspólny dla STT i redakcji' },
+  ],
+  retired: [
+    'EU_LLM_API_KEY', 'MISTRAL_API_KEY', 'EU_LLM_ENDPOINT', 'EU_LLM_MODEL', 'REPORT_LLM_MODEL', 'LLM_API_KEY',
+    'ALLOW_DEMO_GROQ_FALLBACK', 'VOICE_REAL_DATA_PILOT', 'VOICE_PRIVATE_STT_TOKEN', 'VOICE_PRIVATE_REDACT_TOKEN',
+  ],
+  status: 'STABLE',
 };
 
 /** Mapowanie pensjonariusza na konto u dostawcy. Jeden rdzeń, wiele powiązań. */

@@ -93,7 +93,7 @@ Krój: `-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-
 
 Bazowy rozmiar 14px · minimalny kontrast 4.5:1 · cel dotykowy 38px
 
-## Wymagania (78)
+## Wymagania (77)
 
 | ID | Domena | Ryzyko | Treść |
 |---|---|---|---|
@@ -172,9 +172,8 @@ Bazowy rozmiar 14px · minimalny kontrast 4.5:1 · cel dotykowy 38px
 | SEC-RETENTION | security | MEDIUM | System ma zautomatyzowaną politykę retencji danych archiwalnych. |
 | INFRA-PITR | infra | MEDIUM | Baza produkcyjna ma odtwarzanie do punktu w czasie i rozszerzenie pgAudit. |
 | INFRA-EU-REGION | infra | HIGH | Dane nie opuszczają Europejskiego Obszaru Gospodarczego, poza jawnie udokumentowanymi wyjątkami. |
-| INFRA-GROQ-TRANSCRIPTION | infra | HIGH | Transkrypcja surowego audio odbywa się przez Groq (USA, transfer na bazie SCC) wyłącznie na etapie TRANSCRIBE, przed redakcją danych medycznych. |
-| INFRA-GROQ-DEMO-INTERIM | infra | HIGH | Gdy brak klucza modelu EU, CLASSIFY, GENERATE oraz etapy przekazania zmiany (HANDOVER_STRUCTURE, TASK_PROPOSE) mogą tymczasowo korzystać z Groq wyłącznie w jawnie włączonym trybie demo (ALLOW_DEMO_GROQ_FALLBACK=true), przed podpisaniem DPA, ograniczone do danych syntetycznych. |
-| SEC-AI-LLM-EGRESS | infra | HIGH | Wywołania zewnętrznych modeli AI wychodzą wyłącznie na dokładne adresy z AI_EGRESS dla danego etapu i jawnie zatwierdzonego trybu danych; brak lub nieznany tryb oznacza odmowę. |
+| INFRA-GROQ-TRANSCRIPTION | infra | HIGH | Groq (USA, transfer na SCC z Customer DPA) jest jedynym zewnętrznym dostawcą AI: transkrypcja surowego audio (TRANSCRIBE) oraz etapy modelu językowego CLASSIFY, GENERATE, HANDOVER_STRUCTURE i TASK_PROPOSE. |
+| SEC-AI-LLM-EGRESS | infra | HIGH | Wywołania zewnętrznych modeli AI wychodzą wyłącznie na dokładne adresy z AI_EGRESS dla danego etapu i jawnie zatwierdzonego trybu danych, z konfiguracją wyłącznie ze zmiennych AI_ENV; brak lub nieznany tryb oznacza odmowę. |
 
 ## Modułowość i flagi placówki (SC-SUP-06)
 

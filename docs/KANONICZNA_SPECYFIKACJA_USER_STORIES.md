@@ -1,6 +1,6 @@
 # 📖 Kanoniczna specyfikacja user stories — Silver Care
 
-> **Wersja:** 2.29 (przełącznik transkrypcji STT UpCloud/Groq, auto-fallback i bezpieczna redakcja — 📝 PROPOZYCJA) · **Ostatnia aktualizacja:** 2026-12-04
+> **Wersja:** 2.31 (Groq jedynym dostawcą AI i dokładna lista endpointów, `NFR-SEC-08` — 📝 PROPOZYCJA) · **Ostatnia aktualizacja:** 2026-12-07
 > **Właściciele:** Darek Rink, Michał Sznurowski
 
 ## Jak czytać i utrzymywać ten dokument
@@ -481,18 +481,19 @@
 - **AC1 (Globalny sign-out):** W ustawieniach profilu użytkownik widzi listę aktywnych urządzeń i posiada przycisk „Wyloguj ze wszystkich urządzeń", który unieważnia wszystkie aktywne tokeny sesyjne w Supabase Auth.
 - **AC2 (Bezpieczeństwo sesji):** Sesje nieaktywne powyżej 30 minut są automatycznie unieważniane (tylko dla ról personelu i adminów).
 
-### [NFR-SEC-08] Dokładna lista endpointów modeli AI i jawny tryb danych
-🔗 **Kontrakt:** `SEC-AI-LLM-EGRESS`, `INFRA-EU-REGION`, `INFRA-GROQ-TRANSCRIPTION`, `INFRA-GROQ-DEMO-INTERIM` · **Status:** 📝 PROPOZYCJA
+### [NFR-SEC-08] Groq jedynym dostawcą AI, dokładna lista endpointów i jawny tryb danych
+🔗 **Kontrakt:** `SEC-AI-LLM-EGRESS`, `INFRA-EU-REGION`, `INFRA-GROQ-TRANSCRIPTION` · **ADR:** ADR-024 · **Status:** 📝 PROPOZYCJA
 
-**User story:** Jako właściciel produktu (Michał, Darek), chcę, żeby transkrypty i notatki trafiały wyłącznie do zatwierdzonych adresów modeli AI, a system bez jawnie ustawionego trybu danych w ogóle nie wywoływał modeli zewnętrznych, aby pomyłka w konfiguracji nie wysłała danych podopiecznych do nieznanego dostawcy.
+**User story:** Jako właściciel produktu (Michał, Darek), chcę, żeby transkrypty i notatki trafiały wyłącznie do zatwierdzonych adresów jednego dostawcy AI z umową powierzenia, a system bez jawnie ustawionego trybu danych w ogóle nie wywoływał modeli zewnętrznych, aby pomyłka w konfiguracji nie wysłała danych podopiecznych do nieznanego dostawcy.
 
 **Kryteria akceptacji:**
-- **AC1 (Dokładna lista):** Dozwolone adresy (schemat, host, ścieżka) z etapami i trybami danych żyją w `AI_EGRESS` w `integration.contract.mjs`. Host `x.eu` ani `eu-x.attacker.com` nie przechodzi tylko dzięki nazwie.
+- **AC1 (Dokładna lista):** Dozwolone adresy (schemat, host, ścieżka) z etapami i trybami danych żyją w `AI_EGRESS` w `integration.contract.mjs`. Host `x.eu` ani `eu-x.attacker.com` nie przechodzi tylko dzięki nazwie. Adres Mistrala jest odrzucany.
 - **AC2 (Etap):** Adres z listy użyty na etapie, którego wpis nie obejmuje, jest odrzucany przed wysłaniem żądania.
 - **AC3 (Tryb danych):** `VOICE_DATA_MODE` = `real` albo `synthetic`. Brak wartości lub wartość nieznana oznacza odmowę bez żadnego żądania sieciowego.
 - **AC4 (Mock):** Lokalny mock działa wyłącznie w trybie `synthetic`.
-- **AC5 (Konfiguracja):** Aplikacja nie wczytuje `.env.local` z dysku w czasie działania.
-- **AC6 (Groq):** Lista obejmuje Groq dla etapów LLM (decyzja Michała z 2026-12-04). Włączenie Groq dla danych rzeczywistych na tych etapach wymaga TIA (#348) i ADR-024; do tego czasu w trybie `real` fallback demo na Groq pozostaje wyłączony.
+- **AC5 (Konfiguracja):** Aplikacja nie wczytuje `.env.local` z dysku w czasie działania i czyta wyłącznie 6 zmiennych AI z `AI_ENV`. Wycofane nazwy (`EU_LLM_*`, `MISTRAL_API_KEY`, `ALLOW_DEMO_GROQ_FALLBACK`, `REPORT_LLM_MODEL` i inne) blokuje bramka.
+- **AC6 (Groq):** Groq obsługuje transkrypcję i wszystkie etapy modelu językowego, wyłącznie modelami produkcyjnymi z kontraktu i bez cichego modelu zastępczego (decyzja Michała i Darka z 2026-12-07).
+- **AC7 (Zapis modelu):** `ai_model` w raporcie to model faktycznie użyty w żądaniu (`groq/<model>`), a nie wartość z osobnej zmiennej.
 
 ---
 
@@ -1216,4 +1217,4 @@
 | 2026-11-22 | 2.27 | Propozycja nagrania ogólnego (`SC-NUR-19`), przypisania fragmentów i wyjątków (`SC-NUR-18`) oraz zamknięcia zmiany (`SC-NUR-20`). Doprecyzowanie istniejących stories nagrań, przekazania i zadań. |
 | 2026-12-04 | 2.28 | Okno kontraktowe B1 (#355, decyzje Michała z 2026-12-04): rejestr urządzeń przenumerowany z `SC-ADM-24` na `SC-ADM-26` (D12); `SC-ADM-27` wskazuje `VOICE-DEVICE-CHECKIN`, `VOICE-DEVICE-RETURN-ALERT` i powiadomienia A6–A8; `SC-NUR-17` wskazuje `VOICE-DEVICE-SECURITY` i `VOICE-DEVICE-FIRMWARE-UPDATE`, a `AC11` mówi, że placówka nie wstrzymuje aktualizacji bezpieczeństwa. Po review #390: e-mail awaryjny `A9` przy nieudanym SMS-ie (`SC-ADM-27/AC8`). |
 | 2026-12-04 | 2.29 | SC-SUP-07 (#414): globalny wybór transkrypcji UpCloud lub Groq, automatyczny fallback i zatrzymanie przetwarzania przed modelem przy błędzie redakcji. |
-| 2026-12-04 | 2.30 | Propozycja `NFR-SEC-08` (#377, `SEC-AI-LLM-EGRESS`): dokładna lista endpointów AI per etap i tryb danych `VOICE_DATA_MODE`, bez wczytywania `.env` w czasie działania. |
+| 2026-12-07 | 2.31 | Propozycja `NFR-SEC-08` (#377, `SEC-AI-LLM-EGRESS`, ADR-024): Groq jedynym dostawcą AI, dokładna lista endpointów per etap i tryb danych `VOICE_DATA_MODE`, 6 zmiennych AI z `AI_ENV`, prawdziwy model w `ai_model`, bez wczytywania `.env` w czasie działania. |
