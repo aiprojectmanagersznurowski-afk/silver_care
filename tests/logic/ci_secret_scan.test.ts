@@ -21,9 +21,14 @@ const scanJob = [
   '          fetch-depth: 0',
   '      - run: echo "$GITLEAKS_SHA256  archive" | sha256sum -c -',
   '      - run: |',
-  '          printf "ghp_%s" "$fake" > leak.env',
-  '          if gitleaks dir "$dir" --redact --exit-code 1; then',
+  '          printf "ghp_%s" "$fake" > "$dir/leak.env"',
+  '          set +e',
+  '          gitleaks dir "$dir" --redact --exit-code 42 --report-format json --report-path "$report"',
+  '          code=$?',
+  '          set -e',
+  '          if [[ $code -ne 42 ]] || ! jq -e \'any(.[]; .RuleID == "github-pat" and (.File | endswith("leak.env")))\' "$report"; then',
   '            echo "::error::Skaner nie wykrył fałszywego klucza."',
+  '            exit 1',
   '          fi',
   '      - env:',
   '          PR_BASE: ${{ github.event.pull_request.base.sha }}',
@@ -80,6 +85,21 @@ describe('CI: skan sekretów i bramka bez sekretów (@REQ: SEC-AI-CI-SECRETS)', 
       'secret-scan: warunek if pomija skan',
       'secret-scan: continue-on-error wyłącza blokadę',
     ]))
+  })
+
+  it('@REQ: SEC-AI-CI-SECRETS - samotest wymaga dedykowanego kodu wykrycia i znaleziska w raporcie (review #426)', () => {
+    // Dawny samotest: każdy niezerowy kod (także awaria konfiguracji) uchodził za wykrycie.
+    const anyNonZero = [
+      ...scanJob.filter((line) => !/set [+-]e|code=|report|jq -e|exit 1|Skaner nie wykrył/.test(line)),
+      '      - run: |',
+      '          printf "ghp_%s" "$fake" > leak.env',
+      '          if gitleaks dir "$dir" --redact --exit-code 1 > /dev/null 2>&1; then',
+      '            echo "::error::Skaner nie wykrył fałszywego klucza."',
+      '          fi',
+    ]
+    const gaps = secretScanGaps(ci([anyNonZero, verifyJob, deployJob]), goodToml)
+    expect(gaps).toContain('secret-scan: samotest nie sprawdza dedykowanego kodu wykrycia')
+    expect(gaps).toContain('secret-scan: samotest nie sprawdza znaleziska w raporcie')
   })
 
   it('@REQ: SEC-AI-CI-SECRETS - wykrywa nieprzypiętą instalację i brak samotestu na fałszywym kluczu', () => {
