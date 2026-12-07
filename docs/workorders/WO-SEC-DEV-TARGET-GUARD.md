@@ -1,7 +1,7 @@
 # WO: SEC-DEV-TARGET-GUARD — narzędzia deweloperskie, testy i agenci tylko na celach syntetycznych (#375)
 
 ## Wymaganie
-Issue **#375** (audyt SEC-AI-001, P0). Story **[NFR-SEC-07]** (📝 PROPOZYCJA).
+Issue **#375** (audyt SEC-AI-001, P0). Story **[NFR-SEC-08]** (📝 PROPOZYCJA). ID zmienione z NFR-SEC-07 po review #430: NFR-SEC-07 zajmuje skan sekretów w CI (#426, #378).
 Kontrakt (okno 2026-12-04, commity `4a83ac41`, `c325c7b9` na `contract/375-dev-target-guard`):
 - `SEC-DEV-TARGET-GUARD` (`requirements.contract.mjs`, risk HIGH):
   - AC1: lista celów wyłącznie z `SYNTHETIC_TARGETS`,
