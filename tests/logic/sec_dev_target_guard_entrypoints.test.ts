@@ -64,3 +64,57 @@ describe('Punkty wejścia testów i E2E sprawdzają cel (@REQ: SEC-DEV-TARGET-GU
     expect(result.output).not.toContain('TajneHaslo123')
   })
 })
+
+/**
+ * Uwaga z review #431: Playwright uruchamia webServer przed globalSetup, a skrypt kont i serwer aplikacji
+ * czytały adres Supabase w różnej kolejności. Jeden zestaw adresów powstaje w konfiguracji Playwrighta
+ * (ładowanej przed serwerem), a rozbieżne ustawienia kończą się odmową przed startem czegokolwiek.
+ */
+describe('Jeden zestaw adresów dla E2E (@REQ: SEC-DEV-TARGET-GUARD)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.resetModules()
+  })
+
+  it('resolveE2ETarget odmawia przy rozbieżnych SUPABASE_URL i NEXT_PUBLIC_SUPABASE_URL @REQ: SEC-DEV-TARGET-GUARD', async () => {
+    const { resolveE2ETarget } = await import('../../tools/lib/e2e-target.mjs')
+    expect(() => resolveE2ETarget({ SUPABASE_URL: LOCAL_API, NEXT_PUBLIC_SUPABASE_URL: REMOTE_API, DATABASE_URL: LOCAL_DB }))
+      .toThrow('SYNTHETIC_TARGET_REFUSED: inconsistent_api')
+  })
+
+  it('resolveE2ETarget odmawia dla adresu aplikacji spoza lokalnych hostów @REQ: SEC-DEV-TARGET-GUARD', async () => {
+    const { resolveE2ETarget } = await import('../../tools/lib/e2e-target.mjs')
+    expect(() => resolveE2ETarget({ SUPABASE_URL: LOCAL_API, DATABASE_URL: LOCAL_DB, PLAYWRIGHT_BASE_URL: 'https://staging.invalid' }))
+      .toThrow('SYNTHETIC_TARGET_REFUSED: base_url_not_allowed')
+  })
+
+  it('resolveE2ETarget zwraca jeden zestaw adresów dla lokalnego celu @REQ: SEC-DEV-TARGET-GUARD', async () => {
+    const { resolveE2ETarget } = await import('../../tools/lib/e2e-target.mjs')
+    expect(resolveE2ETarget({ NEXT_PUBLIC_SUPABASE_URL: LOCAL_API, DATABASE_URL: LOCAL_DB, SUPABASE_ANON_KEY: 'syntetyczny-anon' }))
+      .toEqual({ apiUrl: LOCAL_API, anonKey: 'syntetyczny-anon', dbUrl: LOCAL_DB, baseUrl: 'http://localhost:3001' })
+  })
+
+  it('konfiguracja Playwrighta odmawia przed startem serwera przy rozbieżnych adresach @REQ: SEC-DEV-TARGET-GUARD', async () => {
+    vi.stubEnv('SUPABASE_URL', REMOTE_API)
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', LOCAL_API)
+    vi.stubEnv('DATABASE_URL', LOCAL_DB)
+    await expect(import('../../playwright.config.ts')).rejects.toThrow('SYNTHETIC_TARGET_REFUSED')
+  })
+
+  it('serwer aplikacji dostaje te same adresy, które sprawdzono @REQ: SEC-DEV-TARGET-GUARD', async () => {
+    vi.stubEnv('SUPABASE_URL', '')
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', LOCAL_API)
+    vi.stubEnv('DATABASE_URL', LOCAL_DB)
+    const { default: config } = await import('../../playwright.config.ts')
+    const server = Array.isArray(config.webServer) ? config.webServer[0] : config.webServer
+    expect(server?.env?.NEXT_PUBLIC_SUPABASE_URL).toBe(LOCAL_API)
+    expect(server?.env?.SUPABASE_URL).toBe(LOCAL_API)
+    expect(server?.env?.DATABASE_URL).toBe(LOCAL_DB)
+  })
+
+  it('setup-e2e-users odmawia przy rozbieżnych adresach API @REQ: SEC-DEV-TARGET-GUARD', () => {
+    const result = runSetupE2EUsers({ SUPABASE_URL: REMOTE_API, NEXT_PUBLIC_SUPABASE_URL: LOCAL_API, DATABASE_URL: LOCAL_DB })
+    expect(result.code).not.toBe(0)
+    expect(result.output).toContain('SYNTHETIC_TARGET_REFUSED: inconsistent_api')
+  })
+})
