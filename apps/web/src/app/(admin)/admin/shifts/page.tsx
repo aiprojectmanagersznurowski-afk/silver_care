@@ -1,11 +1,14 @@
 import { requireOrgFeature } from '@/lib/feature-flags'
 import { FeatureDisabledState } from '@/components/patterns/FeatureDisabledState'
 import { redirect } from 'next/navigation'
+import { Settings2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { getCurrentUser } from '@/lib/supabase/current-user'
 import { getAppRole } from '@/lib/auth/app-role'
 import { PageHeader } from '@/components/patterns/PageHeader'
 import { TableCard, TableStateRow } from '@/components/patterns/TableCard'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { StatusBadge } from '@/components/patterns/StatusBadge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { AddShiftDialog } from '@/components/shifts/AddShiftDialog'
@@ -60,44 +63,74 @@ export default async function ShiftsPage({ searchParams }: { searchParams: Promi
     <div className="space-y-6 sm:space-y-8">
       <PageHeader
         title="Zmiany i grafik"
-        description="Zdefiniuj 2 albo 3 zmiany na dobę. Poniżej ułożysz grafik tygodnia i wyznaczysz kierownika zmiany."
-        actions={<AddShiftDialog />}
+        description="Ułóż grafik tygodnia i skonfiguruj zmiany placówki."
+        actions={
+          <Dialog>
+            <DialogTrigger render={<Button variant="outline" className="min-h-touch min-w-touch" />}>
+              <Settings2 aria-hidden />
+              Konfiguracja zmian
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-2xl [&>[data-slot=dialog-close]]:min-h-touch [&>[data-slot=dialog-close]]:min-w-touch">
+              <DialogHeader className="pr-10">
+                <DialogTitle>Konfiguracja zmian</DialogTitle>
+                <DialogDescription>Ustaw godziny i aktywność zmian w placówce.</DialogDescription>
+              </DialogHeader>
+              <TableCard
+                title="Zmiany placówki"
+                actions={<AddShiftDialog />}
+                description={<span data-testid="shift-count-hint">{shiftCountMessage(activeCount)}</span>}
+              >
+                <Table aria-label="Zmiany placówki" className="table-fixed">
+                  <TableHeader className="text-muted-foreground">
+                    <TableRow>
+                      <TableHead scope="col">Zmiana</TableHead>
+                      <TableHead scope="col" className="hidden sm:table-cell sm:w-28">Status</TableHead>
+                      <TableHead scope="col" className="w-28 text-right">Akcje</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {definitions.map((d) => (
+                      <TableRow key={d.id} data-testid="shift-definition-row">
+                        <TableCell className="whitespace-normal">
+                          <div className="break-words font-medium">{d.name}</div>
+                          <div className="text-xs text-muted-foreground">{formatShiftRange(trimSeconds(d.start_time), trimSeconds(d.end_time))}</div>
+                          <div className="mt-1 sm:hidden"><StatusBadge tone={d.is_active ? 'brand' : 'neutral'}>{d.is_active ? 'Aktywna' : 'Nieaktywna'}</StatusBadge></div>
+                        </TableCell>
+                        <TableCell className="hidden sm:table-cell">
+                          <StatusBadge tone={d.is_active ? 'brand' : 'neutral'}>{d.is_active ? 'Aktywna' : 'Nieaktywna'}</StatusBadge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <ShiftActiveToggle definitionId={d.id} isActive={d.is_active} />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                    {definitions.length === 0 && (
+                      <TableStateRow colSpan={3} state="empty" title="Brak zdefiniowanych zmian" />
+                    )}
+                  </TableBody>
+                </Table>
+              </TableCard>
+            </DialogContent>
+          </Dialog>
+        }
       />
-
-      <TableCard
-        title="Zmiany placówki"
-        description={<span data-testid="shift-count-hint">{shiftCountMessage(activeCount)}</span>}
-      >
-        <Table aria-label="Zmiany placówki">
-          <TableHeader className="text-muted-foreground">
-            <TableRow>
-              <TableHead>Zmiana</TableHead>
-              <TableHead>Godziny</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="w-40 text-right">Akcje</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {definitions.map((d) => (
-              <TableRow key={d.id} data-testid="shift-definition-row">
-                <TableCell className="font-medium text-foreground">{d.name}</TableCell>
-                <TableCell className="text-muted-foreground">{formatShiftRange(trimSeconds(d.start_time), trimSeconds(d.end_time))}</TableCell>
-                <TableCell>
-                  <StatusBadge tone={d.is_active ? 'brand' : 'neutral'}>{d.is_active ? 'Aktywna' : 'Nieaktywna'}</StatusBadge>
-                </TableCell>
-                <TableCell className="text-right">
-                  <ShiftActiveToggle definitionId={d.id} isActive={d.is_active} />
-                </TableCell>
-              </TableRow>
-            ))}
-            {definitions.length === 0 && (
-              <TableStateRow colSpan={4} state="empty" title="Brak zdefiniowanych zmian" description="Dodaj pierwszą zmianę przyciskiem u góry strony." />
-            )}
-          </TableBody>
-        </Table>
-      </TableCard>
-
-      <RosterGrid weekStart={weekStart} shifts={activeShifts} entriesByCell={entriesByCell} staff={staff} />
+      {activeShifts.length > 0 ? (
+        <RosterGrid weekStart={weekStart} shifts={activeShifts} entriesByCell={entriesByCell} staff={staff} />
+      ) : (
+        <TableCard title="Grafik tygodnia">
+          <Table aria-label="Grafik zmian">
+            <TableBody>
+              <TableStateRow
+                colSpan={1}
+                state="empty"
+                title="Brak aktywnych zmian"
+                description="Dodaj zmianę, aby zacząć układać grafik."
+                action={<AddShiftDialog triggerLabel="Dodaj pierwszą zmianę" />}
+              />
+            </TableBody>
+          </Table>
+        </TableCard>
+      )}
     </div>
   )
 }
