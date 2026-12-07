@@ -38,18 +38,31 @@ export default async function OperationalReportsPage({ searchParams }: { searchP
   const orgId = getAppOrganizationId(user)
   const role = getAppRole(user)
   if (!orgId || (role !== 'org_admin' && role !== 'nurse')) redirect('/staff')
-  if (!(await requireOrgFeature(OPERATIONAL_REPORT_ENGINE.moduleKey)).allowed) return <FeatureDisabledState />
-  const header = <PageHeader title="Raporty operacyjne" back={{ href: '/staff/reports', label: 'Wróć do raportów' }} />
+  const header = <PageHeader title="Raporty operacyjne" back={role === 'org_admin'
+    ? { href: '/admin', label: 'Wróć do pulpitu placówki' }
+    : { href: '/staff/reports', label: 'Wróć do raportów' }} />
+  const feature = await requireOrgFeature(OPERATIONAL_REPORT_ENGINE.moduleKey)
+  if (!feature.organizationId) {
+    return <div className="space-y-4">{header}<ListError title="Nie udało się sprawdzić dostępności modułu" /></div>
+  }
+  if (!feature.allowed) return <div className="space-y-4">{header}<FeatureDisabledState /></div>
   const supabase = await createClient()
-  const { data: assurance } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+  const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+  if (assuranceError) {
+    return <div className="space-y-4">{header}<ListError title="Nie udało się sprawdzić uwierzytelnienia" /></div>
+  }
   if (!await staffMfaSatisfied(supabase, assurance?.currentLevel)) {
     return <div className="space-y-4">{header}<FeatureFlagsMfa needsVerification={assurance?.nextLevel === 'aal2'}
       description="Potwierdź drugi składnik uwierzytelniania, aby sprawdzić raporty operacyjne." /></div>
   }
 
-  const result = await supabase.from(OPERATIONAL_REPORT_ENGINE.reportResource)
-    .select('id, status, requires_regeneration, period_start, period_end, organization_report_configs(category_label)')
-    .eq('organization_id', orgId).order('period_end', { ascending: false }).limit(100)
+  const [result, categories] = await Promise.all([
+    supabase.from(OPERATIONAL_REPORT_ENGINE.reportResource)
+      .select('id, status, requires_regeneration, period_start, period_end, organization_report_configs(category_label)')
+      .eq('organization_id', orgId).order('period_end', { ascending: false }).limit(100),
+    supabase.from(OPERATIONAL_REPORT_ENGINE.configResource).select('id, category_label, is_enabled')
+      .eq('organization_id', orgId).is('archived_at', null).order('category_label'),
+  ])
   const { report } = await searchParams
   const selected = result.data?.find(({ id }) => id === report)
   const detail = selected && await supabase.from(OPERATIONAL_REPORT_ENGINE.reportResource)
@@ -79,24 +92,46 @@ export default async function OperationalReportsPage({ searchParams }: { searchP
           {detail?.data?.status === 'DRAFT' && !detail.data.requires_regeneration && <ApproveOperationalReport reportId={selected.id} />}
         </section>
       )}
-      <TableCard>
+      <TableCard title="Wygenerowane raporty">
         <Table>
           <TableHeader>
-            <TableRow><TableHead>Kategoria</TableHead><TableHead>Okres</TableHead><TableHead>Status</TableHead>
-              <TableHead>Raport</TableHead></TableRow>
+            <TableRow><TableHead>Kategoria</TableHead><TableHead>Okres</TableHead><TableHead>Status</TableHead></TableRow>
           </TableHeader>
           <TableBody>
-            {result.error && <TableStateRow colSpan={4} state="error" title="Nie udało się pobrać raportów" />}
-            {!result.error && !result.data?.length && <TableStateRow colSpan={4} state="empty" title="Brak raportów operacyjnych" />}
+            {result.error && <TableStateRow colSpan={3} state="error" title="Nie udało się pobrać raportów" />}
+            {!result.error && !result.data?.length && <TableStateRow colSpan={3} state="empty" title="Brak raportów operacyjnych" />}
             {result.data?.map((row) => (
               <TableRow key={row.id}>
-                <TableCell>{row.organization_report_configs?.category_label}</TableCell>
-                <TableCell>{time.format(new Date(row.period_start))} – {time.format(new Date(row.period_end))}</TableCell>
+                <TableCell className="whitespace-normal">
+                  <div>{row.organization_report_configs?.category_label}</div>
+                  <Link href={`?report=${row.id}`} prefetch={false}
+                    className="inline-flex min-h-touch min-w-touch items-center font-medium underline">Otwórz raport</Link>
+                </TableCell>
+                <TableCell className="whitespace-normal">
+                  {time.format(new Date(row.period_start))} – {time.format(new Date(row.period_end))}
+                </TableCell>
                 <TableCell><StatusBadge tone={row.status === 'APPROVED' ? 'brand' : 'neutral'}>
                   {rowStatus(row.status, row.requires_regeneration)}
                 </StatusBadge></TableCell>
-                <TableCell><Link href={`?report=${row.id}`} prefetch={false}
-                  className="inline-flex min-h-touch items-center px-2 font-medium underline">Otwórz raport</Link></TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableCard>
+      <TableCard title="Kategorie raportów">
+        <Table>
+          <TableHeader>
+            <TableRow><TableHead>Kategoria</TableHead><TableHead>Status</TableHead></TableRow>
+          </TableHeader>
+          <TableBody>
+            {categories.error && <TableStateRow colSpan={2} state="error" title="Nie udało się pobrać kategorii" />}
+            {!categories.error && !categories.data?.length && <TableStateRow colSpan={2} state="empty" title="Brak kategorii raportów" />}
+            {categories.data?.map((category) => (
+              <TableRow key={category.id}>
+                <TableCell className="whitespace-normal">{category.category_label}</TableCell>
+                <TableCell><StatusBadge tone={category.is_enabled ? 'brand' : 'neutral'}>
+                  {category.is_enabled ? 'Włączona' : 'Wyłączona'}
+                </StatusBadge></TableCell>
               </TableRow>
             ))}
           </TableBody>
