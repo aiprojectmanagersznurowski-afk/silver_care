@@ -1,7 +1,8 @@
 import { VOICE_RETENTION } from '@silvercare/contracts/src/generated/voice'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { clipVoiceAudio, VoiceAudioUnavailable } from '@/lib/voice-audio-clip'
-import { readPrivateSpeech, type readSpeechConfiguration } from '@/lib/voice-private-speech'
+import { transcribeSpeechWithRouting } from '@/lib/platform-ai-runtime'
+import type { readSpeechConfiguration } from '@/lib/voice-private-speech'
 import { assignVoiceSegment, type AssignmentResident } from '@/lib/voice-segment-assignment'
 
 interface PartClaim {
@@ -19,7 +20,7 @@ interface PartClaim {
   residents: AssignmentResident[]
 }
 
-export async function processNextVoiceAssignmentPart(config: ReturnType<typeof readSpeechConfiguration>) {
+export async function processNextVoiceAssignmentPart(config?: ReturnType<typeof readSpeechConfiguration>) {
   const admin = createAdminClient()
   const claim = await admin.rpc('claim_voice_segment_transcription')
   if (claim.error) throw new Error('VOICE_TRANSCRIPTION_CLAIM_FAILED')
@@ -37,7 +38,7 @@ export async function processNextVoiceAssignmentPart(config: ReturnType<typeof r
       throw new Error('VOICE_STORAGE_UNAVAILABLE')
     }
     const audio = await clipVoiceAudio(source.data, part.sha256, part.start_ms, part.end_ms)
-    const clips = await readPrivateSpeech(config, audio)
+    const clips = await transcribeSpeechWithRouting(audio, { speechConfig: config })
     const text = clips.map((clip) => clip.text).join('\n')
     if (!text) throw new VoiceAudioUnavailable()
     const assignment = assignVoiceSegment({
