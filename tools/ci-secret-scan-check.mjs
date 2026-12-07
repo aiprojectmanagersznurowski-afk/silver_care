@@ -44,6 +44,9 @@ function scanGaps(scan) {
     [/GITLEAKS_VERSION: '\d+\.\d+\.\d+'/, 'brak przypiętej wersji gitleaksa'],
     [/GITLEAKS_SHA256: '[0-9a-f]{64}'[\s\S]*sha256sum -c/, 'brak przypiętej sumy SHA-256 gitleaksa'],
     [/ghp_[\s\S]*gitleaks dir\b[\s\S]*Skaner nie wykrył fałszywego klucza/, 'brak samotestu na fałszywym kluczu'],
+    // Review #426: wykrycie = dedykowany kod (nie 0 i nie 1), a raport zawiera znalezisko z pliku samotestu.
+    [/gitleaks dir\b[^\n]*--exit-code (?!0\b|1\b)(\d+)[\s\S]*-ne \1\b/, 'samotest nie sprawdza dedykowanego kodu wykrycia'],
+    [/gitleaks dir\b[^\n]*--report-path[\s\S]*jq -e[^\n]*github-pat[^\n]*leak\.env/, 'samotest nie sprawdza znaleziska w raporcie'],
   ];
   const gaps = checks.filter(([re]) => !re.test(scan)).map(([, msg]) => `secret-scan: ${msg}`);
   if (/^ {4}if:/m.test(scan)) gaps.push('secret-scan: warunek if pomija skan');

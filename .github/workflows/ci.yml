@@ -45,9 +45,15 @@ jobs:
           dir="$RUNNER_TEMP/gitleaks-selftest"
           mkdir -p "$dir"
           fake="ghp_$(head -c 4096 /dev/urandom | tr -dc 'A-Za-z0-9' | head -c 36)"
-          printf 'GITHUB_TOKEN=%s\n' "$fake" > "$dir/leak.env"
-          if gitleaks dir "$dir" --no-banner --redact --exit-code 1 > /dev/null 2>&1; then
-            echo "::error::Skaner nie wykrył fałszywego klucza."
+          printf 'GITLEAKS_SELFTEST=%s\n' "$fake" > "$dir/leak.env"
+          report="$RUNNER_TEMP/gitleaks-selftest.json"
+          # Dedykowany kod 42 = wykrycie. Kod 1 albo inny oznacza awarię skanera, a nie sukces samotestu (review #426).
+          set +e
+          gitleaks dir "$dir" --no-banner --redact --exit-code 42 --report-format json --report-path "$report"
+          code=$?
+          set -e
+          if [[ $code -ne 42 ]] || ! jq -e 'any(.[]; .RuleID == "github-pat" and (.File | endswith("leak.env")))' "$report" > /dev/null; then
+            echo "::error::Skaner nie wykrył fałszywego klucza (kod wyjścia: $code)."
             exit 1
           fi
 
