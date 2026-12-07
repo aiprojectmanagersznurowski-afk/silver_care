@@ -19,7 +19,11 @@
 
 ## Dostawcy bez bezpośredniego dostępu do danych szczególnej kategorii
 
-*(Do uzupełnienia w miarę potrzeby — np. dostawca e-mail/SMS transakcyjnego, jeśli wymaga osobnego wpisu wykraczającego poza `notifications.contract.mjs`.)*
+| Dostawca | Zakres przetwarzania | Status DPA | Mechanizm transferu | Referencja DPA | Data podpisania | Zatwierdził | Dopuszczalne dane |
+|---|---|---|---|---|---|---|---|
+| SMSAPI | Wysyłka SMS: `F1` (powiadomienie bliskich o publikacji raportu, `api/cron/process-outbox`) i `A6` (alert o urządzeniu, które nie wróciło do stacji, do numerów wskazanych przez placówkę) | ✅ PODPISANE | Brak transferu poza EOG — region EU (`PROVIDERS.SMSAPI`, `INFRA-EU-REGION`); SMSAPI w wykazie integratorów UKE | DPA SMSAPI z 23.07.2025 | *(do uzupełnienia: data zawarcia umowy na koncie Silver Care)* | Michał Sznurowski (region i umowa potwierdzone 2026-12-04) | Numer telefonu odbiorcy i treść bez danych osobowych i zdrowotnych (`assertNoPiiOrHealthData`); `A6` bez linków. Bez danych z art. 9 RODO |
+
+**SMSAPI — dostęp techniczny.** Token `SMSAPI_TOKEN` jest wyłącznie w zmiennych Vercela (typ Sensitive), nie w Supabase ani w repozytorium. Production i Preview (staging) muszą mieć osobne tokeny z samym uprawnieniem SMS, tak by staging nie wysyłał z tokenu produkcyjnego. Nadawca SMS w kodzie to `SilverCare` (`renderReportPublishedSms`); ta nazwa musi być zarejestrowana i zatwierdzona w panelu SMSAPI.
 
 ---
 
@@ -29,3 +33,4 @@
 |---|---|
 | 2026-10-06 | Utworzenie rejestru. Pierwszy wpis błędnie zakładał podpisane DPA dla `CLASSIFY`/`GENERATE` (placeholder `TEST-1223`). |
 | 2026-10-06 | Korekta: DPA dla `CLASSIFY`/`GENERATE` oznaczone jako `PENDING`. Dodany osobny wiersz dla `TRANSCRIBE` (realnie podpisane, ADR-009). Nowy wiersz interim/demo z odniesieniem do ADR-015. |
+| 2026-12-07 | Dodany SMSAPI (SMS `F1` i `A6`, region EU, DPA SMSAPI z 23.07.2025) wraz z zasadą osobnych tokenów dla Production i Preview (#400, #345 F3). |
