@@ -1,8 +1,13 @@
 import { defineConfig, devices } from '@playwright/test';
 import dotenv from 'dotenv';
 import path from 'path';
+import { resolveE2ETarget } from './tools/lib/e2e-target.mjs';
 
 dotenv.config({ path: path.resolve(__dirname, '.env.local') });
+
+// SEC-DEV-TARGET-GUARD (#375): jeden zestaw adresów sprawdzony przed startem webServer i globalSetup.
+// Rozbieżne ustawienia albo cel spoza SYNTHETIC_TARGETS przerywają ładowanie konfiguracji.
+const target = resolveE2ETarget(process.env);
 
 /**
  * Konfiguracja Playwright E2E dla Silver Care.
@@ -24,7 +29,7 @@ export default defineConfig({
     ['html', { outputFolder: 'playwright-report', open: 'never' }],
   ],
   use: {
-    baseURL: process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:3001',
+    baseURL: target.baseUrl,
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'on-first-retry',
@@ -58,11 +63,11 @@ export default defineConfig({
     timeout: 120 * 1000,
     env: {
       PORT: '3001',
-      NEXT_PUBLIC_SUPABASE_URL: process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '',
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '',
-      SUPABASE_URL: process.env.SUPABASE_URL || '',
-      SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY || '',
-      DATABASE_URL: process.env.DATABASE_URL || '',
+      NEXT_PUBLIC_SUPABASE_URL: target.apiUrl,
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: target.anonKey,
+      SUPABASE_URL: target.apiUrl,
+      SUPABASE_ANON_KEY: target.anonKey,
+      DATABASE_URL: target.dbUrl,
     },
   },
 });

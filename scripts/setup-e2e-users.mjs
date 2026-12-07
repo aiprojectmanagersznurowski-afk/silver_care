@@ -15,7 +15,7 @@ import { fileURLToPath } from 'url';
 import { createRequire } from 'module';
 import postgres from 'postgres';
 import { buildExistingUserUpdate, buildNewUserCreate, buildTestUsers } from './lib/e2e-user-attributes.mjs';
-import { assertSyntheticTarget } from '../tools/lib/synthetic-target.mjs';
+import { resolveE2ETarget } from '../tools/lib/e2e-target.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
@@ -25,20 +25,20 @@ dotenv.config({ path: path.resolve(rootDir, '.env.local') });
 const require = createRequire(import.meta.url);
 const { createClient } = require(path.resolve(rootDir, 'apps/web/node_modules/@supabase/supabase-js'));
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
+// SEC-DEV-TARGET-GUARD (#375): ten sam zestaw adresów co playwright.config.ts, sprawdzony przed połączeniem.
+let target;
+try {
+  target = resolveE2ETarget(process.env);
+} catch (err) {
+  console.error(err.message);
+  process.exit(1);
+}
+const supabaseUrl = target.apiUrl;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const dbUrl = process.env.DATABASE_URL;
+const dbUrl = target.dbUrl;
 
 if (!supabaseUrl || !serviceKey || !dbUrl) {
   console.error('Brak wymaganych zmiennych SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY lub DATABASE_URL.');
-  process.exit(1);
-}
-
-// SEC-DEV-TARGET-GUARD (#375): konta testowe wyłącznie w lokalnym Supabase, sprawdzane przed połączeniem.
-try {
-  assertSyntheticTarget({ apiUrl: supabaseUrl, dbUrl });
-} catch (err) {
-  console.error(err.message);
   process.exit(1);
 }
 
