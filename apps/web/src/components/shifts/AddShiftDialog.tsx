@@ -18,7 +18,7 @@ import { Label } from '@/components/ui/label'
 import { createShiftDefinitionAction } from '@/actions/shifts'
 
 /** Dodanie zmiany placówki (NUR-SHIFT-CONFIG). Zmiana, której koniec nie jest później niż początek, przechodzi przez północ. */
-export function AddShiftDialog() {
+export function AddShiftDialog({ triggerLabel = 'Dodaj zmianę' }: { triggerLabel?: string }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
@@ -44,13 +44,13 @@ export function AddShiftDialog() {
 
   return (
     <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) setError(null) }}>
-      <DialogTrigger render={<Button />}>
-        <Plus className="size-4" />
-        Dodaj zmianę
+      <DialogTrigger render={<Button className="min-h-touch min-w-touch" />}>
+        <Plus className="size-4" aria-hidden />
+        {triggerLabel}
       </DialogTrigger>
-      <DialogContent className="sm:max-w-lg p-6">
+      <DialogContent className="sm:max-w-lg p-6 [&>[data-slot=dialog-close]]:min-h-touch [&>[data-slot=dialog-close]]:min-w-touch">
         <form onSubmit={handleSubmit}>
-          <DialogHeader>
+          <DialogHeader className="pr-10">
             <DialogTitle>Nowa zmiana</DialogTitle>
             <DialogDescription>
               Podaj nazwę i godziny. Gdy koniec jest wcześniejszy niż początek, zmiana przechodzi przez północ. Godziny w strefie Europe/Warsaw.
@@ -76,7 +76,7 @@ export function AddShiftDialog() {
             </div>
           </div>
           <DialogFooter>
-            <Button type="submit" disabled={saving}>
+            <Button type="submit" className="min-h-touch min-w-touch" disabled={saving}>
               {saving ? 'Zapisywanie...' : 'Zapisz zmianę'}
             </Button>
           </DialogFooter>

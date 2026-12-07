@@ -1,5 +1,5 @@
 /**
- * SEC-DEV-TARGET-GUARD (#375, NFR-SEC-07): narzędzia deweloperskie, testy DB i E2E oraz automaty
+ * SEC-DEV-TARGET-GUARD (#375, NFR-SEC-08): narzędzia deweloperskie, testy DB i E2E oraz automaty
  * agentów łączą się wyłącznie z celami z SYNTHETIC_TARGETS (kontrakt integracji). Sprawdzenie
  * następuje przed pierwszym połączeniem. Komunikat odmowy podaje powód, host i port, nigdy
  * użytkownika, hasła ani klucza z adresu.

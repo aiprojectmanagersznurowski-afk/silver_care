@@ -64,12 +64,12 @@ Konwencja: **ID · wymaganie · weryfikacja**. „Nowe” oznacza, że wymaganie
 
 | ID | Wymaganie | Weryfikacja |
 |---|---|---|
-| DEV-NET-01 | Wi-Fi włącza się tylko w stacji (wykryte napięcie USB) i nigdy w trakcie nagrywania. | test na egzemplarzu |
+| DEV-NET-01 | Wi-Fi włącza się tylko w stacji (wykryte napięcie USB) i nigdy w trakcie nagrywania. Jedyny wyjątek: CHECKOUT z DEV-NET-06, najwyżej 5 s po wyjęciu (decyzja Michała z 2026-12-04). | test na egzemplarzu |
 | DEV-NET-02 | Połączenia wyłącznie po TLS z weryfikacją certyfikatu (pakiet certyfikatów ESP-IDF). `http://` jest dozwolone tylko w buildzie `-dev`, do makiety w sieci lokalnej. | `test_net_policy`, `check-secure-config` |
 | DEV-NET-03 | Lista dozwolonych hostów: Silver Care (staging i produkcja) oraz projekt Supabase w UE. Dotyczy także `upload_url` z odpowiedzi INIT, żeby fałszywa odpowiedź nie przekierowała nagrania. | `test_net_policy`, w tym podszycie (`silvercare.example.evil.com`, `@` w adresie) |
 | DEV-NET-04 | Zegar urządzenia ustawiany z `server_time` każdej odpowiedzi (protokół 1.2.0, już w kontrakcie). | test z makietą |
 | DEV-NET-05 (nowe) | **Zgłoszenie obecności w stacji (CHECKIN).** Po odłożeniu do stacji i co 5 minut w stacji urządzenie wysyła zgłoszenie z polami technicznymi: `battery_pct`, `pending_count`, `firmware_version`, `clock_state`. Bez danych osobowych (`fields.forbidden` jak dla INIT). Odpowiedź: `OK`, `DEVICE_REVOKED` albo `RETRY_LATER`, zawsze z `server_time`. | test klienta z makietą; test endpointu |
-| DEV-NET-06 (nowe, opcjonalne) | **Wyjęcie ze stacji (CHECKOUT).** Przy zaniku napięcia USB urządzenie próbuje przez najwyżej 5 s wysłać zgłoszenie wyjęcia. Brak odpowiedzi niczego nie blokuje. | test na egzemplarzu |
+| DEV-NET-06 (decyzja Michała z 2026-12-04: wchodzi do 1.3.0) | **Wyjęcie ze stacji (CHECKOUT).** Przy zaniku napięcia USB urządzenie próbuje przez najwyżej 5 s (`presence.checkoutTimeoutSeconds`, łącznie z połączeniem Wi-Fi) wysłać zgłoszenie wyjęcia. Zgłoszenie idzie w tle: nagrywanie można zacząć od razu. Brak odpowiedzi niczego nie blokuje. Urządzenie unieważnione nie wysyła CHECKOUT. | test na egzemplarzu |
 
 ### 3.3 Stacja dokująca (STA)
 
