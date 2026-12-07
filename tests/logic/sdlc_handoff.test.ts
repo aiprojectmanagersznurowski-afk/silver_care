@@ -5,7 +5,8 @@ import {
   determineReviewer,
   determineAuthor,
   formatHandoffComment,
-  ensureClosesKeyword
+  ensureClosesKeyword,
+  buildPrHandoffEditArgs,
 } from '../../tools/lib/sdlc-handoff-core.mjs';
 
 /**
@@ -58,5 +59,21 @@ describe('SDLC Handoff Workflow Logic (@REQ: INFRA-EU-REGION)', () => {
     expect(ensureClosesKeyword(once, 42)).toBe(once);
     expect(ensureClosesKeyword('Naprawia błąd. Fixes #42', 42)).toBe('Naprawia błąd. Fixes #42');
     expect(ensureClosesKeyword('', 7)).toBe('Closes #7');
+  });
+
+  it('przypisuje PR zarówno jako reviewer, jak i assignee dla recenzenta', () => {
+    const args = buildPrHandoffEditArgs({
+      pr: 450,
+      reviewer: MEMBERS.DAREK,
+      body: 'Opis PR',
+      issue: 123,
+    });
+    expect(args).toEqual([
+      'pr', 'edit', '450',
+      '--repo', BOARD.repo,
+      '--add-reviewer', MEMBERS.DAREK.github,
+      '--add-assignee', MEMBERS.DAREK.github,
+      '--body', 'Opis PR\n\nCloses #123',
+    ]);
   });
 });
