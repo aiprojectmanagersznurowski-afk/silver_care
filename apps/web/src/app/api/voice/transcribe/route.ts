@@ -79,7 +79,7 @@ export async function POST(req: Request) {
     }
     if (
       aiConfig.sttProvider === 'private_vps'
-      && (!process.env.VOICE_PRIVATE_STT_URL || !process.env.VOICE_PRIVATE_STT_TOKEN)
+      && (!process.env.VOICE_PRIVATE_STT_URL || !process.env.VOICE_PRIVATE_TOKEN)
     ) {
       return NextResponse.json({ error: 'Brak konfiguracji prywatnego dostawcy STT' }, { status: 503 })
     }

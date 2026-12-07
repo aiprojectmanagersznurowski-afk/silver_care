@@ -48,23 +48,9 @@ export function assertAiEgress(stage: AiEgressStage, endpoint: string, mode: Voi
   }
 }
 
-/**
- * Adres dozwolony dla wszystkich etapów LLM wspólnego klienta modeli. Z `region: 'EU'` wymaga
- * wpisu z regionem EU (slot EU_LLM_ENDPOINT, INFRA-EU-REGION). Błąd niesie też kod [EU-LLM-REGION].
- */
-export function assertLlmEgress(endpoint: string, mode: VoiceDataMode, region?: 'EU'): void {
-  try {
-    for (const stage of AI_EGRESS.llmStages) assertAiEgress(stage, endpoint, mode)
-    const url = parseEndpoint(endpoint)
-    if (region && url && !isLocalMock(url, mode)) {
-      const entry = AI_EGRESS.endpoints.find((candidate) => candidate.url === `${url.protocol}//${url.host}${url.pathname}`)
-      if (entry?.region !== region) {
-        throw new Error('[AI-EGRESS-ENDPOINT] Adres spoza regionu EOG w konfiguracji modelu EOG. Żądanie nie zostało wysłane.')
-      }
-    }
-  } catch (error) {
-    throw new Error(`[EU-LLM-REGION] ${(error as Error).message}`)
-  }
+/** Adres dozwolony dla wszystkich etapów LLM wspólnego klienta modelu (llm-client). */
+export function assertLlmEgress(endpoint: string, mode: VoiceDataMode): void {
+  for (const stage of AI_EGRESS.llmStages) assertAiEgress(stage, endpoint, mode)
 }
 
 export function aiEgressUrl(id: string): string {

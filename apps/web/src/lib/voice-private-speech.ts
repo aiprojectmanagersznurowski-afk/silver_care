@@ -22,7 +22,7 @@ function validHttpsEndpoint(raw: string | undefined): URL | null {
 
 export function readSpeechConfiguration(): SpeechConfiguration {
   const url = validHttpsEndpoint(process.env.VOICE_PRIVATE_STT_URL)
-  const token = process.env.VOICE_PRIVATE_STT_TOKEN
+  const token = process.env.VOICE_PRIVATE_TOKEN
   if (!url || !token) {
     throw new Error('VOICE_STT_CONFIGURATION')
   }
@@ -121,7 +121,7 @@ export function readRedactionConfiguration(speechConfig?: SpeechConfiguration): 
     return { url: readRedactionUrl(speechConfig), token: speechConfig.token }
   }
   const redactUrl = validHttpsEndpoint(process.env.VOICE_PRIVATE_REDACT_URL)
-  const token = process.env.VOICE_PRIVATE_REDACT_TOKEN || process.env.VOICE_PRIVATE_STT_TOKEN
+  const token = process.env.VOICE_PRIVATE_TOKEN
   const optionalSttUrl = validHttpsEndpoint(process.env.VOICE_PRIVATE_STT_URL)
   if (
     !redactUrl
