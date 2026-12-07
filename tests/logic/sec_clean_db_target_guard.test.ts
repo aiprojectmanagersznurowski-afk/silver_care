@@ -44,6 +44,19 @@ describe('sc-clean-db: cel syntetyczny i raport bez e-maili (@REQ: SEC-DEV-TARGE
     expect(line).not.toContain(EMAIL)
   })
 
+  it('metadane spoza znanych ról i UUID zamienia na stałą etykietę @REQ: SEC-DEV-TARGET-GUARD', () => {
+    const line = describeAccount({
+      id: '44444444-4444-4444-8444-444444444444', email: EMAIL,
+      user_metadata: { role: EMAIL, organization_id: 'Jan Kowalski, ul. Syntetyczna 1' },
+    })
+    expect(line).toContain('44444444-4444-4444-8444-444444444444')
+    expect(line).toContain('rola: nieznana')
+    expect(line).toContain('org: nieznana')
+    expect(line).not.toContain(EMAIL)
+    expect(line).not.toContain('Kowalski')
+    expect(describeAccount({ id: 'nie-uuid <osoba@example.test>' })).not.toContain('osoba@example.test')
+  })
+
   it('odmawia dla zdalnej bazy przed połączeniem @REQ: SEC-DEV-TARGET-GUARD', () => {
     const result = runCleanDb({
       NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54321',
