@@ -21,11 +21,20 @@
 import crypto from 'node:crypto'
 import postgres from 'postgres'
 import * as dotenv from 'dotenv'
+import { assertSyntheticTarget } from '../tools/lib/synthetic-target.mjs'
 
 dotenv.config({ path: '.env.local' })
 
 const APPLY = process.argv.includes('--apply')
 const { DATABASE_URL, PESEL_HASH_SALT, OLD_IDENTITY_ENCRYPTION_KEY } = process.env
+// SEC-DEV-TARGET-GUARD (#375): wyłącznie lokalny Supabase, sprawdzane przed połączeniem.
+try {
+  assertSyntheticTarget({ dbUrl: DATABASE_URL, need: ['db'] })
+} catch (err) {
+  console.error(err.message)
+  process.exit(1)
+}
+
 for (const [name, value] of Object.entries({ DATABASE_URL, PESEL_HASH_SALT, OLD_IDENTITY_ENCRYPTION_KEY })) {
   if (!value) throw new Error(`Brak wymaganej zmiennej ${name}.`)
 }
