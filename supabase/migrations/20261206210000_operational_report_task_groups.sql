@@ -78,7 +78,7 @@ CREATE TABLE public.operational_group_tasks (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   organization_id uuid NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
   group_id uuid NOT NULL,
-  proposal_id uuid NOT NULL,
+  proposal_id uuid NULL,
   source_report_id uuid NULL REFERENCES public.operational_reports(id) ON DELETE SET NULL,
   title text NOT NULL CHECK (char_length(btrim(title)) BETWEEN 1 AND 500),
   status text NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'IN_PROGRESS', 'DONE')),
@@ -93,7 +93,7 @@ CREATE TABLE public.operational_group_tasks (
   FOREIGN KEY (group_id, organization_id)
     REFERENCES public.operational_task_groups(id, organization_id),
   FOREIGN KEY (proposal_id, organization_id)
-    REFERENCES public.operational_report_action_proposals(id, organization_id) ON DELETE CASCADE
+    REFERENCES public.operational_report_action_proposals(id, organization_id) ON DELETE SET NULL (proposal_id)
 );
 
 CREATE INDEX operational_group_tasks_queue_idx
@@ -389,6 +389,15 @@ BEGIN
   END IF;
 
   PERFORM private.require_report_staff(v_report.organization_id, ARRAY['org_admin'], true);
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.organization_report_configs c
+    WHERE c.organization_id = v_report.organization_id
+      AND c.category_code = v_report.category_code
+      AND (auth.jwt()->'app_metadata'->>'role') = ANY(c.recipient_roles)
+  ) THEN
+    RAISE EXCEPTION 'REPORT_ACCESS_DENIED' USING ERRCODE = '42501';
+  END IF;
 
   IF v_report.requires_regeneration THEN
     RAISE EXCEPTION 'REPORT_NEEDS_REGENERATION' USING ERRCODE = '40001';

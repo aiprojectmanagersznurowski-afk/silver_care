@@ -3,7 +3,7 @@ import { PageHeader } from '@/components/patterns/PageHeader'
 import { OperationalReportsGateFallback } from '@/components/reports/OperationalReportsGateFallback'
 import { OperationalTaskGroupsPanel } from '@/components/reports/OperationalTaskGroupsPanel'
 import { requireOperationalReportsAccess } from '@/lib/reports/operational-reports'
-import { createAdminClient } from '@/lib/supabase/admin'
+import { listShiftStaff } from '@/lib/shifts/shift-staff'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,7 +13,7 @@ export default async function AdminOperationalTaskGroupsPage() {
   if (!access.ok) return <OperationalReportsGateFallback failure={access} back={back} title="Grupy zadaniowe" />
   if (access.role !== 'org_admin') redirect('/staff')
 
-  const [groupsRes, membersRes, usersRes] = await Promise.all([
+  const [groupsRes, membersRes, staff] = await Promise.all([
     access.supabase
       .from('operational_task_groups')
       .select('id, name, archived_at')
@@ -24,20 +24,8 @@ export default async function AdminOperationalTaskGroupsPage() {
       .from('operational_task_group_members')
       .select('group_id, user_id')
       .eq('organization_id', access.orgId),
-    createAdminClient().auth.admin.listUsers(),
+    listShiftStaff(access.orgId),
   ])
-
-  const staff = (usersRes.data?.users ?? [])
-    .filter(
-      (u) =>
-        u.app_metadata?.organization_id === access.orgId
-        && (u.app_metadata?.role === 'nurse' || u.app_metadata?.role === 'org_admin'),
-    )
-    .map((u) => ({
-      id: u.id,
-      email: u.email ?? u.id,
-      role: String(u.app_metadata?.role ?? 'nurse'),
-    }))
 
   return (
     <div className="space-y-6">

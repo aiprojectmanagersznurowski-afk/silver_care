@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { OperationalReportProposalRow, type ProposalDraftDecision } from './OperationalReportProposalRow'
 
@@ -56,17 +57,23 @@ export function OperationalReportActionsSection({
   )
 
   const pendingProposals = proposals.filter((p) => p.status === 'PENDING')
-  const checkedIds = pendingProposals.filter((p) => selectedIds[p.id]).map((p) => p.id)
-  const createCount = pendingProposals.filter((p) => drafts[p.id]?.action === 'CREATE').length
-  const rejectCount = pendingProposals.filter((p) => drafts[p.id]?.action === 'REJECT').length
+  const checkedProposals = pendingProposals.filter((p) => selectedIds[p.id])
+  const checkedIds = checkedProposals.map((p) => p.id)
+  const allChecked = pendingProposals.length > 0 && checkedProposals.length === pendingProposals.length
+  const createCount = checkedProposals.filter((p) => drafts[p.id]?.action === 'CREATE').length
+  const rejectCount = checkedProposals.filter((p) => drafts[p.id]?.action === 'REJECT').length
   const missingGroupIds = new Set(
-    pendingProposals
+    checkedProposals
       .filter((p) => drafts[p.id]?.action === 'CREATE' && !drafts[p.id]?.groupId)
       .map((p) => p.id),
   )
 
   const updateDraft = (id: string, patch: Partial<ProposalDraftDecision>) => {
     setDrafts((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }))
+  }
+
+  const toggleAll = (checked: boolean) => {
+    setSelectedIds(Object.fromEntries(pendingProposals.map((p) => [p.id, checked])))
   }
 
   const applyBulkGroup = () => {
@@ -88,11 +95,15 @@ export function OperationalReportActionsSection({
   }
 
   const submitDecisions = () => {
-    if (missingGroupIds.size > 0) {
-      setError('Wybierz aktywną grupę dla każdej pozycji oznaczonej „Do utworzenia”.')
+    if (checkedProposals.length === 0) {
+      setError('Zaznacz co najmniej jedną propozycję do zapisania.')
       return
     }
-    const decisions = pendingProposals.map((p) => {
+    if (missingGroupIds.size > 0) {
+      setError('Wybierz aktywną grupę dla każdej zaznaczonej pozycji oznaczonej „Do utworzenia”.')
+      return
+    }
+    const decisions = checkedProposals.map((p) => {
       const d = drafts[p.id]
       return d.action === 'REJECT'
         ? { proposalId: p.id, action: 'REJECT' }
@@ -117,9 +128,27 @@ export function OperationalReportActionsSection({
 
   if (proposals.length === 0) return null
 
+  const submitLabel = createCount > 0
+    ? `Utwórz zadania (${createCount})`
+    : rejectCount > 0
+      ? `Zapisz decyzje (odrzucone: ${rejectCount})`
+      : 'Utwórz zadania (0)'
+
   return (
     <div className="space-y-4">
-      <h3 className="text-sm font-semibold text-foreground">Działania</h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-foreground">Działania</h3>
+        {canDecide && !requiresRegeneration && pendingProposals.length > 0 && (
+          <div className="flex min-h-touch items-center gap-2">
+            <Checkbox
+              aria-label="Zaznacz wszystkie działania"
+              checked={allChecked}
+              onCheckedChange={(checked) => toggleAll(Boolean(checked))}
+            />
+            <span className="text-sm text-muted-foreground">Zaznacz wszystkie</span>
+          </div>
+        )}
+      </div>
 
       {requiresRegeneration && (
         <p role="status" className="text-sm text-muted-foreground">
@@ -175,10 +204,10 @@ export function OperationalReportActionsSection({
         <Button
           type="button"
           className="min-h-touch min-w-touch"
-          disabled={pending || (createCount === 0 && rejectCount === 0)}
+          disabled={pending || checkedProposals.length === 0}
           onClick={submitDecisions}
         >
-          Utwórz zadania ({createCount})
+          {submitLabel}
         </Button>
       )}
     </div>

@@ -9,16 +9,12 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 
+import type { ShiftStaffOption } from '@/lib/shifts/shift-staff'
+
 export interface TaskGroupRow {
   id: string
   name: string
   archived_at: string | null
-}
-
-export interface StaffMemberOption {
-  id: string
-  email: string
-  role: string
 }
 
 export interface TaskGroupMemberRow {
@@ -32,7 +28,7 @@ export function OperationalTaskGroupsPanel({
   members,
 }: {
   groups: TaskGroupRow[]
-  staff: StaffMemberOption[]
+  staff: ShiftStaffOption[]
   members: TaskGroupMemberRow[]
 }) {
   const router = useRouter()
@@ -202,11 +198,11 @@ export function OperationalTaskGroupsPanel({
                 const isMember = memberSet.has(`${activeGroup.id}:${person.id}`)
                 return (
                   <TableRow key={person.id}>
-                    <TableCell className="whitespace-normal">{person.email}</TableCell>
+                    <TableCell className="whitespace-normal">{person.label}</TableCell>
                     <TableCell>
                       <div className="flex min-h-touch items-center gap-2">
                         <Checkbox
-                          aria-label={`Członek grupy ${activeGroup.name}: ${person.email}`}
+                          aria-label={`Członek grupy ${activeGroup.name}: ${person.label}`}
                           checked={isMember}
                           disabled={pending}
                           onCheckedChange={(checked) =>

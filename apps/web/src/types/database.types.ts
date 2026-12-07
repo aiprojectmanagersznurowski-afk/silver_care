@@ -551,7 +551,7 @@ export interface Database {
           group_id: string
           id: string
           organization_id: string
-          proposal_id: string
+          proposal_id: string | null
           source_report_id: string | null
           status: string
           title: string
@@ -567,7 +567,7 @@ export interface Database {
           group_id: string
           id?: string
           organization_id: string
-          proposal_id: string
+          proposal_id?: string | null
           source_report_id?: string | null
           status?: string
           title: string

@@ -9,7 +9,7 @@ import {
   operationalReportsBasePath,
   requireOperationalReportsAccess,
 } from '@/lib/reports/operational-reports'
-import { createAdminClient } from '@/lib/supabase/admin'
+import { listShiftStaff } from '@/lib/shifts/shift-staff'
 import type { Json } from '@/types/database.types'
 import { ApproveOperationalReport } from './ApproveOperationalReport'
 import {
@@ -100,16 +100,17 @@ export async function OperationalReportDetailScreen({
   const assigneeIds = new Set(
     (tasksRes.data ?? []).flatMap((t) => [t.completed_by, t.claimed_by].filter((v): v is string => Boolean(v))),
   )
-  const userEmails = new Map<string, string>()
+  const userLabels = new Map<string, string>()
   if (assigneeIds.size > 0) {
-    const { data: userList } = await createAdminClient().auth.admin.listUsers()
-    for (const u of userList?.users ?? []) {
-      if (assigneeIds.has(u.id) && u.email) userEmails.set(u.id, u.email)
+    const staff = await listShiftStaff(access.orgId)
+    for (const person of staff) {
+      if (assigneeIds.has(person.id)) userLabels.set(person.id, person.label)
     }
   }
 
   const tasksByProposal: Record<string, ReportGroupTaskSummary> = {}
   for (const t of tasksRes.data ?? []) {
+    if (!t.proposal_id) continue
     const actorId = t.completed_by ?? t.claimed_by
     tasksByProposal[t.proposal_id] = {
       id: t.id,
@@ -117,7 +118,7 @@ export async function OperationalReportDetailScreen({
       group_id: t.group_id,
       group_name: groupNames.get(t.group_id) ?? 'Grupa',
       status: t.status,
-      assignee_label: actorId ? userEmails.get(actorId) ?? null : null,
+      assignee_label: actorId ? userLabels.get(actorId) ?? null : null,
     }
   }
 

@@ -124,6 +124,15 @@ describe('@REQ: OPERATIONAL-REPORT-TASK-GROUPS — grupy zadaniowe i kolejki', (
       await staff(tx, admin, other, 'org_admin')
       const foreignTasks = await tx`SELECT * FROM public.operational_group_tasks WHERE organization_id = ${org}`
       expect(foreignTasks).toHaveLength(0)
+
+      // Retencja raportu (usunięcie raportu źródłowego) zachowuje zadanie w kolejce z NULL source_report_id i proposal_id
+      await tx`RESET ROLE`
+      await tx`DELETE FROM public.operational_reports WHERE id = ${report.id}`
+      const surviving = await tx`SELECT id, source_report_id, proposal_id, title FROM public.operational_group_tasks WHERE id = ${tasks[0].id}`
+      expect(surviving).toHaveLength(1)
+      expect(surviving[0].source_report_id).toBeNull()
+      expect(surviving[0].proposal_id).toBeNull()
+      expect(surviving[0].title).toBe('Zamówić 2kg masła')
     })
   })
 

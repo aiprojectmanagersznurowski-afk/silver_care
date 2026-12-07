@@ -97,11 +97,12 @@ test('@REQ: OPERATIONAL-REPORT-TASK-GROUPS — obieg zadań kierownik → grupa 
     await page.goto(`/admin/reports/operational/${techReport.id}`, { waitUntil: 'networkidle' })
     await expect(page.getByText('Wybierz aktywną grupę przed zapisem.')).toBeVisible()
     await page.getByLabel('Treść działania 1').fill('Dokręcić klamkę w magazynie')
+    await page.getByLabel('Zaznacz działanie 1').click()
     await page.getByRole('button', { name: 'Utwórz zadania (1)', exact: true }).click()
-    await expect(page.getByText('Wybierz aktywną grupę dla każdej pozycji oznaczonej „Do utworzenia”.')).toBeVisible()
+    await expect(page.getByText('Wybierz aktywną grupę dla każdej zaznaczonej pozycji oznaczonej „Do utworzenia”.')).toBeVisible()
     await expect(page.getByLabel('Treść działania 1')).toHaveValue('Dokręcić klamkę w magazynie')
 
-    // 3. Raport kuchni z domyślną grupą: edycja, akcja masowa, odrzucenie i cofnięcie
+    // 3. Raport kuchni z domyślną grupą: edycja, akcja masowa, odrzucenie i cofnięcie (tylko zaznaczone trafiają do zapisu)
     await page.goto(`/admin/reports/operational/${kitchenReport.id}`, { waitUntil: 'networkidle' })
     await page.getByLabel('Treść działania 1').fill('Zamówić 2kg masła')
     await page.getByLabel('Zaznacz działanie 2').click()
@@ -109,17 +110,21 @@ test('@REQ: OPERATIONAL-REPORT-TASK-GROUPS — obieg zadań kierownik → grupa 
     await page.getByLabel('Grupa dla zaznaczonych propozycji').selectOption({ label: 'Techniczny' })
     await page.getByRole('button', { name: 'Przypisz grupę zaznaczonym', exact: true }).click()
 
+    await page.getByLabel('Zaznacz działanie 1').click()
     const rejectButtons = page.getByRole('button', { name: 'Odrzuć', exact: true })
     await rejectButtons.nth(2).click()
     await expect(page.getByRole('button', { name: 'Utwórz zadania (2)', exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Cofnij odrzucenie', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Utwórz zadania (3)', exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Odrzuć', exact: true }).nth(2).click()
-    await page.getByRole('button', { name: 'Utwórz zadania (2)', exact: true }).click()
+    // Odznacz działanie 2 i sprawdź że nie zostanie utworzone; po zapisie zostanie jako PENDING
+    await page.getByLabel('Zaznacz działanie 2').click()
+    await page.getByRole('button', { name: 'Utwórz zadania (1)', exact: true }).click()
 
     await expect(page.getByText('Odrzucona', { exact: true })).toBeVisible()
     await expect(page.getByText('Grupa: Kuchnia')).toBeVisible()
-    await expect(page.getByText('Grupa: Techniczny')).toBeVisible()
+    await expect(page.getByText('Grupa: Techniczny')).toHaveCount(0)
+    await expect(page.getByLabel('Treść działania 2')).toHaveValue('Umyć piec')
     await expect(page.getByRole('button', { name: 'Zatwierdź raport operacyjny', exact: true })).toBeVisible()
     const adminStorage = await page.context().storageState()
 
