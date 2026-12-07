@@ -35,7 +35,7 @@ export async function GET(
       .maybeSingle();
 
     if (error) {
-      console.error(`DailyReport API error: ${error.message}`);
+      console.error('[LATEST_DAILY_REPORT] query_failed', error.code);
       return NextResponse.json({ error: 'Błąd podczas pobierania raportu' }, { status: 500 });
     }
 
