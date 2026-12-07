@@ -1,6 +1,6 @@
 # 📖 Kanoniczna specyfikacja user stories — Silver Care
 
-> **Wersja:** 2.30 (brak mowy to nie notatka, `SC-NUR-02/AC5` — 📝 PROPOZYCJA) · **Ostatnia aktualizacja:** 2026-12-04
+> **Wersja:** 2.31 (brak mowy to nie notatka, `SC-NUR-02/AC5` — 📝 PROPOZYCJA) · **Ostatnia aktualizacja:** 2026-12-07
 > **Właściciele:** Darek Rink, Michał Sznurowski
 
 ## Jak czytać i utrzymywać ten dokument
@@ -1204,4 +1204,4 @@
 | 2026-11-22 | 2.27 | Propozycja nagrania ogólnego (`SC-NUR-19`), przypisania fragmentów i wyjątków (`SC-NUR-18`) oraz zamknięcia zmiany (`SC-NUR-20`). Doprecyzowanie istniejących stories nagrań, przekazania i zadań. |
 | 2026-12-04 | 2.28 | Okno kontraktowe B1 (#355, decyzje Michała z 2026-12-04): rejestr urządzeń przenumerowany z `SC-ADM-24` na `SC-ADM-26` (D12); `SC-ADM-27` wskazuje `VOICE-DEVICE-CHECKIN`, `VOICE-DEVICE-RETURN-ALERT` i powiadomienia A6–A8; `SC-NUR-17` wskazuje `VOICE-DEVICE-SECURITY` i `VOICE-DEVICE-FIRMWARE-UPDATE`, a `AC11` mówi, że placówka nie wstrzymuje aktualizacji bezpieczeństwa. Po review #390: e-mail awaryjny `A9` przy nieudanym SMS-ie (`SC-ADM-27/AC8`). |
 | 2026-12-04 | 2.29 | SC-SUP-07 (#414): globalny wybór transkrypcji UpCloud lub Groq, automatyczny fallback i zatrzymanie przetwarzania przed modelem przy błędzie redakcji. |
-| 2026-12-04 | 2.30 | `SC-NUR-02/AC5` (📝 PROPOZYCJA, decyzja Michała z 2026-12-04, #413): brak rozpoznanej mowy jest jawnym stanem, a frazy wymyślane przez model na ciszy nie trafiają do notatek. Nowe wymaganie `VOICE-STT-NO-FABRICATION`, stała `STT_SPEECH_GATE`, model Groq `whisper-large-v3`. |
+| 2026-12-07 | 2.31 | `SC-NUR-02/AC5` (📝 PROPOZYCJA, decyzja Michała z 2026-12-04, #413): brak rozpoznanej mowy jest jawnym stanem, a frazy wymyślane przez model na ciszy nie trafiają do notatek. Nowe wymaganie `VOICE-STT-NO-FABRICATION`, stała `STT_SPEECH_GATE`, model Groq `whisper-large-v3`. Po review #428: sam filtr fraz tylko na danych syntetycznych; dostawca bez `no_speech_prob` (UpCloud) przed prawdziwymi danymi wymaga sygnału braku mowy i próby ciszy oraz cichej mowy. |

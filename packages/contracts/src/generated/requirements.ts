@@ -586,7 +586,8 @@ export const REQUIREMENTS = [
       "Etap TRANSCRIBE u każdego dostawcy z STT_SPEECH_GATE.providers prosi o segmenty z metrykami (verbose_json) przy temperature 0, a model Groq pochodzi z allowedModels wpisu GROQ",
       "Segment z no_speech_prob powyżej STT_SPEECH_GATE.noSpeechProbMax jest odrzucany przed złożeniem transkryptu",
       "Transkrypt, który po normalizacji jest w całości frazą z STT_SPEECH_GATE.hallucinationPhrases albo jest pusty lub składa się z samej interpunkcji, jest odrzucany",
-      "Segment bez no_speech_prob przechodzi wyłącznie filtr fraz (missingNoSpeechProb), bez zgadywania wartości",
+      "Segment bez no_speech_prob przechodzi wyłącznie filtr fraz (missingNoSpeechProb), bez zgadywania wartości, i tylko na danych syntetycznych",
+      "Dostawca bez no_speech_prob (STT_SPEECH_GATE.realDataAcceptance.pendingFor) nie przetwarza prawdziwych nagrań, dopóki nie ma udokumentowanego sygnału braku mowy (no_speech_prob albo VAD przed modelem) i nie przejdzie próby ciszy oraz cichej mowy",
       "Nagranie bez rozpoznanej mowy dostaje stan NO_SPEECH: nie powstaje tekst notatki ani zdarzenie dla dalszych etapów (ASSIGN, CLASSIFY, GENERATE), a personel widzi „Brak rozpoznanej mowy” z możliwością odsłuchu",
       "Odrzucenie trafia do logów wyłącznie jako kod VOICE_STT_NO_SPEECH z identyfikatorem nagrania, bez treści transkryptu"
     ]
