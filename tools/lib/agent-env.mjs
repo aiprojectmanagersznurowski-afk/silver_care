@@ -8,7 +8,6 @@ export const AGENT_ENV_RULE =
   + 'Scripts and tests refuse non-local targets with SYNTHETIC_TARGET_REFUSED: if you see it, stop and report BLOCKED instead of changing the target.';
 
 export const AGENT_ENV_BOOTSTRAP =
-  'Never copy or read `.env.local` from the main repository. If the worktree has no `.env.local`, create it from the local Supabase stack only: '
-  + '`supabase status -o env --override-name api.url=NEXT_PUBLIC_SUPABASE_URL --override-name db.url=DATABASE_URL '
-  + '--override-name auth.anon_key=NEXT_PUBLIC_SUPABASE_ANON_KEY --override-name auth.service_role_key=SUPABASE_SERVICE_ROLE_KEY > .env.local` '
-  + 'and append `PESEL_HASH_SALT=ci-test-salt-32-chars-long-secret`. If the local stack is not running, skip DB and E2E tests and report it.';
+  'Never copy or read `.env.local` from the main repository. Create the worktree environment only with '
+  + '`node tools/sc-agent-env.mjs`: it reads the local Supabase stack, checks SYNTHETIC_TARGETS and replaces '
+  + '`.env.local` only after success. If it fails (local stack not running), skip DB and E2E tests and report it.';
