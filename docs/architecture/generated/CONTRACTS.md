@@ -93,7 +93,7 @@ Krój: `-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-
 
 Bazowy rozmiar 14px · minimalny kontrast 4.5:1 · cel dotykowy 38px
 
-## Wymagania (77)
+## Wymagania (78)
 
 | ID | Domena | Ryzyko | Treść |
 |---|---|---|---|
