@@ -1,12 +1,18 @@
 import { CAPTURE_SOURCES, OPERATIONAL_REPORT_ENGINE, VOICE_RETENTION } from '@silvercare/contracts/src/generated/voice'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { redactPrivately, readRedactionUrl, readSpeechConfiguration } from '@/lib/voice-private-speech'
+import { redactTranscriptPrivately } from '@/lib/platform-ai-runtime'
+import type { SpeechConfiguration } from '@/lib/voice-private-speech'
 import { redactVoiceTranscript } from '@/lib/voice-redactor'
 import { extractNextShiftTaskIntents } from '@/lib/voice-shift-task-intent'
 import { omitVoiceTaskCompletion } from '@/lib/voice-shift-task-completion'
 import { projectVoiceTaskSuggestions } from '@/lib/voice-task-suggestion-projection'
 import { assignVoiceSegment, type AssignmentResident } from '@/lib/voice-segment-assignment'
-import { classifySanitizedVoiceEvent, prepareSanitizedVoiceEvent, type OperationalReportCategory, type VoiceReportRegistry } from '@/lib/voice-report-engine'
+import {
+  classifySanitizedVoiceEvent,
+  prepareSanitizedVoiceEvent,
+  type OperationalReportCategory,
+  type VoiceReportRegistry,
+} from '@/lib/voice-report-engine'
 
 interface ProjectionClaim {
   token: string
@@ -20,7 +26,6 @@ interface ProjectionClaim {
 }
 
 type AdminClient = ReturnType<typeof createAdminClient>
-type SpeechConfig = ReturnType<typeof readSpeechConfiguration>
 
 async function loadCategories(admin: AdminClient, organizationId: string): Promise<OperationalReportCategory[]> {
   const { data, error } = await admin.from(OPERATIONAL_REPORT_ENGINE.configResource)
@@ -34,8 +39,7 @@ async function loadCategories(admin: AdminClient, organizationId: string): Promi
   }))
 }
 
-export async function processNextVoiceProjection(config: SpeechConfig) {
-  readRedactionUrl(config)
+export async function processNextVoiceProjection(config?: SpeechConfiguration) {
   const admin = createAdminClient()
   const claim = await admin.rpc('claim_voice_segment_projection')
   if (claim.error) throw new Error('VOICE_PROJECTION_CLAIM_FAILED')
@@ -50,7 +54,7 @@ export async function processNextVoiceProjection(config: SpeechConfig) {
     ])
     if (transcript.error || !transcript.data) throw new Error('VOICE_PROJECTION_SOURCE_UNAVAILABLE')
     const raw = await transcript.data.text()
-    const privateText = await redactPrivately(config, raw)
+    const privateText = await redactTranscriptPrivately(raw, { speechConfig: config })
     const sanitized = prepareSanitizedVoiceEvent({
       source: item.source, scope: item.scope, residentId: item.resident_id, transcript: privateText, registry: item.registry,
     })
@@ -92,7 +96,11 @@ interface SelectedWebClaim {
   staff_names: string[]
 }
 
-async function classifySelectedVoiceDraft(admin: AdminClient, config: SpeechConfig, item: SelectedWebClaim) {
+async function classifySelectedVoiceDraft(
+  admin: AdminClient,
+  config: SpeechConfiguration | undefined,
+  item: SelectedWebClaim,
+) {
   const assigned = assignVoiceSegment({
     text: item.transcript, authorId: item.author_id, timeCertain: true, selectedResidentId: item.resident_id,
   }, item.residents)
@@ -105,7 +113,8 @@ async function classifySelectedVoiceDraft(admin: AdminClient, config: SpeechConf
     beds: item.residents.flatMap(({ bed }) => bed ? [bed] : []),
   }
   const [redacted, categories] = await Promise.all([
-    redactPrivately(config, item.transcript), loadCategories(admin, item.organization_id),
+    redactTranscriptPrivately(item.transcript, { speechConfig: config }),
+    loadCategories(admin, item.organization_id),
   ])
   const sanitized = prepareSanitizedVoiceEvent({
     source: 'APP', scope: 'resident', residentId: item.resident_id, transcript: redacted, registry,
@@ -117,8 +126,7 @@ async function classifySelectedVoiceDraft(admin: AdminClient, config: SpeechConf
   return { operational_facts: classification.operationalFacts, category_codes: classification.categoryCodes }
 }
 
-export async function processNextSelectedVoiceOperationalReport(config: SpeechConfig) {
-  readRedactionUrl(config)
+export async function processNextSelectedVoiceOperationalReport(config?: SpeechConfiguration) {
   const admin = createAdminClient()
   const claim = await admin.rpc('claim_processed_app_voice_draft')
   if (claim.error) throw new Error('APP_VOICE_REPORT_CLAIM_FAILED')

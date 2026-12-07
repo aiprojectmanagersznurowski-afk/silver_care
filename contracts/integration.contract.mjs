@@ -61,10 +61,47 @@ export const PROVIDERS = [
     stages: ['CLASSIFY', 'GENERATE', 'HANDOVER_STRUCTURE', 'TASK_PROPOSE'],
     desc: 'llama-3.3-70b-versatile przez Groq OpenAI-compatible endpoint. Zamiennik CLASSIFY/GENERATE (ADR-015) oraz etapów przekazania zmiany HANDOVER_STRUCTURE/TASK_PROPOSE (ADR-021) przed podpisaniem DPA. Domyślnie wyłączony — nieaktywny bez ALLOW_DEMO_GROQ_FALLBACK=true. Dostawca wybierany konfiguracją, ta sama ścieżka kodu dla każdej organizacji.',
   },
+  /**
+   * PRIVATE_EOG_VPS — własna infrastruktura AI Silver Care w EOG (SC-SUP-07, SUP-GLOBAL-AI-CONFIG).
+   * Serwer VPS na UpCloud (Warszawa, PL) obsługujący prywatne STT (faster-whisper)
+   * oraz redakcję PII/medyczną po HTTPS z uwierzytelnieniem Bearer token.
+   */
+  {
+    id: 'PRIVATE_EOG_VPS',
+    kind: 'AI_PRIVATE_INFRA',
+    status: 'ACTIVE',
+    region: 'EU_POLAND',
+    auth: 'BEARER_TOKEN',
+    stages: ['TRANSCRIBE', 'REDACT'],
+    allowedModels: ['faster-whisper'],
+    zeroRetention: true,
+    desc: 'Własny serwer VPS Silver Care w EOG (UpCloud Warszawa, HTTPS + Bearer token). Obsługuje prywatne STT (/v1/private/stt) oraz redakcję PII/medyczną (/v1/private/redact) bez transferu danych poza EOG.',
+  },
   // SMSAPI (B1, #345 F3; region i umowa potwierdzone przez Michała 2026-12-04).
   { id: 'SMSAPI', kind: 'SMS', status: 'ACTIVE', region: 'EU', auth: 'API_KEY',
     desc: 'Bramka SMS (powiadomienia do bliskich F1, alert A6). Treść bez danych osobowych i bez linków w A6. Umowa powierzenia: DPA SMSAPI z 23.07.2025. Wykaz integratorów UKE.' },
 ];
+
+/** Globalna konfiguracja dostawcy transkrypcji STT i automatycznego fallbacku do Groq (SC-SUP-07, SUP-GLOBAL-AI-CONFIG). */
+export const PLATFORM_AI_CONFIG = {
+  resource: 'platform_ai_config',
+  singletonId: true,
+  forbiddenStorage: 'organizations.settings',
+  writePathPolicy: 'RPC_ONLY',
+  writeRpc: 'set_platform_ai_config',
+  managedBy: ['super_admin'],
+  blockImpersonation: true,
+  neverStoreSecretsInDb: true,
+  auditAction: 'PLATFORM_AI_CONFIG_UPDATED',
+  sttProviders: ['private_vps', 'groq'],
+  sttFallbackProvider: 'groq',
+  redactFailClosed: true,
+  defaults: {
+    sttProvider: 'private_vps',
+    autoFallbackEnabled: false,
+  },
+  status: 'STABLE',
+};
 
 /** Mapowanie pensjonariusza na konto u dostawcy. Jeden rdzeń, wiele powiązań. */
 export const WEARABLE_LINK = {
@@ -280,7 +317,7 @@ export const DEVICE_SECURITY = {
 };
 
 /**
- * Cele syntetyczne dla narzędzi deweloperskich, testów i automatów agentów (SEC-DEV-TARGET-GUARD, #375, NFR-SEC-07).
+ * Cele syntetyczne dla narzędzi deweloperskich, testów i automatów agentów (SEC-DEV-TARGET-GUARD, #375, NFR-SEC-08).
  * Skrypty (setup-e2e-users, sc-clean-db), testy DB i E2E oraz auto-issue łączą się tylko z tymi celami
  * i sprawdzają to przed pierwszym połączeniem. Decyzja Michała 2026-12-04: wyłącznie lokalny Supabase
  * (supabase/config.toml), żaden projekt zdalny — także staging — nie jest celem syntetycznym.

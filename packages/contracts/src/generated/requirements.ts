@@ -69,6 +69,22 @@ export const REQUIREMENTS = [
     ]
   },
   {
+    "id": "SUP-GLOBAL-AI-CONFIG",
+    "status": "TODO",
+    "risk": "HIGH",
+    "source": "SC-SUP-07",
+    "domain": "infra",
+    "statement": "Administrator platformy przełącza globalnego dostawcę transkrypcji STT (UpCloud lub Groq) oraz automatyczny fallback do Groq w widoku /admin/global-config przez atomowe RPC bez sekretów w bazie, z zachowaniem czasów segmentów i zatrzymaniem przed LLM przy błędzie redakcji.",
+    "acceptance": [
+      "Dostawca PRIVATE_EOG_VPS (EU_POLAND, BEARER_TOKEN, etapy TRANSCRIBE, REDACT) oraz polityka PLATFORM_AI_CONFIG są zdefiniowane w contracts/integration.contract.mjs, a zasób platform_ai_config i zdarzenie PLATFORM_AI_CONFIG_UPDATED w contracts/roles.contract.mjs",
+      "Tabela singleton platform_ai_config (id = true, poza organizations.settings) przechowuje wyłącznie wybór stt_provider i auto_fallback_enabled bez kluczy API ani tokenów; bezpośredni INSERT/UPDATE/DELETE z sesji aplikacyjnych jest zablokowany (wyłącznie atomowe RPC set_platform_ai_config dla super_admin z MFA i blokadą impersonacji)",
+      "Każda zmiana konfiguracji zapisuje w tej samej transakcji niemutowalny wpis PLATFORM_AI_CONFIG_UPDATED w audit_logs zawierający wyłącznie poprzednie i nowe ustawienia techniczne bez PII i bez sekretów",
+      "Starszy endpoint i workery Next.js respektują tę samą konfigurację STT (ręczny wybór Groq rusza bez konfiguracji STT na UpCloud, używa verbose_json i zapisuje rzeczywiste czasy segmentów z odpowiedzi dostawcy, odrzucając brak czasów), a fallback z UpCloud do Groq działa wyłącznie po błędzie sieci, przekroczeniu czasu lub HTTP 5xx (błąd konfiguracji, 4xx i niepoprawna odpowiedź kończą próbę z zerem żądań do Groq)",
+      "Redakcja weryfikuje własną konfigurację na swoim etapie i działa w trybie fail-closed: po nieudanej redakcji zadanie zatrzymuje się, a model LLM otrzymuje zero żądań",
+      "Widok /admin/global-config (wybór UpCloud / Groq oraz przełącznik Automatyczny fallback do Groq) i link w AdminSidebar są dostępne wyłącznie dla super_admin, blokują edycję przy impersonacji, prezentują obecność zmiennych środowiskowych wyłącznie jako boolean i badają /health prywatnego VPS po stronie serwera"
+    ]
+  },
+  {
     "id": "ADM-RESIDENT-ADD",
     "status": "TODO",
     "risk": "HIGH",
@@ -975,7 +991,7 @@ export const REQUIREMENTS = [
     "id": "SEC-DEV-TARGET-GUARD",
     "status": "TODO",
     "risk": "HIGH",
-    "source": "NFR-SEC-07, SEC-AI-001 (#375)",
+    "source": "NFR-SEC-08, SEC-AI-001 (#375)",
     "domain": "security",
     "statement": "Skrypty deweloperskie, testy bazodanowe i E2E oraz automaty agentów łączą się wyłącznie z celami z SYNTHETIC_TARGETS; sprawdzenie następuje przed pierwszym połączeniem.",
     "acceptance": [

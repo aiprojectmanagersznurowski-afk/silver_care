@@ -1,10 +1,7 @@
 'use server'
 
-import { featureDisabledMessage, isOrgFeatureEnabled } from '@/lib/feature-flags'
 import { revalidatePath } from 'next/cache'
-import { createClient } from '@/lib/supabase/server'
-import { getCurrentUser } from '@/lib/supabase/current-user'
-import { safeGetCookieStore, isImpersonationSessionActive } from '@/lib/impersonation-guards'
+import { authorizeShiftStaff } from '@/lib/api-auth'
 
 /**
  * Grafik zmian (NUR-SHIFT-LEAD, SC-NUR-12/AC1a): kierownik placówki wpisuje personel na zmianę i wyznacza kierownika zmiany.
@@ -19,20 +16,9 @@ export interface RosterActionResult {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
-async function requireOrgAdminSession(): Promise<{ orgId: string } | { error: string }> {
-  const user = await getCurrentUser()
-  if (!user) return { error: 'Brak aktywnej sesji.' }
-  const cookieStore = await safeGetCookieStore()
-  if (isImpersonationSessionActive(cookieStore, user)) return { error: 'Operacja niedozwolona w trybie podglądu.' }
-  const role = user.app_metadata?.role as string | undefined
-  const orgId = user.app_metadata?.organization_id as string | undefined
-  if (role !== 'org_admin' || !orgId) return { error: 'Grafik układa kierownik placówki.' }
-  const supabase = await createClient()
-  if (!(await isOrgFeatureEnabled(supabase, orgId, 'module_shift_tasks'))) {
-    return { error: featureDisabledMessage }
-  }
-
-  return { orgId }
+async function requireOrgAdminSession() {
+  const session = await authorizeShiftStaff()
+  return session?.role === 'org_admin' ? session : { error: 'Grafik układa kierownik placówki z aktywną sesją.' }
 }
 
 function failure(prefix: string, error: { code?: string; message: string }): RosterActionResult {
@@ -43,20 +29,28 @@ function failure(prefix: string, error: { code?: string; message: string }): Ros
   return { error: 'Nie udało się zapisać grafiku.' }
 }
 
-export async function addToRosterAction(input: { shiftDefinitionId: string; shiftDate: string; userId: string }): Promise<RosterActionResult> {
-  if (!UUID_RE.test(input.shiftDefinitionId) || !UUID_RE.test(input.userId) || !DATE_RE.test(input.shiftDate)) {
+export async function addToRosterAction(input: { shiftDefinitionId: string; shiftDate: string; userIds: string[] }): Promise<RosterActionResult> {
+  if (
+    !input || !UUID_RE.test(input.shiftDefinitionId) || !DATE_RE.test(input.shiftDate)
+    || !Array.isArray(input.userIds) || input.userIds.length === 0
+    || input.userIds.some((id) => typeof id !== 'string' || !UUID_RE.test(id))
+  ) {
     return { error: 'Niepoprawne dane wpisu do grafiku.' }
   }
   const session = await requireOrgAdminSession()
   if ('error' in session) return session
 
-  const supabase = await createClient()
-  const { error } = await supabase.from('shift_roster').insert({
+  const userIds = [...new Set(input.userIds.map((id) => id.toLowerCase()))].sort()
+  // Jeden INSERT: błąd dowolnego wiersza wycofuje grupę. Istniejące wpisy zachowują funkcję kierownika.
+  const { error } = await session.supabase.from('shift_roster').upsert(userIds.map((userId) => ({
     organization_id: session.orgId,
     shift_definition_id: input.shiftDefinitionId,
     shift_date: input.shiftDate,
-    user_id: input.userId,
+    user_id: userId,
     is_shift_lead: false,
+  })), {
+    onConflict: 'shift_definition_id,shift_date,user_id',
+    ignoreDuplicates: true,
   })
   if (error) return failure('[SHIFT_ROSTER_ADD_FAIL]', error)
 
@@ -69,8 +63,8 @@ export async function removeFromRosterAction(rosterId: string): Promise<RosterAc
   const session = await requireOrgAdminSession()
   if ('error' in session) return session
 
-  const supabase = await createClient()
-  const { error } = await supabase.from('shift_roster').delete().eq('id', rosterId)
+  const { supabase, orgId } = session
+  const { error } = await supabase.from('shift_roster').delete().eq('organization_id', orgId).eq('id', rosterId)
   if (error) return failure('[SHIFT_ROSTER_REMOVE_FAIL]', error)
 
   revalidatePath('/admin/shifts')
@@ -83,10 +77,11 @@ export async function setShiftLeadAction(rosterId: string): Promise<RosterAction
   const session = await requireOrgAdminSession()
   if ('error' in session) return session
 
-  const supabase = await createClient()
+  const { supabase, orgId } = session
   const { data: target, error: readError } = await supabase
     .from('shift_roster')
     .select('shift_definition_id, shift_date')
+    .eq('organization_id', orgId)
     .eq('id', rosterId)
     .single()
   if (readError || !target) return { error: 'Nie znaleziono wpisu grafiku.' }
@@ -94,12 +89,13 @@ export async function setShiftLeadAction(rosterId: string): Promise<RosterAction
   const { error: clearError } = await supabase
     .from('shift_roster')
     .update({ is_shift_lead: false })
+    .eq('organization_id', orgId)
     .eq('shift_definition_id', target.shift_definition_id)
     .eq('shift_date', target.shift_date)
     .eq('is_shift_lead', true)
   if (clearError) return failure('[SHIFT_LEAD_CLEAR_FAIL]', clearError)
 
-  const { error } = await supabase.from('shift_roster').update({ is_shift_lead: true }).eq('id', rosterId)
+  const { error } = await supabase.from('shift_roster').update({ is_shift_lead: true }).eq('organization_id', orgId).eq('id', rosterId)
   if (error) return failure('[SHIFT_LEAD_SET_FAIL]', error)
 
   revalidatePath('/admin/shifts')
