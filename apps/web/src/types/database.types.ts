@@ -651,6 +651,30 @@ export interface Database {
           },
         ]
       }
+      platform_ai_config: {
+        Row: {
+          id: boolean
+          stt_provider: string
+          auto_fallback_enabled: boolean
+          updated_by: string | null
+          updated_at: string
+        }
+        Insert: {
+          id?: boolean
+          stt_provider: string
+          auto_fallback_enabled?: boolean
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          stt_provider?: string
+          auto_fallback_enabled?: boolean
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       organization_report_configs: {
         Row: {
           id: string
@@ -3304,6 +3328,13 @@ export interface Database {
           p_enabled: boolean
         }
         Returns: Json
+      }
+      set_platform_ai_config: {
+        Args: {
+          p_stt_provider: string
+          p_auto_fallback_enabled: boolean
+        }
+        Returns: Database["public"]["Tables"]["platform_ai_config"]["Row"]
       }
       set_voice_capture_retention: {
         Args: {

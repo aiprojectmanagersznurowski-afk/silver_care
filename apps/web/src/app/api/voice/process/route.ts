@@ -17,7 +17,7 @@ import {
 import { saveProcessedVoiceDraft } from '@/lib/voice-process-persistence'
 import { omitVoiceTaskCompletion } from '@/lib/voice-shift-task-completion'
 import { SHIFT_TASK_VOICE } from '@silvercare/contracts/src/generated/roles'
-import { readSpeechConfiguration, redactPrivately } from '@/lib/voice-private-speech'
+import { redactTranscriptPrivately } from '@/lib/platform-ai-runtime'
 
 export const runtime = 'nodejs'
 
@@ -108,7 +108,7 @@ export const POST = withAuth(async (req, { supabase, user }) => {
     let reportInput = ''
     if (cleanedTranscript.trim()) {
       try {
-        const privateText = await redactPrivately(readSpeechConfiguration(), cleanedTranscript)
+        const privateText = await redactTranscriptPrivately(cleanedTranscript)
         reportInput = redactVoiceTranscript(privateText).cleanedTranscript.trim()
       } catch {
         return NextResponse.json({ error: 'Redakcja nagrania jest chwilowo niedostępna. Szkic został zachowany.' }, { status: 503 })

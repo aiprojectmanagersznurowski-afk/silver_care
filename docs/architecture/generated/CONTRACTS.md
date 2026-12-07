@@ -102,6 +102,7 @@ Bazowy rozmiar 14px · minimalny kontrast 4.5:1 · cel dotykowy 38px
 | SUP-IMPERSONATION | tenancy | HIGH | Super admin może działać jako administrator placówki w celu diagnostyki. |
 | SUP-IAM-PANEL | tenancy | HIGH | Super admin (Power Admin) posiada panel do zarządzania uprawnieniami, rolami użytkowników i ogólnym dostępem do systemu. |
 | SUP-FEATURE-FLAGS | tenancy | HIGH | Administrator platformy włącza i wyłącza duże moduły systemowe oraz flagi delegacji uprawnień per placówka z pełnym egzekwowaniem w UI, API, Server Actions i RLS, bez wpływu na niewyłączalny Rdzeń (w tym obowiązkowy rejestr audytowy RODO). |
+| SUP-GLOBAL-AI-CONFIG | infra | HIGH | Administrator platformy przełącza globalnego dostawcę transkrypcji STT (UpCloud lub Groq) oraz automatyczny fallback do Groq w widoku /admin/global-config przez atomowe RPC bez sekretów w bazie, z zachowaniem czasów segmentów i zatrzymaniem przed LLM przy błędzie redakcji. |
 | ADM-RESIDENT-ADD | residents | HIGH | Administrator dodaje pensjonariusza, przypisuje bliskich i przypisuje łóżko. |
 | ADM-FACILITY-MANAGE | facility | MEDIUM | Administrator zarządza rejestrem pokoi i łóżek placówki. |
 | ADM-BED-ASSIGNMENT | facility | HIGH | Jedno łóżko ma co najwyżej jednego aktywnego pensjonariusza; jeden pensjonariusz ma co najwyżej jedno aktywne łóżko. |
