@@ -29,7 +29,7 @@ Rejestr nie ma wymagania, które dziś dopuszcza docelowy stan. Dlatego pracę z
 | `GROQ_LLM_MODEL` | `eu-llm-client.ts:109` | **zostaje** (opcjonalna, wartość z listy w kontrakcie) |
 | `VOICE_DATA_MODE` | `ai-egress.ts`, `transcribe/route.ts` | **zostaje** (`real` / `synthetic`) |
 | `VOICE_PRIVATE_STT_URL`, `VOICE_PRIVATE_REDACT_URL` | `voice-private-speech.ts`, `platform-ai-config.ts` | **zostają** |
-| `VOICE_PRIVATE_STT_TOKEN`, `VOICE_PRIVATE_REDACT_TOKEN` | `voice-private-speech.ts:25,124`, `platform-ai-config.ts:129`, `transcribe/route.ts:82`, `GlobalConfigDiagnosticsCard.tsx:17` | **scalenie w jedną** (WYMAGA DECYZJI 3) |
+| `VOICE_PRIVATE_STT_TOKEN`, `VOICE_PRIVATE_REDACT_TOKEN` | `voice-private-speech.ts:25,124`, `platform-ai-config.ts:129`, `transcribe/route.ts:82`, `GlobalConfigDiagnosticsCard.tsx:17` | **scalenie w jedną `VOICE_PRIVATE_TOKEN`** (decyzja 3) |
 | `EU_LLM_API_KEY`, `MISTRAL_API_KEY`, `EU_LLM_ENDPOINT`, `EU_LLM_MODEL` | `eu-llm-client.ts:52-54`, `process/route.ts:24` | usunąć |
 | `ALLOW_DEMO_GROQ_FALLBACK` | `eu-llm-client.ts:106` | usunąć: Groq przestaje być trybem demo |
 | `REPORT_LLM_MODEL` | `process/route.ts:24` | usunąć (źródło błędu niżej) |
@@ -77,7 +77,7 @@ W trybie Groq ten sam klient przy odpowiedzi 404 po cichu próbuje innych modeli
      - dodać „Brak modelu zastępczego: odpowiedź 404 kończy się błędem, nie próbą innego modelu”.
 3. Codegen (`pnpm sc:codegen` albo odpowiednik), `docs/architecture/generated/CONTRACTS.md`.
 4. **Dokumenty w tym samym PR:**
-   - **ADR-024** przepisany: Groq jedynym dostawcą AI. Zastępuje ADR-015, część ADR-021 o Groq i ograniczenie ADR-009 do TRANSCRIBE. Musi podać powód odrzucenia Mistrala ze źródłem (WYMAGA DECYZJI 4).
+   - **ADR-024** przepisany: Groq jedynym dostawcą AI. Zastępuje ADR-015, część ADR-021 o Groq i ograniczenie ADR-009 do TRANSCRIBE. Powód odrzucenia Mistrala: decyzja biznesowa Michała i Darka z 2026-12-07 (decyzja 4).
    - **Story `NFR-SEC-08`**, wersja dokumentu 2.31, bo #426 zajmuje 2.30.
    - **`docs/REJESTR_PODMIOTOW_PRZETWARZAJACYCH.md`:** wiersz 16 zmienia się z PENDING na „Customer DPA standardowe, od akceptacji SA”.
    - **`.claude/CLAUDE.md`, sekcja „Potok głosowy”:** „klasyfikacja w modelu UE (DPA, zero retencji)” zmienia się na „klasyfikacja w Groq (DPA, SCC, zero retencji)”.
@@ -119,7 +119,7 @@ Na koniec `/sc-review` (szczególnie: granica MEDICAL przed `GENERATE`, brak tre
 ### Faza 5: konfiguracja (człowiek, po scaleniu)
 
 Kolejność w Vercelu (staging, potem produkcja):
-1. Przed scaleniem dodać `VOICE_PRIVATE_TOKEN` (jeśli decyzja 3 = nowa nazwa).
+1. Przed scaleniem dodać `VOICE_PRIVATE_TOKEN` tam, gdzie ustawiony jest dziś `VOICE_PRIVATE_STT_TOKEN` albo `VOICE_PRIVATE_REDACT_TOKEN` (ta sama wartość).
 2. Po wdrożeniu usunąć `EU_LLM_API_KEY`, `MISTRAL_API_KEY`, `EU_LLM_ENDPOINT`, `EU_LLM_MODEL`, `REPORT_LLM_MODEL`, `ALLOW_DEMO_GROQ_FALLBACK`, `VOICE_REAL_DATA_PILOT`, `VOICE_PRIVATE_STT_TOKEN`, `VOICE_PRIVATE_REDACT_TOKEN`.
 3. Klucz Mistrala unieważnić w konsoli Mistrala.
 
@@ -136,20 +136,12 @@ Kolejność w Vercelu (staging, potem produkcja):
 - **MDR:** redakcja MEDICAL przed `GENERATE` i post-filtr bez zmian. Zmienia się dostawca, a nie potok. Test przeniesiony z `infra_groq_demo_interim` pilnuje, że MEDICAL nie trafia na `GENERATE`.
 - **RODO:** po zmianie wszystkie etapy LLM wysyłają dane art. 9 do USA na SCC. To świadoma decyzja, a ADR-024 i rejestr podmiotów muszą to mówić wprost.
 - **Brak drugiego dostawcy:** awaria lub limit Groq zatrzymuje generowanie raportów. Kolejka z #437 ma pominąć etap bez zużywania prób. Brak danych daje jawną informację o braku raportu, bez wymyślania treści.
-- **Limit 3 plików:** ta zmiana go przekracza (WYMAGA DECYZJI 2).
+- **Limit 3 plików:** ta zmiana go przekracza; wyjątek zatwierdzony (decyzja 2).
 - **Konflikty:** #426 (wersja story 2.30) i #437 (`platform-ai-runtime.ts`, `platform_ai_config.test.ts`) powinny wejść pierwsze, a #429 potem zrobi rebase.
 
-## WYMAGA DECYZJI
+## Decyzje (Michał, 2026-12-07)
 
-1. **Czy scalenie #429 czeka na TIA od kancelarii (#348)?**
-   - Za tym przemawia komentarz w kontrakcie #429 i ADR-024: „warunek scalenia: TIA od kancelarii”.
-   - Przeciw temu przemawia decyzja Michała z 2026-12-04 w #365, która uznała warunki F4 (w tym ocenę transferu) za spełnione, ale tylko dla TRANSCRIBE.
-   - (A) czekamy na TIA dla etapów LLM, a PR zostaje gotowy, ale bez scalenia;
-   - (B) decyzja z 2026-12-04 obejmuje też LLM, więc scalamy po review Darka.
-2. **Limit 3 plików.** Usunięcie zmiennej psuje każdy test, który ją ustawia, a usunięcie `MISTRAL_CHAT` z kontraktu psuje kompilację kodu, który go używa. Fazy 1–3 nie dzielą się więc na zielone PR-y po 3 pliki.
-   - **(A, rekomendowane)** jeden PR #429 jako globalny refaktor konfiguracji (wyjątek z CLAUDE.md), z osobnymi commitami CONTRACT / RED / GREEN;
-   - (B) #429 tylko z klientem LLM i kontraktem, a scalenie tokenu VPS i `.env.example` w drugim PR. Nadal ponad 3 pliki, ale mniejszy diff do review.
-3. **Nazwa tokenu VPS.**
-   - **(A, rekomendowane)** nowa `VOICE_PRIVATE_TOKEN`. Według komentarza w #365 z 2026-12-03 żadna zmienna `VOICE_PRIVATE_*` nie jest ustawiona w Vercelu, więc zmiana nazwy nic nie psuje. Do potwierdzenia, czy to nadal prawda.
-   - (B) zostaje `VOICE_PRIVATE_STT_TOKEN` jako jedyna, mimo że obsługuje też redakcję.
-4. **Źródło do ADR-024: dlaczego Mistral odpada.** „Nie może przetwarzać danych medycznych”: czy to zapis z warunków Mistrala (podaj link albo punkt), czy opinia kancelarii? ADR musi wskazać źródło, inaczej decyzja jest nieweryfikowalna dla audytu.
+1. **TIA nie blokuje scalenia.** Decyzja Michała z 2026-12-04 w #365 (warunki F4 spełnione) obejmuje także etapy modelu językowego. #429 scalamy po review Darka. Pytania o DPA Groq zostają w #348 jako uzupełnienie DPIA, nie jako warunek scalenia.
+2. **Wyjątek od limitu 3 plików zatwierdzony.** Jeden PR #429 jako globalny refaktor konfiguracji AI, z osobnymi commitami CONTRACT / RED / GREEN.
+3. **Token VPS: `VOICE_PRIVATE_TOKEN`** (rekomendacja przyjęta). Jedna nazwa dla STT i redakcji, bez okresu przejściowego w kodzie. Jeśli w Vercelu jest ustawiony któryś ze starych tokenów, nowa zmienna z tą samą wartością musi być dodana przed scaleniem (faza 5).
+4. **Powód rezygnacji z Mistrala:** decyzja biznesowa Michała i Darka z 2026-12-07. ADR-024 zapisuje ją jako decyzję właścicieli produktu.
