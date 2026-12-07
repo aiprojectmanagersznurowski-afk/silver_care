@@ -118,7 +118,8 @@ export const RESOURCES = [
   "operational_report_jobs",
   "voice_storage_deletions",
   "voice_app_report_jobs",
-  "shift_task_voice_suggestions"
+  "shift_task_voice_suggestions",
+  "platform_ai_config"
 ] as const;
 
 export const MATRIX = [
@@ -699,6 +700,15 @@ export const MATRIX = [
       "nurse:shift_lead"
     ],
     "delete": []
+  },
+  {
+    "resource": "platform_ai_config",
+    "read": [
+      "super_admin"
+    ],
+    "create": [],
+    "update": [],
+    "delete": []
   }
 ] as const;
 
@@ -712,7 +722,8 @@ export const AUDIT_REQUIREMENTS = {
     "role_change",
     "impersonation",
     "report_publish",
-    "access_revoke"
+    "access_revoke",
+    "PLATFORM_AI_CONFIG_UPDATED"
   ],
   "legalBases": [
     "RODO_ERASURE_REQUEST",

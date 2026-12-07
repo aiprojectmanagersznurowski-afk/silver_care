@@ -27,6 +27,8 @@ if (!payload) process.exit(0);
 
 let cfg;
 try { cfg = (await import(`file://${PROJECT}/tools/sc.config.mjs`)).config; } catch { process.exit(0); }
+// Wspólny silnik dopasowań (#386): reguły z callArgs sprawdzają argumenty wywołań console.* na drzewie składni.
+const { findRuleMatches } = await import(`file://${PROJECT}/tools/guard-core.mjs`);
 
 const blockers = [];
 const warnings = [];
@@ -34,9 +36,14 @@ const warnings = [];
 for (const p of cfg.forbiddenPatterns) {
   if (p.appliesTo && !new RegExp(p.appliesTo).test(rel)) continue;
   if (p.allowIn && p.allowIn.some((a) => rel.includes(a) || basename(rel).includes(a))) continue;
-  const re = new RegExp(p.re, 'gm');
-  const hits = payload.match(re);
-  if (!hits) continue;
+  let hits;
+  try {
+    hits = findRuleMatches(p, payload, rel, 'gm').map((h) => h.match);
+  } catch (e) {
+    blockers.push({ id: p.id, msg: e.message, sample: '-' });  // brak parsera: blokada zamiast cichego przepuszczenia
+    continue;
+  }
+  if (!hits.length) continue;
   const entry = { id: p.id, msg: p.msg, sample: hits.slice(0, 3).join(', ') };
   (p.severity === 'warn' ? warnings : blockers).push(entry);
 }
