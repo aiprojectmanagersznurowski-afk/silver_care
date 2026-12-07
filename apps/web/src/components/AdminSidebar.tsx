@@ -60,7 +60,7 @@ function facilityGroup(isImpersonating: boolean, unansweredCount = 0): SidebarNa
       ...(isImpersonating ? [] : [
         { href: '/admin/shifts', label: 'Zmiany i grafik', icon: CalendarClock, exact: true },
         { href: '/admin/shifts/tasks', label: 'Zadania zmiany', icon: ClipboardList },
-        { href: '/staff/reports/operational', label: 'Raporty operacyjne', icon: FileText },
+        { href: '/admin/reports/operational', label: 'Raporty operacyjne', icon: FileText },
       ]),
       { href: '/admin/residents', label: 'Podopieczni', icon: Users },
       { href: '/admin/staff', label: 'Personel', icon: UserPlus },
