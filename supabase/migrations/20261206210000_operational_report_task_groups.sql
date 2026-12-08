@@ -540,6 +540,62 @@ BEGIN
   RETURN v_task;
 END $$;
 
+CREATE OR REPLACE FUNCTION public.cleanup_expired_operational_reports(p_org_id text DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' SET log_parameter_max_length_on_error = 0 AS $$
+DECLARE
+  v_target uuid; v_org uuid; v_event_ids uuid[]; v_residents uuid[];
+  v_report_count integer := 0; v_event_count integer := 0; v_task_count integer := 0; v_count integer; v_retention integer;
+BEGIN
+  PERFORM private.require_report_service();
+  IF p_org_id = '' THEN RAISE EXCEPTION 'INVALID_UUID_PARAMETER' USING ERRCODE = '22023'; END IF;
+  v_target := private.parse_optional_uuid_strict(p_org_id);
+  FOR v_org IN SELECT id FROM public.organizations WHERE v_target IS NULL OR id = v_target ORDER BY id LOOP
+    SELECT COALESCE(max(retention_days), 365) INTO v_retention
+      FROM public.organization_report_configs WHERE organization_id = v_org;
+    SELECT COALESCE(array_agg(id ORDER BY id), '{}'), COALESCE(array_agg(DISTINCT resident_id)
+      FILTER (WHERE resident_id IS NOT NULL), '{}') INTO v_event_ids, v_residents
+    FROM public.voice_sanitized_events WHERE organization_id = v_org
+      AND recorded_at < pg_catalog.now() - make_interval(days => v_retention);
+    PERFORM id FROM public.residents WHERE id = ANY(v_residents) ORDER BY id FOR KEY SHARE;
+    PERFORM id FROM public.voice_sanitized_events WHERE id = ANY(v_event_ids) ORDER BY id FOR UPDATE;
+    PERFORM private.lock_operational_report_writes(v_org);
+    WITH expired AS MATERIALIZED (
+      SELECT r.id FROM public.operational_reports r
+      JOIN public.organization_report_configs c ON c.organization_id = r.organization_id AND c.category_code = r.category_code
+      WHERE r.organization_id = v_org AND r.period_end < pg_catalog.now() - make_interval(days => c.retention_days)
+      ORDER BY r.id FOR UPDATE OF r
+    )
+    DELETE FROM public.operational_reports WHERE id IN (SELECT id FROM expired);
+    GET DIAGNOSTICS v_count = ROW_COUNT;
+    v_report_count := v_report_count + v_count;
+    DELETE FROM public.voice_sanitized_events e WHERE e.id = ANY(v_event_ids)
+      AND NOT EXISTS (SELECT 1 FROM public.operational_reports r WHERE r.source_event_ids @> ARRAY[e.id]);
+    GET DIAGNOSTICS v_count = ROW_COUNT;
+    v_event_count := v_event_count + v_count;
+    -- Retencja zadań grup z kontraktu OPERATIONAL_REPORT_TASK_GROUPS.retentionDays = 365
+    DELETE FROM public.operational_group_tasks
+    WHERE organization_id = v_org
+      AND created_at < pg_catalog.now() - interval '365 days';
+    GET DIAGNOSTICS v_count = ROW_COUNT;
+    v_task_count := v_task_count + v_count;
+  END LOOP;
+  RETURN jsonb_build_object(
+    'reports_deleted', v_report_count,
+    'events_deleted', v_event_count,
+    'group_tasks_deleted', v_task_count
+  );
+END $$;
+
+REVOKE ALL ON FUNCTION private.bump_operational_report_version() FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.cleanup_expired_operational_reports(text) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.upsert_operational_task_group(text, text, text, boolean) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.set_operational_task_group_member(text, text, text, boolean) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.set_organization_report_category_default_group(text, text, text) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.sync_operational_report_proposals(text) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.decide_operational_report_proposals(text, integer, jsonb) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.update_operational_group_task_status(text, text) FROM PUBLIC, anon, authenticated, service_role;
+
+GRANT EXECUTE ON FUNCTION public.cleanup_expired_operational_reports(text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.upsert_operational_task_group(text, text, text, boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.set_operational_task_group_member(text, text, text, boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.set_organization_report_category_default_group(text, text, text) TO authenticated;

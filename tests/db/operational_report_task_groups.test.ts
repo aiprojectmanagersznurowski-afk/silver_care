@@ -182,4 +182,51 @@ describe('@REQ: OPERATIONAL-REPORT-TASK-GROUPS — grupy zadaniowe i kolejki', (
         AND NOT EXISTS (SELECT 1 FROM public.audit_logs WHERE organization_id = organizations.id)`
     }
   })
+
+  it('odrzuca wywołanie 6 funkcji SECURITY DEFINER z roli anon (REVOKE FROM PUBLIC, anon)', async () => {
+    await transaction(async (tx) => {
+      const dummyId = randomUUID()
+      await tx`SET LOCAL ROLE anon`
+      const calls: Array<() => Promise<unknown>> = [
+        () => tx.savepoint((sp) => sp`SELECT public.upsert_operational_task_group(${dummyId}, NULL, 'Kuchnia', false)`),
+        () => tx.savepoint((sp) => sp`SELECT public.set_operational_task_group_member(${dummyId}, ${dummyId}, ${dummyId}, true)`),
+        () => tx.savepoint((sp) => sp`SELECT public.set_organization_report_category_default_group(${dummyId}, 'catering_kitchen', ${dummyId})`),
+        () => tx.savepoint((sp) => sp`SELECT public.sync_operational_report_proposals(${dummyId})`),
+        () => tx.savepoint((sp) => sp`SELECT public.decide_operational_report_proposals(${dummyId}, 1, '[]'::jsonb)`),
+        () => tx.savepoint((sp) => sp`SELECT public.update_operational_group_task_status(${dummyId}, 'IN_PROGRESS')`),
+      ]
+      for (const call of calls) {
+        await expect(call()).rejects.toThrow(/permission denied/i)
+      }
+    })
+  })
+
+  it('retencja po 365 dniach usuwa wygasłe zadania grup i zachowuje aktualne', async () => {
+    await transaction(async (tx) => {
+      const { org, admin } = await setupFixture(tx)
+      await staff(tx, admin, org, 'org_admin')
+      const [group] = await tx`SELECT * FROM public.upsert_operational_task_group(${org}, NULL, 'Kuchnia', false)`
+
+      await tx`RESET ROLE`
+      const [expiredTask] = await tx`INSERT INTO public.operational_group_tasks (
+        organization_id, group_id, title, assigned_by, created_at
+      ) VALUES (
+        ${org}, ${group.id}, 'Zadanie sprzed ponad roku', ${admin}, now() - interval '366 days'
+      ) RETURNING id`
+      const [freshTask] = await tx`INSERT INTO public.operational_group_tasks (
+        organization_id, group_id, title, assigned_by, created_at
+      ) VALUES (
+        ${org}, ${group.id}, 'Aktualne zadanie', ${admin}, now() - interval '10 days'
+      ) RETURNING id`
+
+      await service(tx)
+      const [cleanup] = await tx`SELECT public.cleanup_expired_operational_reports(${org}) AS res`
+      expect(cleanup.res.group_tasks_deleted).toBe(1)
+
+      await tx`RESET ROLE`
+      const remaining = await tx`SELECT id FROM public.operational_group_tasks WHERE organization_id = ${org}`
+      expect(remaining.map((r) => r.id)).toEqual([freshTask.id])
+      expect(remaining.map((r) => r.id)).not.toContain(expiredTask.id)
+    })
+  })
 })
