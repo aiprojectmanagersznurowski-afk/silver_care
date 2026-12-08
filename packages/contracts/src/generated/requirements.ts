@@ -69,6 +69,22 @@ export const REQUIREMENTS = [
     ]
   },
   {
+    "id": "SUP-GLOBAL-AI-CONFIG",
+    "status": "TODO",
+    "risk": "HIGH",
+    "source": "SC-SUP-07",
+    "domain": "infra",
+    "statement": "Administrator platformy przełącza globalnego dostawcę transkrypcji STT (UpCloud lub Groq) oraz automatyczny fallback do Groq w widoku /admin/global-config przez atomowe RPC bez sekretów w bazie, z zachowaniem czasów segmentów i zatrzymaniem przed LLM przy błędzie redakcji.",
+    "acceptance": [
+      "Dostawca PRIVATE_EOG_VPS (EU_POLAND, BEARER_TOKEN, etapy TRANSCRIBE, REDACT) oraz polityka PLATFORM_AI_CONFIG są zdefiniowane w contracts/integration.contract.mjs, a zasób platform_ai_config i zdarzenie PLATFORM_AI_CONFIG_UPDATED w contracts/roles.contract.mjs",
+      "Tabela singleton platform_ai_config (id = true, poza organizations.settings) przechowuje wyłącznie wybór stt_provider i auto_fallback_enabled bez kluczy API ani tokenów; bezpośredni INSERT/UPDATE/DELETE z sesji aplikacyjnych jest zablokowany (wyłącznie atomowe RPC set_platform_ai_config dla super_admin z MFA i blokadą impersonacji)",
+      "Każda zmiana konfiguracji zapisuje w tej samej transakcji niemutowalny wpis PLATFORM_AI_CONFIG_UPDATED w audit_logs zawierający wyłącznie poprzednie i nowe ustawienia techniczne bez PII i bez sekretów",
+      "Starszy endpoint i workery Next.js respektują tę samą konfigurację STT (ręczny wybór Groq rusza bez konfiguracji STT na UpCloud, używa verbose_json i zapisuje rzeczywiste czasy segmentów z odpowiedzi dostawcy, odrzucając brak czasów), a fallback z UpCloud do Groq działa wyłącznie po błędzie sieci, przekroczeniu czasu lub HTTP 5xx (błąd konfiguracji, 4xx i niepoprawna odpowiedź kończą próbę z zerem żądań do Groq)",
+      "Redakcja weryfikuje własną konfigurację na swoim etapie i działa w trybie fail-closed: po nieudanej redakcji zadanie zatrzymuje się, a model LLM otrzymuje zero żądań",
+      "Widok /admin/global-config (wybór UpCloud / Groq oraz przełącznik Automatyczny fallback do Groq) i link w AdminSidebar są dostępne wyłącznie dla super_admin, blokują edycję przy impersonacji, prezentują obecność zmiennych środowiskowych wyłącznie jako boolean i badają /health prywatnego VPS po stronie serwera"
+    ]
+  },
+  {
     "id": "ADM-RESIDENT-ADD",
     "status": "TODO",
     "risk": "HIGH",
@@ -635,7 +651,7 @@ export const REQUIREMENTS = [
     "id": "VOICE-DEVICE-REGISTRY",
     "status": "TODO",
     "risk": "MEDIUM",
-    "source": "SC-ADM-24, ADR-022",
+    "source": "SC-ADM-26, ADR-022",
     "domain": "voice",
     "statement": "Kierownik placówki prowadzi rejestr urządzeń placówki. Urządzenia są wspólne: przedstawienie określa deklarowanego autora sesji, a wpis wydania jest opcjonalną ewidencją sprzętu.",
     "acceptance": [
@@ -645,6 +661,71 @@ export const REQUIREMENTS = [
       "Wpis wydania tworzy kierownik zmiany albo kierownik placówki i nie wyznacza autora nagrań",
       "Rejestracja, unieważnienie i wpis wydania trafiają do audit_logs",
       "Konto bliskiego nie widzi urządzeń ani wpisów wydania"
+    ]
+  },
+  {
+    "id": "VOICE-DEVICE-SECURITY",
+    "status": "TODO",
+    "risk": "HIGH",
+    "source": "SC-NUR-17/AC1",
+    "domain": "voice",
+    "statement": "Urządzenie z prawdziwymi danymi działa w profilu zabezpieczeń z DEVICE_SECURITY: Secure Boot V2, szyfrowanie flash i NVS, Secure Download, bez poleceń serwisowych.",
+    "acceptance": [
+      "Build produkcyjny przechodzi kontrolę profilu (check-secure-config) w CI na wygenerowanej konfiguracji",
+      "Obraz aplikacji zajmuje najwyżej DEVICE_SECURITY.imageBudget slotu OTA",
+      "Konfiguracja przez USB: PROVISION tylko na nieskonfigurowanym urządzeniu, wyłącznie https:// i host z DEVICE_SECURITY.hosts, żadna odpowiedź nie zawiera sekretów",
+      "FACTORY_RESET wymaga fizycznego potwierdzenia i fizycznie wymazuje nagrania oraz NVS",
+      "Klucz podpisujący nigdy nie trafia na serwer ani do CI"
+    ]
+  },
+  {
+    "id": "VOICE-DEVICE-CHECKIN",
+    "status": "TODO",
+    "risk": "MEDIUM",
+    "source": "SC-ADM-27",
+    "domain": "voice",
+    "statement": "Urządzenie w stacji zgłasza obecność (CHECKIN) i opcjonalnie wyjęcie ze stacji (CHECKOUT). Serwer liczy urządzenia w stacji wyłącznie ze zgłoszeń, bez danych osobowych.",
+    "acceptance": [
+      "CHECKIN po odłożeniu do stacji i co DEVICE_INGEST_PROTOCOL.presence.intervalMinutes w stacji",
+      "Urządzenie jest w stacji, gdy ostatnie zgłoszenie ma mniej niż presence.inStationMinutes; CHECKOUT kończy obecność od razu, a brak odpowiedzi na CHECKOUT niczego nie blokuje",
+      "Pola zgłoszenia wyłącznie techniczne (presence.body); fields.forbidden jak dla INIT",
+      "Panel Kierownika placówki pokazuje „W stacji: X z Y aktywnych”; urządzenia w rezerwie i unieważnione nie są liczone",
+      "Zgłoszenie nie wskazuje osoby i nie trafia do zestawień o pracownikach"
+    ]
+  },
+  {
+    "id": "VOICE-DEVICE-RETURN-ALERT",
+    "status": "TODO",
+    "risk": "HIGH",
+    "source": "SC-ADM-27",
+    "domain": "voice",
+    "statement": "Gdy aktywne urządzenie nie wróciło do stacji po zmianie, alert z etykietami urządzeń trafia SMS-em na wskazane numery (A6) i w aplikacji do Kierownika placówki (A8). Treść alertu nie zawiera danych osobowych ani linku.",
+    "acceptance": [
+      "Sprawdzenie po każdej zmianie z shift_definitions w Europe/Warsaw, z opóźnieniem 30–180 min (domyślnie 60)",
+      "Jeden SMS na zmianę i odbiorcę z listą brakujących urządzeń (klucz idempotencji A6). Jeden alert w aplikacji na zmianę i profil Kierownika placówki (klucz idempotencji A8)",
+      "Brak zgłoszeń wszystkich urządzeń = komunikat o możliwej awarii stacji, nie o zgubieniu",
+      "Do 5 numerów potwierdzonych kodem SMS, w tym służbowy numer Kierownika placówki, jeśli został skonfigurowany; w logach i audycie identyfikator odbiorcy, nigdy numer",
+      "Numer ma rodzaj: służbowy (domyślny) albo prywatny. Prywatny wymaga osobnego, zapisanego w audycie oświadczenia pracownika o dobrowolnym podaniu numeru (art. 22¹a KP), niezależnego od kodu SMS, który potwierdza tylko dostęp do numeru",
+      "Kierownik placówki usuwa numer od razu na prośbę pracownika, bez udziału Silver Care; ustawienia mówią, że alert dotyczy sprzętu i nie ustanawia dyżuru poza czasem pracy (art. 151⁵ KP)",
+      "Kolejka A6 przechowuje identyfikator odbiorcy. Bezpośrednio przed każdą próbą wysłania, również ponowieniem, serwer pobiera aktualny numer aktywnego i potwierdzonego odbiorcy. Usunięcie numeru lub wycofanie oświadczenia dla numeru prywatnego kończy zadanie bez wysłania SMS-a",
+      "Błąd dostawcy: ponowienie A6 do QUEUE_POLICY.maxAttempts; gdy A6 do co najmniej jednego odbiorcy wyczerpie próby, e-mail awaryjny A9 do Kierownika placówki, jeden na zmianę i profil (idempotencyKeyShiftProfile), także gdy zawiedzie kilka SMS-ów; powiadomienie A8 trafia do aplikacji niezależnie od wyniku A6",
+      "Zgłoszenie unieważnionego urządzenia wyzwala A7"
+    ]
+  },
+  {
+    "id": "VOICE-DEVICE-FIRMWARE-UPDATE",
+    "status": "TODO",
+    "risk": "HIGH",
+    "source": "SC-NUR-17/AC11",
+    "domain": "voice",
+    "statement": "Firmware aktualizuje się przez Wi-Fi w stacji obrazem podpisanym offline, z pierścieniami wdrożenia i cofnięciem po nieudanym starcie. Placówka nie może wstrzymać aktualizacji bezpieczeństwa (CRA, decyzja Michała z 2026-12-04).",
+    "acceptance": [
+      "Oferta aktualizacji w odpowiedzi CHECKIN: wersja, rozmiar, SHA-256, podpisany adres pobrania z krótką ważnością na hoście z DEVICE_SECURITY.hosts",
+      "Serwer przy przesłaniu sprawdza podpis kluczem publicznym pierścienia i odrzuca obraz niepodpisany albo podpisany innym kluczem",
+      "Urządzenie odrzuca wersję niższą albo równą obecnej; po starcie autotest, bez potwierdzenia powrót do poprzedniej wersji",
+      "Pierścienie test, pilot, all; publikacja i wstrzymanie wydania tylko super_admin, w audit_logs",
+      "Ustawienia placówki nie mają opcji wstrzymania aktualizacji bezpieczeństwa; wstrzymać wydanie może wyłącznie super_admin",
+      "Każde wydanie ma SBOM i notę zmian"
     ]
   },
   {
@@ -907,6 +988,20 @@ export const REQUIREMENTS = [
     ]
   },
   {
+    "id": "SEC-DEV-TARGET-GUARD",
+    "status": "TODO",
+    "risk": "HIGH",
+    "source": "NFR-SEC-08, SEC-AI-001 (#375)",
+    "domain": "security",
+    "statement": "Skrypty deweloperskie, testy bazodanowe i E2E oraz automaty agentów łączą się wyłącznie z celami z SYNTHETIC_TARGETS; sprawdzenie następuje przed pierwszym połączeniem.",
+    "acceptance": [
+      "Lista dozwolonych celów pochodzi wyłącznie z SYNTHETIC_TARGETS w kontrakcie integracji",
+      "Brak adresu API albo bazy, host spoza listy, port spoza listy i niespójne hosty API i bazy kończą się odmową przed otwarciem połączenia",
+      "Tryb podglądu narzędzia czyszczenia bazy nie wypisuje adresów e-mail ani danych kont, tylko identyfikatory i liczby",
+      "Automat agenta nie kopiuje pliku .env.local do swojego katalogu roboczego"
+    ]
+  },
+  {
     "id": "SEC-AUDIT-APPEND-ONLY",
     "status": "TODO",
     "risk": "HIGH",
@@ -956,6 +1051,21 @@ export const REQUIREMENTS = [
       "Po upływie okresu retencji następuje nieodwracalne usunięcie",
       "W rejestrze audytowym zostaje wpis bez danych osobowych",
       "Usunięcie retencyjne jest jedyną dozwoloną operacją kasującą na audit_logs i wykonuje je zadanie bazodanowe"
+    ]
+  },
+  {
+    "id": "SEC-AI-CI-SECRETS",
+    "status": "TODO",
+    "risk": "HIGH",
+    "source": "NFR-SEC-07, audyt SEC-AI-001 (#378)",
+    "domain": "security",
+    "statement": "CI wykrywa sekrety w zmianach kodu, a bramka weryfikacji działa wyłącznie na stałych wartościach testowych, bez dostępu do sekretów repozytorium.",
+    "acceptance": [
+      "Każdy pull request i push przechodzi skan sekretów (gitleaks) obejmujący wszystkie nowe commity; wykrycie sekretu kończy CI błędem",
+      "Pull request z wstawionym fałszywym kluczem nie przechodzi CI",
+      "Wyjątki skanera są jawne w .gitleaks.toml i obejmują wyłącznie zastępcze wartości testowe, nie całe katalogi kodu aplikacji",
+      "Job verify w .github/workflows/ci.yml nie odwołuje się do secrets.* — dostaje wyłącznie stałe wartości testowe",
+      "Raport ze skanu sekretów nie wypisuje wartości znalezionych sekretów (tryb redact)"
     ]
   },
   {

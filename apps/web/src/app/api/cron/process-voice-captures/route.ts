@@ -1,10 +1,10 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { SHIFT_TASK_POLICY } from '@silvercare/contracts/src/generated/facility'
+import { readVoiceQueueReadiness } from '@/lib/platform-ai-runtime'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { processNextVoiceAssignmentPart } from '@/lib/voice-assignment-worker'
 import { processNextVoiceCapture } from '@/lib/voice-capture-worker'
-import { readSpeechConfiguration } from '@/lib/voice-private-speech'
 import { processNextSelectedVoiceOperationalReport, processNextVoiceProjection } from '@/lib/voice-projection-worker'
 import { processNextOperationalReport, removeExpiredVoiceStorage } from '@/lib/voice-maintenance-worker'
 
@@ -21,6 +21,12 @@ async function refreshDueShiftHandovers() {
   return data > 0 ? 'processed' : 'idle'
 }
 
+/** #434: etap bez konfiguracji nie pobiera zadań, więc nie zużywa prób. Ślad bez treści i bez PII. */
+async function skipStage(stage: 'TRANSCRIBE' | 'REDACT') {
+  console.warn(`[VOICE-QUEUE-CONFIG] stage=${stage} reason=CONFIGURATION_MISSING`)
+  return 'skipped' as const
+}
+
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET
   const supplied = request.headers.get('authorization') ?? ''
@@ -28,16 +34,26 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'UNAUTHORIZED' }, { status: 401 })
   }
   try {
-    const config = Promise.resolve().then(readSpeechConfiguration)
+    const ready = await readVoiceQueueReadiness()
     const [capture, part, projection, selectedWeb, operational, retention, handover] = await Promise.allSettled([
-      config.then(processNextVoiceCapture), config.then(processNextVoiceAssignmentPart), config.then(processNextVoiceProjection),
-      config.then(processNextSelectedVoiceOperationalReport),
-      processNextOperationalReport(), removeExpiredVoiceStorage(), refreshDueShiftHandovers(),
+      ready.transcribe ? processNextVoiceCapture() : skipStage('TRANSCRIBE'),
+      ready.transcribe ? processNextVoiceAssignmentPart() : skipStage('TRANSCRIBE'),
+      ready.redact ? processNextVoiceProjection() : skipStage('REDACT'),
+      ready.redact ? processNextSelectedVoiceOperationalReport() : skipStage('REDACT'),
+      processNextOperationalReport(),
+      removeExpiredVoiceStorage(),
+      refreshDueShiftHandovers(),
     ])
     const status = (result: typeof capture) => result.status === 'fulfilled' ? result.value : 'failed'
-    const result = { capture: status(capture), part: status(part), projection: status(projection),
-      selectedWeb: status(selectedWeb), operational: status(operational), retention: status(retention),
-      handover: status(handover) }
+    const result = {
+      capture: status(capture),
+      part: status(part),
+      projection: status(projection),
+      selectedWeb: status(selectedWeb),
+      operational: status(operational),
+      retention: status(retention),
+      handover: status(handover),
+    }
     return NextResponse.json(result, { status: Object.values(result).includes('failed') ? 503 : 200 })
   } catch {
     return NextResponse.json({ error: 'VOICE_PROCESSING_UNAVAILABLE' }, { status: 503 })

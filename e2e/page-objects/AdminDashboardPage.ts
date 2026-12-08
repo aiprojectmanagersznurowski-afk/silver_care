@@ -14,6 +14,7 @@ export class AdminDashboardPage {
   readonly iamLink: Locator;
   readonly auditLink: Locator;
   readonly facilityLink: Locator;
+  readonly shiftTasksLink: Locator;
   readonly residentsLink: Locator;
   readonly staffLink: Locator;
   readonly invitationsLink: Locator;
@@ -28,6 +29,7 @@ export class AdminDashboardPage {
     this.iamLink = page.locator('[data-slot="sidebar"] a[href="/admin/iam"]');
     this.auditLink = page.locator('[data-slot="sidebar"] a[href="/admin/audit"]');
     this.facilityLink = page.locator('[data-slot="sidebar"] a[href="/admin/facility"]');
+    this.shiftTasksLink = page.locator('[data-slot="sidebar"]').getByRole('link', { name: 'Zadania zmiany' });
     this.residentsLink = page.locator('[data-slot="sidebar"] a[href="/admin/residents"]');
     this.staffLink = page.locator('[data-slot="sidebar"] a[href="/admin/staff"]');
     this.invitationsLink = page.locator('[data-slot="sidebar"] a[href="/admin/invitations"]');
@@ -39,6 +41,14 @@ export class AdminDashboardPage {
 
   async expectDashboardLoaded() {
     await expect(this.mainHeading).toBeVisible();
+  }
+
+  async openFacilityMenu() {
+    const dashboard = this.page.locator('[data-slot="sidebar"]').getByRole('link', { name: 'Pulpit placówki' });
+    if (!await dashboard.isVisible()) {
+      await this.page.getByRole('button', { name: 'Zwiń lub rozwiń menu' }).click();
+    }
+    await expect(dashboard).toBeVisible();
   }
 
   async navigateToOrganizations() {

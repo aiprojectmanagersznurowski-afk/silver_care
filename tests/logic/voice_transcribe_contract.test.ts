@@ -10,6 +10,7 @@ vi.mock('@/lib/rate-limiter', () => ({
 }))
 
 import { createClient } from '@/lib/supabase/server'
+import { setPlatformAiConfigTestOverride } from '@/lib/platform-ai-config'
 import { POST } from '../../apps/web/src/app/api/voice/transcribe/route'
 
 const residentId = 'c17c419d-f28a-42b9-bd4d-bda951177633'
@@ -40,16 +41,20 @@ describe('Kontrakt endpointu /api/voice/transcribe (3 kształty żądania)', () 
   beforeEach(() => {
     vi.clearAllMocks()
     process.env.GROQ_API_KEY = 'test-groq-api-key'
+    setPlatformAiConfigTestOverride({ sttProvider: 'groq', autoFallbackEnabled: false })
 
-    // Mock fetch dla zewnętrznego Groq Whisper STT API
-    globalThis.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ text: 'Senior zjadł pełny obiad i odpoczywał w ogrodzie.' }),
-    } as Response)
+    // Mock fetch dla zewnętrznego Groq Whisper STT API (verbose_json z czasami segmentów)
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      Response.json({
+        segments: [
+          { start: 0.0, end: 2.8, text: 'Senior zjadł pełny obiad i odpoczywał w ogrodzie.' },
+        ],
+      }),
+    )
   })
 
   afterEach(() => {
+    setPlatformAiConfigTestOverride(null)
     process.env.GROQ_API_KEY = originalEnvKey
     globalThis.fetch = originalFetch
     vi.restoreAllMocks()

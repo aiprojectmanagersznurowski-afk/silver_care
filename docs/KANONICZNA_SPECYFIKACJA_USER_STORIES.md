@@ -1,6 +1,6 @@
 # 📖 Kanoniczna specyfikacja user stories — Silver Care
 
-> **Wersja:** 2.27 (nagranie ogólne, przypisanie fragmentów i zamknięcie zmiany — 📝 PROPOZYCJA) · **Ostatnia aktualizacja:** 2026-11-22
+> **Wersja:** 2.30 (skanowanie sekretów w CI `NFR-SEC-07` — 📝 PROPOZYCJA) · **Ostatnia aktualizacja:** 2026-12-04
 > **Właściciele:** Darek Rink, Michał Sznurowski
 
 ## Jak czytać i utrzymywać ten dokument
@@ -121,6 +121,21 @@
 - **AC3 (Egzekwowanie pełnostosowe, w tym RLS/RPC, bez regresji):** Wyłączenie modułu dla placówki A ukrywa jego nawigację i widoki po stronie serwera (przy wyłączonym `module_family_portal` layout `(family)` renderuje `ListEmpty` bez pętli przekierowań i bez wycieku danych), zwraca `403 FEATURE_DISABLED_FOR_ORG` na powiązanych trasach API (z regułą `REQUIRE_ALL_MATCHING` dla tras wieloflagowych, np. `/api/residents/[id]/report/latest`) i Server Actions oraz blokuje dostęp w politykach RLS i domenowych RPC (m.in. `daily_reports` i `get_family_resident_overview`), nie wpływając na placówkę B (`ORG-ISOLATION`) ani na Rdzeń (`Core`).
 - **AC4 (Zależności i atomowa kaskada):** Włączenie modułu potomnego lub flagi delegującej bez aktywnego modułu nadrzędnego jest blokowane w UI i po stronie bazy (`FEATURE_DEPENDENCY_DISABLED`). Wyłączenie modułu nadrzędnego wymaga potwierdzenia (`ConfirmDialog`) i dezaktywuje wszystkie zależne moduły oraz flagi delegacji w jednej transakcji PostgreSQL.
 - **AC5 (Audyt i E2E):** Każda zmiana flagi (w tym kaskadowa) odkłada niemutowalny wpis `ORG_FEATURE_FLAG_UPDATED` w `audit_logs` w tej samej transakcji bez PII (`SEC-NO-PII-LOGS`). Przełączenie flagi przez `super_admin` i natychmiastowy efekt w sesji `org_admin` są potwierdzone testami DB (`tests/db/feature_flags.test.ts`) i Playwright E2E (`e2e/feature-flags.spec.ts`).
+
+### [SC-SUP-07] Globalny przełącznik transkrypcji STT (UpCloud / Groq), auto-fallback i zatrzymanie przy błędzie redakcji w panelu Super Admina
+🔗 **Kontrakt:** `SUP-GLOBAL-AI-CONFIG`, `INFRA-EU-REGION`, `INFRA-GROQ-TRANSCRIPTION`, `VOICE-MEDICAL-STRIP`, `VOICE-RESIDENT-ASSIGN`, `SUP-IMPERSONATION`, `SEC-MFA-STAFF`, `SEC-AUDIT-APPEND-ONLY`, `SEC-NO-PII-LOGS`, `UI-FOUR-STATES`, `UI-TERMINOLOGY` · **Status:** 📝 PROPOZYCJA
+
+> ℹ️ Zakres zawężony po review do przełącznika transkrypcji STT (`UpCloud` / `Groq`), osobnego przełącznika „Automatyczny fallback do Groq” oraz twardego zatrzymania zadania przed modelem LLM przy nieudanej redakcji (`fail-closed`). Funkcja wprowadza wymaganie `SUP-GLOBAL-AI-CONFIG`, wpis prywatnego dostawcy EOG (`PRIVATE_EOG_VPS` dla etapów `TRANSCRIBE` i `REDACT`) oraz politykę `PLATFORM_AI_CONFIG` w `contracts/integration.contract.mjs`, zasób `platform_ai_config` (`RPC_ONLY`) i zdarzenie audytowe `PLATFORM_AI_CONFIG_UPDATED` w `contracts/roles.contract.mjs`.
+
+**User story:** Jako Administrator platformy (`super_admin`), chcę w widoku `/admin/global-config` przełączać aktywnego dostawcę transkrypcji STT pomiędzy prywatnym serwerem `UpCloud` w EOG a `Groq` (Whisper), sterować osobnym przełącznikiem „Automatyczny fallback do Groq” na wypadek niedostępności serwera `UpCloud` oraz badać stan zmiennych środowiskowych i endpointu `/health` bez ujawniania sekretów, przy jednoczesnym zachowaniu rzeczywistych czasów segmentów w kolejce oraz bezwzględnym zatrzymaniu przetwarzania przed modelem LLM w razie błędu redakcji.
+
+**Kryteria akceptacji:**
+- **AC1 (Kontrakt źródłem prawdy i prywatny dostawca EOG VPS):** Dostawca `PRIVATE_EOG_VPS` (`region: 'EU_POLAND'`, `auth: 'BEARER_TOKEN'`, etapy `TRANSCRIBE`, `REDACT`) oraz polityka `PLATFORM_AI_CONFIG` (`sttProviders: ['private_vps', 'groq']`, `sttFallbackProvider: 'groq'`, `redactFailClosed: true`) żyją w `contracts/integration.contract.mjs`. Zasób `platform_ai_config` (`read: ['super_admin']`, bezpośredni zapis zablokowany `RPC_ONLY`) oraz zdarzenie `PLATFORM_AI_CONFIG_UPDATED` w `AUDIT_REQUIREMENTS.mustLog` są zadeklarowane w `contracts/roles.contract.mjs`.
+- **AC2 (Tabela singleton bez sekretów, RLS i atomowy zapis `RPC_ONLY`):** Wybór dostawcy STT (`stt_provider` = `'private_vps' | 'groq'`) i flagę zapasową (`auto_fallback_enabled`) przechowuje tabela singleton `platform_ai_config` (`id = true`), odizolowana od `organizations.settings` i niezawierająca żadnych tokenów ani kluczy API. Bezpośredni `INSERT`/`UPDATE`/`DELETE` z sesji aplikacyjnych jest zablokowany — jedyną ścieżką zapisu jest atomowe RPC `set_platform_ai_config` (`SECURITY DEFINER`), wymuszające rolę `super_admin`, drugi składnik MFA (`staff_mfa_satisfied`) i brak aktywnej impersonacji (`sc_impersonation`, `active_impersonation_sessions`, `impersonator_id`).
+- **AC3 (Jednolity routing STT, ręczny wybór Groq i rzeczywiste czasy segmentów):** Zarówno starszy endpoint `/api/voice/transcribe`, jak i workery Next.js (`voice-capture-worker`, `voice-assignment-worker`, `/api/cron/process-voice-captures`) respektują tę samą konfigurację `platform_ai_config`. Przy wyborze `UpCloud` i wyłączonym fallbacku brak URL-a, tokenu lub awaria VPS generuje zero żądań do Groq. Po ręcznym wyborze `Groq` worker transkrypcji uruchamia się również bez konfiguracji STT na `UpCloud`, wywołuje Groq z `response_format = 'verbose_json'`, waliduje obecność wymaganych czasów segmentów i zapisuje rzeczywiste czasy `start_ms` / `end_ms` z odpowiedzi dostawcy (odrzucając odpowiedź bez czasów jako błąd).
+- **AC4 (Ograniczony auto-fallback STT i bezwzględny `fail-closed` na etapie `REDACT`):** Przełączenie z `UpCloud` do `Groq` przy włączonym „Automatyczny fallback do Groq” następuje wyłącznie po błędzie sieci, przekroczeniu czasu lub odpowiedzi HTTP 5xx (błąd konfiguracji, HTTP 4xx oraz niepoprawna struktura odpowiedzi kończą próbę u wybranego dostawcy bez wywołania Groq). Redakcja sprawdza własną konfigurację na swoim etapie i nigdy nie ma obejścia — po nieudanej redakcji zadanie zatrzymuje się, a model LLM otrzymuje zero żądań.
+- **AC5 (Panel `/admin/global-config` i diagnostyka bez wycieku sekretów):** Widok `/admin/global-config` i link w `AdminSidebar` są dostępne wyłącznie dla `super_admin` (brak dostępu dla `org_admin`, `nurse`, `legal_guardian`, `family`; blokada formularza przy impersonacji). Formularz udostępnia wybór `UpCloud` / `Groq` dla STT oraz osobny przełącznik „Automatyczny fallback do Groq”, prezentuje obecność zmiennych środowiskowych wyłącznie jako wartość logiczną i bada `<origin>/health` po stronie serwera.
+- **AC6 (Ślad audytowy i weryfikacja pełnostosowa):** Każda zmiana w `set_platform_ai_config` zapisuje w tej samej transakcji niemutowalny wpis `PLATFORM_AI_CONFIG_UPDATED` w `audit_logs` bez PII i bez sekretów. Działanie potwierdzają testy logiki (`tests/logic/platform_ai_config.test.ts`), bazy (`tests/db/platform_ai_config.test.ts`) i Playwright E2E (`e2e/super-admin-global-config.spec.ts`).
 
 ---
 
@@ -466,6 +481,18 @@
 - **AC1 (Globalny sign-out):** W ustawieniach profilu użytkownik widzi listę aktywnych urządzeń i posiada przycisk „Wyloguj ze wszystkich urządzeń", który unieważnia wszystkie aktywne tokeny sesyjne w Supabase Auth.
 - **AC2 (Bezpieczeństwo sesji):** Sesje nieaktywne powyżej 30 minut są automatycznie unieważniane (tylko dla ról personelu i adminów).
 
+### [NFR-SEC-07] Skanowanie sekretów w CI i bramka bez sekretów
+🔗 **Kontrakt:** `SEC-AI-CI-SECRETS` · **Status:** 📝 PROPOZYCJA
+
+**User story:** Jako właściciel produktu (Michał, Darek), chcę, żeby CI zatrzymywało zmianę zawierającą klucz lub token, a bramka weryfikacji nie miała dostępu do sekretów repozytorium, aby przypadkowo wklejony sekret nie trafił do publicznego repozytorium i aby kod z pull requesta nie mógł odczytać poświadczeń baz.
+
+**Kryteria akceptacji:**
+- **AC1 (Skan zmian):** Każdy pull request i push przechodzi skan gitleaks wszystkich nowych commitów. Wykrycie sekretu kończy CI błędem, a raport nie wypisuje wartości sekretu.
+- **AC2 (Fałszywy klucz):** Pull request z wstawionym fałszywym kluczem nie przechodzi CI.
+- **AC3 (Jawne wyjątki):** Wyjątki skanera żyją w `.gitleaks.toml` i obejmują wyłącznie zastępcze wartości testowe.
+- **AC4 (Bramka bez sekretów):** Job `verify` w `.github/workflows/ci.yml` dostaje wyłącznie stałe wartości testowe i nie odwołuje się do `secrets.*`.
+- **AC5 (Historia):** Jednorazowy skan całej historii Gita jest wykonany, a wynik (bez wartości sekretów) opisany w #378.
+
 ---
 
 ## 🆕 DOPISANE PO v2.4 (retroaktywnie, na podstawie zrealizowanych Work Orderów)
@@ -699,7 +726,7 @@
 - **AC4 (Gdzie się zmienia):** Okno „Edytuj” karty (`SC-ADM-20/AC11`) i kreator przyjęcia; widok karty tylko wyświetla.
 - **AC5 (Migracja):** Istniejące zdjęcia z bucketu `avatars` przeniesione do prywatnego, publiczne kopie usunięte; `avatars` nie przyjmuje nowych zdjęć podopiecznych (zdjęcia personelu — osobna decyzja).
 
-#### [SC-ADM-24] Rejestr urządzeń nagrywających
+#### [SC-ADM-26] Rejestr urządzeń nagrywających
 🔗 **Kontrakt:** `VOICE-DEVICE-REGISTRY` · **ADR:** ADR-022 · **Status:** 📝 PROPOZYCJA
 
 **User story:** Jako kierownik placówki chcę zarejestrować urządzenia nagrywające placówki i unieważnić zgubione, aby do serwera trafiały nagrania wyłącznie z naszego sprzętu. Urządzenia są wspólne: autora nagrań ustala przedstawienie w sesji (`SC-NUR-17/AC5`).
@@ -712,10 +739,10 @@
 - **AC5 (Stan urządzeń):** Kierownik placówki widzi przy urządzeniu ostatni zrzut i liczbę przyjętych nagrań, opisowo. Jedyny alarm dotyczy sprzętu, który nie wrócił do stacji (`SC-ADM-27`). Personel widzi własne wpisy wydania. Bliscy nie mają dostępu.
 - **AC6 (Audyt):** Rejestracja, unieważnienie i każdy wpis wydania trafiają do `audit_logs`.
 
-> ⚠️ ID `SC-ADM-24` jest nadane dwukrotnie: także story „Źródło finansowania pobytu podopiecznego”. Propozycja na okno kontraktowe: nadać story „Rejestr urządzeń nagrywających” ID `SC-ADM-26` i zaktualizować `VOICE-DEVICE-REGISTRY.source`. Decyzja D12 w [VOICE_DEVICES_STATION_REQUIREMENTS.md](architecture/VOICE_DEVICES_STATION_REQUIREMENTS.md) czeka na potwierdzenie.
+> ℹ️ Do 2026-12-04 story miało ID `SC-ADM-24`, nadane dwukrotnie (także „Źródło finansowania pobytu podopiecznego”). Przenumerowane w oknie kontraktowym B1 (#355, decyzja D12 w [VOICE_DEVICES_STATION_REQUIREMENTS.md](architecture/VOICE_DEVICES_STATION_REQUIREMENTS.md)); `VOICE-DEVICE-REGISTRY.source` wskazuje `SC-ADM-26`. Starsze odwołania `SC-ADM-24` w migracjach i testach rejestru urządzeń dotyczą tego story.
 
 #### [SC-ADM-27] Urządzenie nie wróciło do stacji: SMS do wskazanych numerów
-🔗 **Kontrakt:** brak REQ (proponowane nowe: `VOICE-DEVICE-CHECKIN`, `VOICE-DEVICE-RETURN-ALERT`; powiadomienie `A6` w `NOTIFICATIONS`) · **ADR:** ADR-022, ADR-005 (powiadomienie o sprzęcie, nie o podopiecznym) · **Status:** 📝 PROPOZYCJA
+🔗 **Kontrakt:** `VOICE-DEVICE-CHECKIN`, `VOICE-DEVICE-RETURN-ALERT`; powiadomienia `A6` (SMS), `A7`, `A8`, `A9` (e-mail awaryjny) w `NOTIFICATIONS` · **ADR:** ADR-022, ADR-005 (powiadomienie o sprzęcie, nie o podopiecznym) · **Status:** 📝 PROPOZYCJA
 
 > ℹ️ Wymagania i decyzje: [VOICE_DEVICES_STATION_REQUIREMENTS.md](architecture/VOICE_DEVICES_STATION_REQUIREMENTS.md), sekcje 3.3 i 3.4. Postępowanie po alercie: [procedury/ZGUBIENIE_URZADZENIA.md](procedury/ZGUBIENIE_URZADZENIA.md).
 
@@ -729,7 +756,7 @@
 - **AC5 (Treść):** SMS zawiera etykiety urządzeń, nazwę zmiany i godzinę. Nie zawiera danych osobowych, nazwisk personelu ani linku.
 - **AC6 (Konfiguracja):** Kierownik placówki włącza i wyłącza powiadomienia, ustawia opóźnienie i dodaje do 5 numerów z etykietą. Każdy numer potwierdza kodem SMS, a SMS testowy wysyła na żądanie. Numery widzi wyłącznie kierownik placówki, po zapisie zamaskowane. Usunięcie numeru kasuje go z bazy.
 - **AC7 (Audyt):** Zmiany konfiguracji i każda wysyłka trafiają do `audit_logs` z identyfikatorem odbiorcy, bez numeru telefonu.
-- **AC8 (Kanały zapasowe):** Kierownik placówki dostaje równolegle powiadomienie w aplikacji. Gdy SMS się nie powiedzie, dostaje e-mail.
+- **AC8 (Kanały zapasowe):** Kierownik placówki dostaje równolegle powiadomienie w aplikacji (A8). Gdy SMS do co najmniej jednego numeru nie powiedzie się mimo ponowień, kierownik dostaje jeden e-mail na zmianę (A9), także gdy zawiedzie kilka SMS-ów.
 - **AC9 (Unieważnione urządzenie):** Zgłoszenie unieważnionego urządzenia w stacji wysyła kierownikowi placówki powiadomienie w aplikacji i e-mail.
 - **AC10 (Sprzęt, nie ludzie):** Alert nie wskazuje, kto miał urządzenie, i nie trafia do żadnych zestawień o pracownikach.
 - **AC11 (Dostawca):** Dostawca SMS działa w EOG, ma umowę powierzenia i jest na wykazie integratorów UKE.
@@ -842,6 +869,7 @@
 - **AC7 (Uprawnienia — wariant B):** Kierownik zmiany (`nurse` wyznaczony w grafiku) akceptuje, drukuje i rozlicza **tylko zadania swojej zmiany**; personel opiekuńczy widzi zadania swojej zmiany i może dodawać propozycje do akceptacji. Kierownik właściwej zmiany lub placówki może dodać zadanie ręczne dla podopiecznego albo placówki i przypisać je do osoby z grafiku docelowej zmiany.
 - **AC8 (Widoki):** `/staff/agenda` — zadania bieżącej zmiany obok planu dnia z wyraźnym rozróżnieniem; sekcja na karcie podopiecznego (`SC-ADM-21`).
 - **AC8a (Plan w dyżurce — 📝 PROPOZYCJA):** Domyślna tabela pokazuje całą listę zadań danej zmiany, wraz z przypisaniami, zadaniami wspólnymi i statusami. Filtr „Moje zadania” pokazuje tylko zadania przypisane zalogowanej osobie. Dostępne są też grupowanie według pokoju lub podopiecznego i widok na karcie podopiecznego. Kierownik może poprawić propozycję i przypisać pracownika z grafiku danej zmiany. Puste przypisanie oznacza zadanie wspólne. Wszystkie widoki korzystają z tych samych zadań.
+- **AC8b (Panel kierownika placówki):** Pozycja „Zadania zmiany” obok „Zmiany i grafik” otwiera `/admin/shifts/tasks` pod flagą `module_shift_tasks`. Domyślna tabela pokazuje bieżącą zmianę, a kierownik może wybrać dzień i zmianę. W formularzu dzień i zmiana pochodzą z listy, treść jest wymagana, a podopieczny i wykonawca są niezależnymi wyborami. Domyślne wartości to „Placówka” i „Każdy na zmianie”. Puste przypisanie tworzy jedno zadanie wspólne, a wybór osoby z grafiku pokazuje zadanie również w jej „Moich zadaniach”. Przy wejściu z karty podopiecznego formularz uzupełnia podopiecznego.
 - **AC9 (Granica bliskich i MDR):** Zadania tylko dla personelu (RLS i `MATRIX`), nigdy dla `family` ani `legal_guardian`, osobna tabela (nie `agenda_items`). Zadania są poleceniami personelu i planu opieki ustalonego przez placówkę, nie zaleceniami systemu — model nie proponuje dawek, leków ani działań, których nie wypowiedziała osoba przekazująca.
 
 #### [SC-NUR-15] Wydruk planu pracy zmiany
@@ -881,7 +909,7 @@
 - **AC5 (Jedno powiadomienie):** Najwyżej jedno powiadomienie `F1` na dobę na bliskiego.
 
 #### [SC-NUR-17] Notatki na urządzeniu przypiętym do fartucha i zrzut w stacji dokującej
-🔗 **Kontrakt:** brak REQ (proponowany nowy: `VOICE-DEVICE-INGEST`; wdraża: `VOICE-RETENTION`, `VOICE-ZERO-GUESSING`) · **ADR:** ADR-022 · **Status:** 📝 PROPOZYCJA
+🔗 **Kontrakt:** `VOICE-DEVICE-INGEST`, `VOICE-DEVICE-SECURITY` (AC1), `VOICE-DEVICE-FIRMWARE-UPDATE` (AC11); wdraża: `VOICE-RETENTION`, `VOICE-ZERO-GUESSING` · **ADR:** ADR-022 · **Status:** 📝 PROPOZYCJA
 
 **User story:** Jako opiekunka chcę nacisnąć przycisk na urządzeniu przypiętym do fartucha, powiedzieć notatkę i puścić, a po zmianie odłożyć urządzenie do stacji, aby nie obsługiwać telefonu ani ekranu.
 
@@ -896,7 +924,7 @@
 - **AC8 (Unieważnione urządzenie):** Urządzenie z unieważnionym tokenem dostaje odmowę, a nagrania zostają zaszyfrowane na urządzeniu.
 - **AC9 (Restart nie kasuje notatek):** Restart, wyłączenie ani rozładowanie nie usuwa zapisanych notatek. Nagranie trafia do zaszyfrowanej pamięci w trakcie mówienia, a po starcie urządzenie odtwarza kolejkę i licznik z tej pamięci. Nagranie przerwane restartem zostaje do miejsca przerwania.
 - **AC10 (Przypadkowe kliknięcie):** Pojedyncze kliknięcie przycisku zasilania nie restartuje urządzenia, tylko wybudza ekran (M5PM1 `SINGLE_RST_DIS`, ustawiane przy każdym starcie).
-- **AC11 (Aktualizacje, 📝 PROPOZYCJA, decyzja Michała z 2026-11-26):** Urządzenie w stacji instaluje aktualizacje oprogramowania przez Wi-Fi z Silver Care, bez udziału opiekunki i tylko wtedy, gdy są podpisane przez Silver Care. Nieudana aktualizacja wraca do poprzedniej wersji, a notatki na urządzeniu zostają. Proponowany REQ: `VOICE-DEVICE-FIRMWARE-UPDATE`. Szczegóły: [VOICE_DEVICES_STATION_REQUIREMENTS.md](architecture/VOICE_DEVICES_STATION_REQUIREMENTS.md), sekcja 3.7.
+- **AC11 (Aktualizacje, 📝 PROPOZYCJA, decyzja Michała z 2026-11-26):** Urządzenie w stacji instaluje aktualizacje oprogramowania przez Wi-Fi z Silver Care, bez udziału opiekunki i tylko wtedy, gdy są podpisane przez Silver Care. Nieudana aktualizacja wraca do poprzedniej wersji, a notatki na urządzeniu zostają. Placówka nie może wstrzymać aktualizacji bezpieczeństwa; wydanie wstrzymuje wyłącznie Silver Care (decyzja Michała z 2026-12-04, CRA). REQ: `VOICE-DEVICE-FIRMWARE-UPDATE`. Szczegóły: [VOICE_DEVICES_STATION_REQUIREMENTS.md](architecture/VOICE_DEVICES_STATION_REQUIREMENTS.md), sekcja 3.7.
 
 #### [SC-NUR-18] Przypisanie fragmentów i kolejka wyjątków
 🔗 **Kontrakt:** `VOICE-RESIDENT-ASSIGN`, `VOICE-ZERO-GUESSING` · **ADR:** ADR-006, ADR-022 · **Status:** 📝 PROPOZYCJA
@@ -1014,6 +1042,17 @@
 - **AC2:** Centralny wrapper autoryzacji i obsługi błędów maskujący błędy bazy.
 - **AC3:** Rate limiting na trasach wrażliwych (transkrypcja, zaproszenia, rejestracja, sync).
 - **AC4:** Paginacja serwerowa list; indeksy kompozytowe pod polityki RLS.
+
+#### [NFR-SEC-08] Narzędzia deweloperskie i agenci pracują wyłącznie na celach syntetycznych
+🔗 **Kontrakt:** `SEC-DEV-TARGET-GUARD`, `SYNTHETIC_TARGETS` (`integration.contract.mjs`) · **Issue:** #375 (audyt SEC-AI-001) · **Status:** 📝 PROPOZYCJA
+
+**User story:** Jako właściciel produktu, chcę, żeby skrypty deweloperskie, testy i automaty agentów AI nie mogły połączyć się z bazą zawierającą prawdziwe dane podopiecznych, aby pomyłka w konfiguracji lub działanie agenta nie przetworzyło danych z art. 9 RODO poza produkcją.
+
+**Kryteria akceptacji:**
+- **AC1:** Dozwolone cele są jedną listą w kontrakcie (`SYNTHETIC_TARGETS`). Decyzja Michała 2026-12-04: wyłącznie lokalny Supabase (`127.0.0.1` / `localhost`, porty 54321 i 54322), bez projektów zdalnych, także bez stagingu.
+- **AC2:** `scripts/setup-e2e-users.mjs`, `tools/sc-clean-db.mjs`, testy `tests/db` i `e2e/global-setup.ts` sprawdzają cel przed pierwszym połączeniem i odmawiają przy braku konfiguracji, nieznanym hoście lub porcie oraz niespójnych adresach API i bazy.
+- **AC3:** Podgląd `sc-clean-db` (dry-run) wypisuje identyfikatory i liczby, bez adresów e-mail.
+- **AC4:** `auto-issue` nie kopiuje `.env.local` do worktree agenta.
 
 #### [NFR-UI-02] Widoki mobilne, odświeżony motyw i optymalizacja mediów
 🔗 **Kontrakt:** `UI-ACCESSIBILITY`, `UI-FOUR-STATES` · **WO:** [`UI-MOBILE-RESIDENTS`](workorders/UI-MOBILE-RESIDENTS.md), [`UI-DESIGN-SYSTEM-REFRESH`](workorders/UI-DESIGN-SYSTEM-REFRESH.md); commity `SYS-MEDIA-OPTIMIZATION`, `UI-FEEDBACK-TOOLTIPS` · **Status:** ✅ 📝
@@ -1185,3 +1224,6 @@
 | 2026-11-20 | 2.25 | Dopisanie `SC-SUP-06` (wielomodułowość platformy sterowana flagami per placówka — 9 dużych modułów systemowych + 2 flagi delegacji dla `org_admin`, issue `#303`, Work Order `WO-SUP-FEATURE-FLAGS.md`) ze statusem 📝 PROPOZYCJA. |
 | 2026-11-20 | 2.26 | Doprecyzowanie `SC-SUP-06` (AC2, AC3) po review: wyłączna ścieżka zapisu `RPC_ONLY`, blokada faktycznej impersonacji na warstwie aplikacji i DB, kanoniczne mapowanie tras wieloflagowych (`REQUIRE_ALL_MATCHING`) oraz egzekwowanie w RLS i domenowych RPC. |
 | 2026-11-22 | 2.27 | Propozycja nagrania ogólnego (`SC-NUR-19`), przypisania fragmentów i wyjątków (`SC-NUR-18`) oraz zamknięcia zmiany (`SC-NUR-20`). Doprecyzowanie istniejących stories nagrań, przekazania i zadań. |
+| 2026-12-04 | 2.28 | Okno kontraktowe B1 (#355, decyzje Michała z 2026-12-04): rejestr urządzeń przenumerowany z `SC-ADM-24` na `SC-ADM-26` (D12); `SC-ADM-27` wskazuje `VOICE-DEVICE-CHECKIN`, `VOICE-DEVICE-RETURN-ALERT` i powiadomienia A6–A8; `SC-NUR-17` wskazuje `VOICE-DEVICE-SECURITY` i `VOICE-DEVICE-FIRMWARE-UPDATE`, a `AC11` mówi, że placówka nie wstrzymuje aktualizacji bezpieczeństwa. Po review #390: e-mail awaryjny `A9` przy nieudanym SMS-ie (`SC-ADM-27/AC8`). |
+| 2026-12-04 | 2.29 | SC-SUP-07 (#414): globalny wybór transkrypcji UpCloud lub Groq, automatyczny fallback i zatrzymanie przetwarzania przed modelem przy błędzie redakcji. |
+| 2026-12-04 | 2.30 | Propozycja `NFR-SEC-07` (#378, `SEC-AI-CI-SECRETS`): skan sekretów gitleaks w CI, bramka `verify` bez `secrets.*`, jednorazowy skan historii. |

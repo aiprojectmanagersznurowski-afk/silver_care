@@ -39,6 +39,52 @@ export class ShiftTasksPage {
     await expect(this.heading).toBeVisible();
   }
 
+  get adminForm() {
+    return this.page.getByRole('form', { name: 'Nowe zadanie' });
+  }
+
+  get adminTitle() {
+    return this.adminForm.getByRole('textbox', { name: 'Co trzeba zrobić?' });
+  }
+
+  get adminResident() {
+    return this.adminForm.getByRole('combobox', { name: 'Czego dotyczy?' });
+  }
+
+  get adminAssignee() {
+    return this.adminForm.getByRole('combobox', { name: 'Kto wykona?' });
+  }
+
+  get saveButton() {
+    return this.adminForm.getByRole('button', { name: 'Zapisz zadanie' });
+  }
+
+  async gotoAdmin(shift: string, date: string) {
+    await this.page.goto('/admin/shifts/tasks?' + new URLSearchParams({ shift, date }));
+    await expect(this.heading).toBeVisible();
+  }
+
+  async openAddTask() {
+    await this.page.locator('[data-slot="page-header-actions"]')
+      .getByRole('button', { name: 'Dodaj zadanie' }).click();
+    await expect(this.adminForm).toBeVisible();
+  }
+
+  async chooseShift(name: string) {
+    await this.page.getByRole('navigation', { name: 'Wybór zmiany i dnia' })
+      .getByRole('link', { name, exact: true }).click();
+  }
+
+  async nextDay() {
+    await this.page.getByRole('link', { name: 'Następny dzień' }).click();
+  }
+
+  async openFromResidentCard(residentId: string) {
+    await this.page.goto(`/admin/residents/${residentId}`);
+    await this.page.getByRole('tab', { name: 'Zadania' }).click();
+    await this.page.getByRole('link', { name: 'Dodaj zadanie' }).click();
+  }
+
   group(label: string | RegExp): Locator {
     return this.groups.filter({ hasText: label });
   }

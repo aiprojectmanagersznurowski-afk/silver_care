@@ -1,5 +1,6 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { renderAdminInviteEmail } from '@/lib/notification-templates'
+import { errorCodeForLog } from '@/lib/log-safe'
 
 export async function sendAdminInviteEmail(
   adminEmail: string,
@@ -45,7 +46,7 @@ export async function sendAdminInviteEmail(
     }
 
     if (linkErr || !linkData?.properties?.action_link) {
-      console.error('[ADMIN_INVITE] Błąd generowania linku:', linkErr)
+      console.error('[ADMIN_INVITE] link_generation_failed', errorCodeForLog(linkErr))
       return { inviteUrl: null, emailSent: false, error: linkErr?.message || 'Nie udało się wygenerować linku zaproszenia.' }
     }
 
@@ -74,21 +75,21 @@ export async function sendAdminInviteEmail(
 
         if (emailRes.ok) {
           emailSent = true
-          console.log(`[ADMIN_INVITE] E-mail z zaproszeniem wysłany pomyślnie do ${adminEmail}`)
+          console.info('[ADMIN_INVITE] sent')
         } else {
-          const errBody = await emailRes.text()
-          console.error(`[ADMIN_INVITE] Błąd wysyłki e-maila:`, errBody)
+          const providerStatus = emailRes.status
+          console.error('[ADMIN_INVITE] mail_provider_rejected status', providerStatus)
         }
       } catch (mailErr) {
-        console.error('[ADMIN_INVITE] Wyjątek podczas wysyłki e-maila:', mailErr)
+        console.error('[ADMIN_INVITE] mail_send_failed', errorCodeForLog(mailErr))
       }
     } else {
-      console.log(`[MOCK EMAIL] Brak EMAIL_PROVIDER_KEY. Link zaproszenia administratora: ${inviteUrl}`)
+      console.warn('[ADMIN_INVITE] mail_skipped: brak EMAIL_PROVIDER_KEY')
     }
 
     return { inviteUrl, emailSent }
   } catch (err: unknown) {
-    console.error('[ADMIN_INVITE] Nieoczekiwany błąd zaproszenia:', err)
+    console.error('[ADMIN_INVITE] unexpected', errorCodeForLog(err))
     return { inviteUrl: null, emailSent: false, error: err instanceof Error ? err.message : 'Błąd zaproszenia.' }
   }
 }
