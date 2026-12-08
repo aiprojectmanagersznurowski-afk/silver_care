@@ -741,6 +741,16 @@
 
 > ℹ️ Do 2026-12-04 story miało ID `SC-ADM-24`, nadane dwukrotnie (także „Źródło finansowania pobytu podopiecznego”). Przenumerowane w oknie kontraktowym B1 (#355, decyzja D12 w [VOICE_DEVICES_STATION_REQUIREMENTS.md](architecture/VOICE_DEVICES_STATION_REQUIREMENTS.md)); `VOICE-DEVICE-REGISTRY.source` wskazuje `SC-ADM-26`. Starsze odwołania `SC-ADM-24` w migracjach i testach rejestru urządzeń dotyczą tego story.
 
+#### [SC-ADM-28] Zadania dla grupy z raportu operacyjnego
+🔗 **Kontrakt:** `OPERATIONAL-REPORT-TASK-GROUPS` · **Status:** ✅ WDROŻONE
+
+**User story:** Jako kierownik placówki chcę przejrzeć działania z raportu, poprawić treść i przydzielić wybrane zadania właściwej grupie, aby jej członkowie mogli je wykonać i sprawdzić źródło.
+
+**Kryteria akceptacji:**
+- Działania raportu są propozycjami. Przed zapisem można zmienić treść, wybrać lub zmienić grupę, odrzucić propozycję i zatwierdzić pozostałe wybrane pozycje.
+- Aktywna domyślna grupa kategorii uzupełnia wybór. Przy braku domyślnej grupy wybór aktywnej grupy własnej placówki jest wymagany przed zatwierdzeniem.
+- Zatwierdzone pozycje widać na liście grupy (`/staff/group-tasks`). Odnośnik do źródła respektuje dostęp do raportu. Ponowienie operacji zachowuje jeden zapis na propozycję.
+
 #### [SC-ADM-27] Urządzenie nie wróciło do stacji: SMS do wskazanych numerów
 🔗 **Kontrakt:** `VOICE-DEVICE-CHECKIN`, `VOICE-DEVICE-RETURN-ALERT`; powiadomienia `A6` (SMS), `A7`, `A8`, `A9` (e-mail awaryjny) w `NOTIFICATIONS` · **ADR:** ADR-022, ADR-005 (powiadomienie o sprzęcie, nie o podopiecznym) · **Status:** 📝 PROPOZYCJA
 

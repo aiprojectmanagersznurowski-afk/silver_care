@@ -253,3 +253,30 @@ export const OPERATIONAL_REPORT_ENGINE = {
   status: 'STABLE',
 };
 
+/**
+ * Grupy zadaniowe i obieg zadań z działań raportów operacyjnych (SC-ADM-28, OPERATIONAL-REPORT-TASK-GROUPS).
+ */
+export const OPERATIONAL_REPORT_TASK_GROUPS = {
+  moduleKey: 'module_voice_and_reports',
+  groupResource: 'operational_task_groups',
+  memberResource: 'operational_task_group_members',
+  proposalResource: 'operational_report_action_proposals',
+  taskResource: 'operational_group_tasks',
+  adminGroupsRoute: '/admin/groups',
+  staffQueueRoute: '/staff/group-tasks',
+  proposalStatuses: ['PENDING', 'CREATED', 'REJECTED'],
+  taskStatuses: ['OPEN', 'IN_PROGRESS', 'DONE'],
+  maxActionTextLength: 500,
+  retentionDays: 365,
+  writePathPolicy: 'RPC_ONLY',
+  auditActions: {
+    groupUpserted: 'OPERATIONAL_TASK_GROUP_UPSERTED',
+    groupArchived: 'OPERATIONAL_TASK_GROUP_ARCHIVED',
+    memberAdded: 'OPERATIONAL_TASK_GROUP_MEMBER_ADDED',
+    memberRemoved: 'OPERATIONAL_TASK_GROUP_MEMBER_REMOVED',
+    proposalsDecided: 'OPERATIONAL_REPORT_PROPOSALS_DECIDED',
+    taskClaimed: 'OPERATIONAL_GROUP_TASK_CLAIMED',
+    taskCompleted: 'OPERATIONAL_GROUP_TASK_COMPLETED',
+  },
+};
+

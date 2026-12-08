@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { FeatureDisabledState } from '@/components/patterns/FeatureDisabledState'
 import { ListEmpty, ListError } from '@/components/patterns/ListState'
 import { PageHeader } from '@/components/patterns/PageHeader'
+import { CategoryDefaultGroupsCard } from '@/components/reports/CategoryDefaultGroupsCard'
 import { OrganizationReportConfigsPanel } from '@/components/reports/OrganizationReportConfigsPanel'
 import { withAuth } from '@/lib/api-auth'
 import { getAppOrganizationId, getAppRole } from '@/lib/auth/app-role'
@@ -153,11 +154,34 @@ export default async function AdminReportsPage({ searchParams }: {
     panel = !context?.flags[OPERATIONAL_REPORT_ENGINE.moduleKey] ? <FeatureDisabledState />
       : role === 'super_admin' || user.app_metadata?.impersonator_id
         ? <ListEmpty title="Tryb podglądu" description="Konfiguracja kategorii jest dostępna po zakończeniu podglądu." />
-        : <>
-          <VoiceRetentionCard organizationId={context.organizationId} user={user} />
-          <OrganizationReportConfigsPanel organizationId={context.organizationId}
-            editMode={context.flags[OPERATIONAL_REPORT_ENGINE.delegationFlagKey] ? 'delegated' : 'read-only'} />
-        </>
+        : await (async () => {
+          const supabase = await createClient()
+          const [configsRes, groupsRes] = await Promise.all([
+            supabase
+              .from('organization_report_configs')
+              .select('category_code, category_label, default_group_id')
+              .eq('organization_id', context.organizationId)
+              .is('archived_at', null)
+              .order('category_label'),
+            supabase
+              .from('operational_task_groups')
+              .select('id, name')
+              .eq('organization_id', context.organizationId)
+              .is('archived_at', null)
+              .order('name'),
+          ])
+          return (
+            <>
+              <VoiceRetentionCard organizationId={context.organizationId} user={user} />
+              <CategoryDefaultGroupsCard
+                categories={configsRes.data ?? []}
+                groups={groupsRes.data ?? []}
+              />
+              <OrganizationReportConfigsPanel organizationId={context.organizationId}
+                editMode={context.flags[OPERATIONAL_REPORT_ENGINE.delegationFlagKey] ? 'delegated' : 'read-only'} />
+            </>
+          )
+        })()
   }
   const feedback = nonce === voiceRetention && actorId === user.id && targetId === organizationId
     && (result !== 'saved' || targetId === panelOrganizationId) ? result : undefined

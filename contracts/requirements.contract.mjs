@@ -213,6 +213,17 @@ export const REQUIREMENTS = [
     ],
     risk: 'HIGH',
   }),
+  R('OPERATIONAL-REPORT-TASK-GROUPS', {
+    source: 'SC-ADM-28',
+    domain: 'reports',
+    statement: 'Działania z raportu operacyjnego są propozycjami, które Kierownik placówki może edytować, przypisać do aktywnej grupy zadaniowej własnej placówki lub odrzucić; zatwierdzone zadania trafiają atomowo do kolejki grupy z linkiem do raportu źródłowego i ochroną przed duplikacją.',
+    acceptance: [
+      'Kierownik placówki zarządza grupami zadaniowymi i członkostwem personelu własnej placówki na trasie /admin/groups (archiwizacja grupy blokuje nowe przydziały i zachowuje dotychczasowe zadania); konfiguracja kategorii może wskazywać opcjonalną domyślną grupę własnej placówki',
+      'Propozycje działań raportu mają niezmienny identyfikator i wersję źródła; ponowienie lub równoczesny zapis na tym samym identyfikatorze propozycji nie tworzy duplikatu zadania (unikalność w bazie i atomowe RPC), a blokada przy wymaganej regeneracji chroni nieaktualną wersję',
+      'Członek grupy widzi zadania przypisane do swoich grup na trasie /staff/group-tasks, może przejąć zadanie do realizacji i oznaczyć je jako wykonane; link źródłowy prowadzi do /admin/reports/operational/[id] lub /staff/reports/operational/[id] zgodnie z uprawnieniami odbiorcy',
+    ],
+    risk: 'HIGH',
+  }),
 
   // ── Integracja (ADR-002) ──────────────────────────────────────────────────
   R('INT-CORE-DECOUPLED', { source: 'ADR-002', domain: 'integration', statement: 'Identyfikatory zewnętrzne nie występują na tabelach rdzenia.', acceptance: ['residents nie ma kolumny polar_user_id ani żadnej innej kolumny dostawcy', 'Powiązanie żyje w external_wearable_links z kolumną provider', 'Dodanie drugiego dostawcy nie wymaga migracji tabel rdzenia'], risk: 'HIGH' }),

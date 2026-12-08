@@ -777,6 +777,19 @@ export const REQUIREMENTS = [
     ]
   },
   {
+    "id": "OPERATIONAL-REPORT-TASK-GROUPS",
+    "status": "TODO",
+    "risk": "HIGH",
+    "source": "SC-ADM-28",
+    "domain": "reports",
+    "statement": "Działania z raportu operacyjnego są propozycjami, które Kierownik placówki może edytować, przypisać do aktywnej grupy zadaniowej własnej placówki lub odrzucić; zatwierdzone zadania trafiają atomowo do kolejki grupy z linkiem do raportu źródłowego i ochroną przed duplikacją.",
+    "acceptance": [
+      "Kierownik placówki zarządza grupami zadaniowymi i członkostwem personelu własnej placówki na trasie /admin/groups (archiwizacja grupy blokuje nowe przydziały i zachowuje dotychczasowe zadania); konfiguracja kategorii może wskazywać opcjonalną domyślną grupę własnej placówki",
+      "Propozycje działań raportu mają niezmienny identyfikator i wersję źródła; ponowienie lub równoczesny zapis na tym samym identyfikatorze propozycji nie tworzy duplikatu zadania (unikalność w bazie i atomowe RPC), a blokada przy wymaganej regeneracji chroni nieaktualną wersję",
+      "Członek grupy widzi zadania przypisane do swoich grup na trasie /staff/group-tasks, może przejąć zadanie do realizacji i oznaczyć je jako wykonane; link źródłowy prowadzi do /admin/reports/operational/[id] lub /staff/reports/operational/[id] zgodnie z uprawnieniami odbiorcy"
+    ]
+  },
+  {
     "id": "INT-CORE-DECOUPLED",
     "status": "TODO",
     "risk": "HIGH",
