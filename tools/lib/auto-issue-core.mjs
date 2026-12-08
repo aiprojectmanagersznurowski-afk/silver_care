@@ -3,6 +3,8 @@
  * No filesystem or process I/O — safe to test directly in Vitest.
  */
 
+// SEC-DEV-TARGET-GUARD (#375): środowisko agenta tylko z lokalnego Supabase.
+export { AGENT_ENV_BOOTSTRAP, AGENT_ENV_RULE } from './agent-env.mjs';
 export const AUTO_BRANCH_RE = /^auto\/issue-\d+-[a-z0-9-]+$/;
 export const PROTECTED_BRANCHES = new Set(['main', 'master', 'staging']);
 export const RECEIPT_MAX_AGE_MS = 2 * 60 * 60 * 1000;
