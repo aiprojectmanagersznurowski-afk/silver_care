@@ -17,6 +17,8 @@ export default defineConfig({
     testTimeout: 30000,
     fileParallelism: process.env.TEST_DB === 'true' ? false : true,
     maxWorkers: process.env.TEST_DB === 'true' ? 1 : undefined,
+    // SEC-DEV-TARGET-GUARD (#375): testy bazodanowe tylko na lokalnym Supabase (SYNTHETIC_TARGETS).
+    globalSetup: process.env.TEST_DB === 'true' ? ['tools/lib/db-test-target-guard.mjs'] : [],
     include: process.env.TEST_DB === 'true'
       ? ['tests/**/*.test.ts']
       : ['tests/logic/**/*.test.ts'],
