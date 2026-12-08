@@ -62,13 +62,37 @@ export class ShiftsPage {
   }
 
   entry(date: string, shiftCode: string, who: string): Locator {
-    return this.cell(date, shiftCode).locator('[data-testid="roster-entry"]').filter({ hasText: who });
+    return this.cell(date, shiftCode).locator('[data-testid="roster-entry"]').filter({ has: this.page.getByText(who, { exact: true }) });
   }
 
-  async addToRoster(date: string, shiftCode: string, userId: string) {
-    const cell = this.cell(date, shiftCode);
-    await cell.getByLabel('Dodaj osobę do grafiku').selectOption(userId);
-    await cell.getByRole('button', { name: 'Dodaj do grafiku' }).click();
+  get rosterTable() {
+    return this.page.getByRole('table', { name: 'Grafik zmian' });
+  }
+
+  get rosterDay() {
+    return this.page.getByRole('combobox', { name: 'Dzień grafiku' });
+  }
+
+  get rosterPerson() {
+    return this.page.getByRole('combobox', { name: 'Osoba' });
+  }
+
+  summary(date: string, shiftCode: string) {
+    return this.page.getByTestId(`roster-summary-${date}-${shiftCode}`);
+  }
+
+  async openRosterCell(date: string, shiftCode: string) {
+    await this.summary(date, shiftCode).click();
+    const editor = this.cell(date, shiftCode);
+    await expect(editor).toBeVisible();
+    return editor;
+  }
+
+  async closeRosterCell() {
+    const close = this.page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true });
+    await expect(close).toBeVisible();
+    await close.click();
+    await expect(this.page.getByRole('dialog')).toBeHidden();
   }
 
   async expectLoaded() {

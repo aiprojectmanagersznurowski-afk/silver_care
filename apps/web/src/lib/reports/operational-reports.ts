@@ -136,7 +136,7 @@ export async function fetchOperationalReportsList(params: {
   return {
     reports: reportsResult.data ?? [],
     total: reportsResult.count ?? 0,
-    error: reportsResult.error,
+    error: reportsResult.error ?? categoriesResult.error,
     categories: categoriesResult.data ?? [],
     page: safePage,
   }

@@ -1,6 +1,7 @@
 import postgres from 'postgres';
 import * as dotenv from 'dotenv';
 import { createHmac } from 'crypto';
+import { assertSyntheticTarget } from '../tools/lib/synthetic-target.mjs';
 
 dotenv.config({ path: '.env.local' });
 
@@ -10,6 +11,14 @@ if (!dbUrl) {
 }
 
 const salt = process.env.PESEL_HASH_SALT || 'silver-care-default-salt';
+// SEC-DEV-TARGET-GUARD (#375): wyłącznie lokalny Supabase, sprawdzane przed połączeniem.
+try {
+  assertSyntheticTarget({ dbUrl: dbUrl, need: ['db'] });
+} catch (err) {
+  console.error(err.message);
+  process.exit(1);
+}
+
 const sql = postgres(dbUrl, { prepare: false });
 
 function hashPesel(peselStr) {

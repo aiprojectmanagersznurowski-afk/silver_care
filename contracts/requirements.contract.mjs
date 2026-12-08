@@ -248,10 +248,24 @@ export const REQUIREMENTS = [
 
   // ── Bezpieczeństwo i rozliczalność ────────────────────────────────────────
   R('SEC-NO-PII-LOGS', { source: 'NFR-SEC-01, ADR-008', domain: 'security', statement: 'Dane osobowe i zdrowotne nie trafiają do logów ani do monitoringu.', acceptance: ['Kod nie loguje obiektów zawierających dane pensjonariusza', 'Obsługa błędów operuje na identyfikatorach UUID i kodach technicznych', 'Bramka blokuje logowanie zmiennych o nazwach wskazujących na dane osobowe'], risk: 'HIGH' }),
+  R('SEC-DEV-TARGET-GUARD', { source: 'NFR-SEC-08, SEC-AI-001 (#375)', domain: 'security', statement: 'Skrypty deweloperskie, testy bazodanowe i E2E oraz automaty agentów łączą się wyłącznie z celami z SYNTHETIC_TARGETS; sprawdzenie następuje przed pierwszym połączeniem.', acceptance: ['Lista dozwolonych celów pochodzi wyłącznie z SYNTHETIC_TARGETS w kontrakcie integracji', 'Brak adresu API albo bazy, host spoza listy, port spoza listy i niespójne hosty API i bazy kończą się odmową przed otwarciem połączenia', 'Tryb podglądu narzędzia czyszczenia bazy nie wypisuje adresów e-mail ani danych kont, tylko identyfikatory i liczby', 'Automat agenta nie kopiuje pliku .env.local do swojego katalogu roboczego'], risk: 'HIGH' }),
   R('SEC-AUDIT-APPEND-ONLY', { source: 'ADR-008', domain: 'security', statement: 'Rejestr audytowy (tabela audit_logs, budowana przez aplikację) jest niezmienialny. NIE zależy od PITR/pgAudit z INFRA-PITR — to dwa różne mechanizmy, pierwszy działa na planie darmowym Supabase, drugi wymaga planu Pro (patrz ADR-013).', acceptance: ['RLS odrzuca update i delete dla wszystkich ról łącznie z super_admin', 'Każda operacja z AUDIT_REQUIREMENTS.mustLog tworzy wpis w tej samej transakcji', 'Wycofanie transakcji operacji wycofuje też wpis audytowy'], risk: 'HIGH' }),
   R('SEC-403-LOGGING', { source: 'NFR-SEC-04', domain: 'security', statement: 'Odmowy dostępu są rejestrowane i alarmują przy serii prób.', acceptance: ['Każda odmowa RLS zapisuje wpis z kontekstem technicznym', 'Dziesięć nieudanych prób z jednego adresu w ciągu minuty generuje alert', 'Wpis nie zawiera danych osobowych'], risk: 'HIGH' }),
   R('SEC-PESEL-HASH', { source: 'SC-ADM-02/AC1', domain: 'security', statement: 'PESEL przechowywany wyłącznie jako hash z solą.', acceptance: ['Brak kolumny z wartością jawną', 'Sól nie jest zapisana w tym samym rekordzie', 'Wyszukiwanie duplikatu działa na hashu'], risk: 'HIGH' }),
   R('SEC-RETENTION', { source: 'SC-ADM-05/AC4', domain: 'security', statement: 'System ma zautomatyzowaną politykę retencji danych archiwalnych.', acceptance: ['Po upływie okresu retencji następuje nieodwracalne usunięcie', 'W rejestrze audytowym zostaje wpis bez danych osobowych', 'Usunięcie retencyjne jest jedyną dozwoloną operacją kasującą na audit_logs i wykonuje je zadanie bazodanowe'] }),
+  R('SEC-AI-CI-SECRETS', {
+    source: 'NFR-SEC-07, audyt SEC-AI-001 (#378)',
+    domain: 'security',
+    statement: 'CI wykrywa sekrety w zmianach kodu, a bramka weryfikacji działa wyłącznie na stałych wartościach testowych, bez dostępu do sekretów repozytorium.',
+    acceptance: [
+      'Każdy pull request i push przechodzi skan sekretów (gitleaks) obejmujący wszystkie nowe commity; wykrycie sekretu kończy CI błędem',
+      'Pull request z wstawionym fałszywym kluczem nie przechodzi CI',
+      'Wyjątki skanera są jawne w .gitleaks.toml i obejmują wyłącznie zastępcze wartości testowe, nie całe katalogi kodu aplikacji',
+      'Job verify w .github/workflows/ci.yml nie odwołuje się do secrets.* — dostaje wyłącznie stałe wartości testowe',
+      'Raport ze skanu sekretów nie wypisuje wartości znalezionych sekretów (tryb redact)',
+    ],
+    risk: 'HIGH',
+  }),
 
   // ── Infrastruktura ────────────────────────────────────────────────────────
   R('INFRA-PITR', { source: 'TASK-INFRA-01/AC1', domain: 'infra', statement: 'Baza produkcyjna ma odtwarzanie do punktu w czasie i rozszerzenie pgAudit.', acceptance: ['PITR aktywne na instancji produkcyjnej', 'Rozszerzenie pgAudit włączone, każdy odczyt danych wrażliwych generuje ślad', 'Procedura odtworzenia przetestowana przynajmniej raz przed pilotażem'], status: 'DEFERRED', deferredReason: 'ADR-013: wymaga planu Supabase Pro. audit_logs budowane przez aplikację (SEC-AUDIT-APPEND-ONLY) pokrywa rozliczalność operacji wrażliwych na planie darmowym — PITR/pgAudit to dodatkowa warstwa na poziomie infrastruktury, nie jedyny mechanizm.', deferredUntil: 'Decyzja o skalowaniu poza pilotaż (Michał) albo pierwszy incydent wymagający odtworzenia stanu bazy co do sekundy.', risk: 'MEDIUM' }),

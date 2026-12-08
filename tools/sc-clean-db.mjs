@@ -25,6 +25,8 @@ import dotenv from 'dotenv';
 dotenv.config({ path: '.env.local' });
 import { createRequire } from 'module';
 import postgres from 'postgres';
+import { assertSyntheticTarget } from './lib/synthetic-target.mjs';
+import { describeAccount } from './lib/clean-db-report.mjs';
 
 const require = createRequire(import.meta.url);
 const { createClient } = require('../apps/web/node_modules/@supabase/supabase-js');
@@ -49,6 +51,14 @@ if (!supabaseUrl || !supabaseServiceKey) {
 
 if (!dbUrl) {
   console.error('❌ BŁĄD: Brak DATABASE_URL w .env.local');
+  process.exit(1);
+}
+
+// SEC-DEV-TARGET-GUARD (#375): czyszczenie wyłącznie lokalnego Supabase, sprawdzane przed połączeniem.
+try {
+  assertSyntheticTarget({ apiUrl: supabaseUrl, dbUrl });
+} catch (err) {
+  console.error(`❌ ${err.message}`);
   process.exit(1);
 }
 
@@ -128,7 +138,7 @@ async function main() {
 
   console.log('\n👑 CHRONIENI SUPER ADMINISTRATORZY (pozostają w bazie):');
   for (const p of preservedUsers) {
-    console.log(`  ✓ [${p.id}] ${p.email} (rola: ${p.app_metadata?.role || p.user_metadata?.role || 'brak'})`);
+    console.log(`  ✓ ${describeAccount(p)}`);
   }
 
   // Weryfikacja integralności: czy oba konta zostały odnalezione?
@@ -138,7 +148,7 @@ async function main() {
 
   if (missingPreserved.length > 0) {
     console.error(`\n❌ KRYTYCZNY BŁĄD INTEGRALNOŚCI:`);
-    console.error(`Nie znaleziono w bazie następujących kont z białej listy: ${missingPreserved.join(', ')}`);
+    console.error(`Nie znaleziono w bazie ${missingPreserved.length} z ${PRESERVED_SUPER_ADMIN_EMAILS.length} kont z białej listy.`);
     console.error(`Przerywam działanie w celu ochrony bazy danych.`);
     await sql.end();
     process.exit(1);
@@ -146,9 +156,7 @@ async function main() {
 
   console.log(`\n📋 UŻYTKOWNICY DO USUNIĘCIA Z AUTH (${usersToDelete.length} kont):`);
   for (const u of usersToDelete) {
-    const role = u.app_metadata?.role || u.user_metadata?.role || 'brak roli';
-    const org = u.app_metadata?.organization_id || u.user_metadata?.organization_id || 'brak org';
-    console.log(`  ✗ [${u.id}] ${u.email.padEnd(35)} (rola: ${role.padEnd(12)}, org: ${org})`);
+    console.log(`  ✗ ${describeAccount(u)}`);
   }
 
   // Krok C: Raport z tabel domenowych (schemat public)
@@ -178,7 +186,7 @@ async function main() {
     console.log('\n' + '='.repeat(70));
     console.log('ℹ️  PODSUMOWANIE TRYBU DRY-RUN:');
     console.log(`  - Konta do usunięcia z Auth:  ${usersToDelete.length}`);
-    console.log(`  - Konta do zachowania w Auth: 2 (${PRESERVED_SUPER_ADMIN_EMAILS.join(', ')})`);
+    console.log(`  - Konta do zachowania w Auth: ${preservedUsers.length}`);
     console.log(`  - Tabele domenowe:            ${DOMAIN_TABLES.length} tabel do wyczyszczenia`);
     console.log(`  - Organizacje:                ${wipeAllOrgs ? 'wszystkie do usunięcia' : 'zachowana tylko Główna Placówka'}`);
     console.log('\n⚠️  ŻADNE DANE NIE ZOSTAŁY ZMIENIONE.');
@@ -207,14 +215,14 @@ async function main() {
       try {
         const { error: delError } = await supabase.auth.admin.deleteUser(u.id);
         if (delError) {
-          console.error(`  ❌ Błąd usuwania ${u.email} (${u.id}):`, delError.message);
+          console.error(`  ❌ Błąd usuwania ${describeAccount(u)}: ${delError.code || delError.status || 'unknown'}`);
           failedCount++;
         } else {
-          console.log(`  ✓ Usunięto konto Auth: ${u.email} (${u.id})`);
+          console.log(`  ✓ Usunięto konto Auth: ${describeAccount(u)}`);
           deletedCount++;
         }
       } catch (err) {
-        console.error(`  ❌ Wyjątek przy usuwaniu ${u.email}:`, err.message);
+        console.error(`  ❌ Wyjątek przy usuwaniu ${describeAccount(u)}: ${err.name || 'Error'}`);
         failedCount++;
       }
     }
@@ -257,7 +265,7 @@ async function main() {
             role: 'super_admin'
           }
         });
-        console.log(`  ✓ Zaktualizowano ${p.email}: rola=super_admin, organization_id=null`);
+        console.log(`  ✓ Zaktualizowano ${describeAccount(p)}: rola=super_admin, organization_id=null`);
       }
     } else if (keepPrimaryOrg) {
       console.log(`\n3️⃣ Usuwanie organizacji testowych poza Główną Placówką (${PRIMARY_ORG_ID})...`);
@@ -277,7 +285,7 @@ async function main() {
   console.log('🎉 CZYSZCZENIE ZAKOŃCZONE SUKCESEM!');
   console.log('Pozostałe konta w systemie:');
   for (const p of preservedUsers) {
-    console.log(`  👑 ${p.email} [${p.id}]`);
+    console.log(`  👑 ${describeAccount(p)}`);
   }
   console.log('='.repeat(70));
 

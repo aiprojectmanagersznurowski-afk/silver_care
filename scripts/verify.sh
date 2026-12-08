@@ -52,19 +52,16 @@ scan_rule(){
   node --input-type=module -e '
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { kkConfig } from "./tools/guard-core.mjs";
+import { kkConfig, formatRuleScan } from "./tools/guard-core.mjs";
 const id = process.argv[1];
 const rule = kkConfig.forbiddenPatterns.find((p) => p.id === id);
 if (!rule) { console.log(`brak reguły ${id} w tools/sc.config.mjs`); process.exit(0); }
-const re = new RegExp(rule.re, "g"), applies = new RegExp(rule.appliesTo);
+const applies = new RegExp(rule.appliesTo);
 for (const f of execSync("git ls-files apps/web/src", { encoding: "utf8" }).split("\n").filter(Boolean)) {
   if (!applies.test(f) || (rule.allowIn || []).some((a) => f.includes(a))) continue;
-  // cały plik, nie linia po linii — wzorce wielolinijkowe (useViewPreference) i scope "file" (TableCard)
-  const text = readFileSync(f, "utf8");
-  for (const m of text.matchAll(re)) {
-    const line = text.slice(0, m.index).split("\n").length;
-    console.log(`${f}:${line}: ${text.split("\n")[line - 1].trim().slice(0, 120)}`);
-  }
+  // cały plik, nie linia po linii — wzorce wielolinijkowe (useViewPreference), scope "file" (TableCard)
+  // i callArgs (adr008-pii-logging). Wynik bez treści linii: do logu CI trafia ścieżka, linia i reguła (#387).
+  for (const hit of formatRuleScan(rule, f, readFileSync(f, "utf8"))) console.log(hit);
 }' "$1" 2>&1
 }
 
@@ -111,6 +108,18 @@ if [ -n "$AUTH_VIOLATIONS" ]; then
 else
   ok "jedna weryfikacja tożsamości na stronę paneli (getCurrentUser, perf-single-auth)"
 fi
+
+# ADR-008 / SEC-NO-PII-LOGS (#385): reguły logów działają też w CI, nie tylko w pre-commicie i hookach agentów
+# (git commit --no-verify je omija). Zastane pliki są w allowIn reguły i ta lista może tylko maleć.
+for LOG_RULE in adr008-pii-logging adr008-error-object-logging; do
+  LOG_VIOLATIONS=$(scan_rule "$LOG_RULE")
+  if [ -n "$LOG_VIOLATIONS" ]; then
+    printf "%s\n" "$LOG_VIOLATIONS"
+    bad "dane osobowe albo cały obiekt błędu w logu [$LOG_RULE] w apps/web/src/ (ADR-008)"
+  else
+    ok "logi bez danych osobowych i obiektów błędów [$LOG_RULE]"
+  fi
+done
 
 step "7/10 Limit rozmiaru plików aplikacyjnych (max 250 LOC)"
 LOC_VIOLATIONS=$(find apps/web/src -type f \( -name "*.ts" -o -name "*.tsx" \) \

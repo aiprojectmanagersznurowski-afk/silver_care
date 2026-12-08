@@ -93,7 +93,7 @@ Krój: `-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-
 
 Bazowy rozmiar 14px · minimalny kontrast 4.5:1 · cel dotykowy 38px
 
-## Wymagania (78)
+## Wymagania (80)
 
 | ID | Domena | Ryzyko | Treść |
 |---|---|---|---|
@@ -167,10 +167,12 @@ Bazowy rozmiar 14px · minimalny kontrast 4.5:1 · cel dotykowy 38px
 | NTF-REPORT-READY | notifications | MEDIUM | Bliscy otrzymują powiadomienie o dostępności raportu. |
 | NTF-NO-PII | notifications | HIGH | Treść powiadomienia nie zawiera danych osobowych ani zdrowotnych. |
 | SEC-NO-PII-LOGS | security | HIGH | Dane osobowe i zdrowotne nie trafiają do logów ani do monitoringu. |
+| SEC-DEV-TARGET-GUARD | security | HIGH | Skrypty deweloperskie, testy bazodanowe i E2E oraz automaty agentów łączą się wyłącznie z celami z SYNTHETIC_TARGETS; sprawdzenie następuje przed pierwszym połączeniem. |
 | SEC-AUDIT-APPEND-ONLY | security | HIGH | Rejestr audytowy (tabela audit_logs, budowana przez aplikację) jest niezmienialny. NIE zależy od PITR/pgAudit z INFRA-PITR — to dwa różne mechanizmy, pierwszy działa na planie darmowym Supabase, drugi wymaga planu Pro (patrz ADR-013). |
 | SEC-403-LOGGING | security | HIGH | Odmowy dostępu są rejestrowane i alarmują przy serii prób. |
 | SEC-PESEL-HASH | security | HIGH | PESEL przechowywany wyłącznie jako hash z solą. |
 | SEC-RETENTION | security | MEDIUM | System ma zautomatyzowaną politykę retencji danych archiwalnych. |
+| SEC-AI-CI-SECRETS | security | HIGH | CI wykrywa sekrety w zmianach kodu, a bramka weryfikacji działa wyłącznie na stałych wartościach testowych, bez dostępu do sekretów repozytorium. |
 | INFRA-PITR | infra | MEDIUM | Baza produkcyjna ma odtwarzanie do punktu w czasie i rozszerzenie pgAudit. |
 | INFRA-EU-REGION | infra | HIGH | Dane nie opuszczają Europejskiego Obszaru Gospodarczego, poza jawnie udokumentowanymi wyjątkami. |
 | INFRA-GROQ-TRANSCRIPTION | infra | HIGH | Transkrypcja surowego audio odbywa się przez Groq (USA, transfer na bazie SCC) wyłącznie na etapie TRANSCRIBE, przed redakcją danych medycznych. |
