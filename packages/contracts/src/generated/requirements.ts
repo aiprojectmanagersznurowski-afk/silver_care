@@ -988,6 +988,20 @@ export const REQUIREMENTS = [
     ]
   },
   {
+    "id": "SEC-DEV-TARGET-GUARD",
+    "status": "TODO",
+    "risk": "HIGH",
+    "source": "NFR-SEC-08, SEC-AI-001 (#375)",
+    "domain": "security",
+    "statement": "Skrypty deweloperskie, testy bazodanowe i E2E oraz automaty agentów łączą się wyłącznie z celami z SYNTHETIC_TARGETS; sprawdzenie następuje przed pierwszym połączeniem.",
+    "acceptance": [
+      "Lista dozwolonych celów pochodzi wyłącznie z SYNTHETIC_TARGETS w kontrakcie integracji",
+      "Brak adresu API albo bazy, host spoza listy, port spoza listy i niespójne hosty API i bazy kończą się odmową przed otwarciem połączenia",
+      "Tryb podglądu narzędzia czyszczenia bazy nie wypisuje adresów e-mail ani danych kont, tylko identyfikatory i liczby",
+      "Automat agenta nie kopiuje pliku .env.local do swojego katalogu roboczego"
+    ]
+  },
+  {
     "id": "SEC-AUDIT-APPEND-ONLY",
     "status": "TODO",
     "risk": "HIGH",

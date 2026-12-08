@@ -316,6 +316,21 @@ export const DEVICE_SECURITY = {
   status: 'PLANNED',
 };
 
+/**
+ * Cele syntetyczne dla narzędzi deweloperskich, testów i automatów agentów (SEC-DEV-TARGET-GUARD, #375, NFR-SEC-08).
+ * Skrypty (setup-e2e-users, sc-clean-db), testy DB i E2E oraz auto-issue łączą się tylko z tymi celami
+ * i sprawdzają to przed pierwszym połączeniem. Decyzja Michała 2026-12-04: wyłącznie lokalny Supabase
+ * (supabase/config.toml), żaden projekt zdalny — także staging — nie jest celem syntetycznym.
+ */
+export const SYNTHETIC_TARGETS = {
+  hosts: ['127.0.0.1', 'localhost'],
+  apiPorts: [54321],
+  dbPorts: [54322],
+  remoteProjects: [],
+  onViolation: 'REFUSE_BEFORE_CONNECT',
+  status: 'PLANNED',
+};
+
 export const OAUTH_CONFIG = {
   provider: 'POLAR',
   tokenEndpoint: 'https://polarremote.com/v2/oauth2/token',

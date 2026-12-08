@@ -166,6 +166,7 @@ Bazowy rozmiar 14px · minimalny kontrast 4.5:1 · cel dotykowy 38px
 | NTF-REPORT-READY | notifications | MEDIUM | Bliscy otrzymują powiadomienie o dostępności raportu. |
 | NTF-NO-PII | notifications | HIGH | Treść powiadomienia nie zawiera danych osobowych ani zdrowotnych. |
 | SEC-NO-PII-LOGS | security | HIGH | Dane osobowe i zdrowotne nie trafiają do logów ani do monitoringu. |
+| SEC-DEV-TARGET-GUARD | security | HIGH | Skrypty deweloperskie, testy bazodanowe i E2E oraz automaty agentów łączą się wyłącznie z celami z SYNTHETIC_TARGETS; sprawdzenie następuje przed pierwszym połączeniem. |
 | SEC-AUDIT-APPEND-ONLY | security | HIGH | Rejestr audytowy (tabela audit_logs, budowana przez aplikację) jest niezmienialny. NIE zależy od PITR/pgAudit z INFRA-PITR — to dwa różne mechanizmy, pierwszy działa na planie darmowym Supabase, drugi wymaga planu Pro (patrz ADR-013). |
 | SEC-403-LOGGING | security | HIGH | Odmowy dostępu są rejestrowane i alarmują przy serii prób. |
 | SEC-PESEL-HASH | security | HIGH | PESEL przechowywany wyłącznie jako hash z solą. |
