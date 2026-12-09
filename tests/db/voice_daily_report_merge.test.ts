@@ -93,8 +93,8 @@ describe('Mergowanie raportów dobowych z notatki ogólnej i notatki podopieczne
       const firstReportId = generalFirst ? await review(segment1) : null
 
       await assumeNurse(appAuthor)
-      const [medicalDraft] = await tx`INSERT INTO public.voice_draft_notes (resident_id, nurse_id, audio_url, transcript)
-        VALUES (${resident}, ${appAuthor}, 'local-pending-storage', 'Odnotowano odmowę przyjęcia leków.') RETURNING id`
+      const [medicalDraft] = await tx`INSERT INTO public.voice_draft_notes (resident_id, nurse_id, audio_url, transcript, created_at)
+        VALUES (${resident}, ${appAuthor}, 'local-pending-storage', 'Odnotowano odmowę przyjęcia leków.', ${generatedAt}) RETURNING id`
       const [medical] = await tx`SELECT public.process_voice_draft_atomic(
         ${medicalDraft.id}, ${resident}, ${appAuthor},
         '{"medication_event":"refused"}'::jsonb,
@@ -105,8 +105,8 @@ describe('Mergowanie raportów dobowych z notatki ogólnej i notatki podopieczne
       if (!generalFirst) {
         expect(await tx`SELECT id FROM public.daily_reports WHERE resident_id = ${resident}`).toEqual([])
       }
-      const [draft] = await tx`INSERT INTO public.voice_draft_notes (resident_id, nurse_id, audio_url, transcript)
-        VALUES (${resident}, ${appAuthor}, 'local-pending-storage', 'Po południu spacerowała po ogrodzie.')
+      const [draft] = await tx`INSERT INTO public.voice_draft_notes (resident_id, nurse_id, audio_url, transcript, created_at)
+        VALUES (${resident}, ${appAuthor}, 'local-pending-storage', 'Po południu spacerowała po ogrodzie.', ${generatedAt})
         RETURNING id`
 
       const [appRes] = await tx`SELECT public.process_voice_draft_atomic(
@@ -157,8 +157,8 @@ describe('Mergowanie raportów dobowych z notatki ogólnej i notatki podopieczne
       await tx`SET LOCAL ROLE authenticated`
       const lateAuthor = generalFirst ? appAuthor : author
       await assumeNurse(lateAuthor)
-      const [lateDraft] = await tx`INSERT INTO public.voice_draft_notes (resident_id, nurse_id, audio_url, transcript)
-        VALUES (${resident}, ${lateAuthor}, 'local-pending-storage', 'Jedna późna notatka.') RETURNING id`
+      const [lateDraft] = await tx`INSERT INTO public.voice_draft_notes (resident_id, nurse_id, audio_url, transcript, created_at)
+        VALUES (${resident}, ${lateAuthor}, 'local-pending-storage', 'Jedna późna notatka.', ${generatedAt}) RETURNING id`
       const [late] = await tx`SELECT public.process_voice_draft_atomic(
         ${lateDraft.id}, ${resident}, ${lateAuthor}, '{"medication_event":"missed"}'::jsonb,
         '{"text":"Późna notatka"}'::jsonb, 'test', 'test', ${generatedAt}
@@ -565,5 +565,165 @@ describe('Mergowanie raportów dobowych z notatki ogólnej i notatki podopieczne
         await cleanup`DELETE FROM public.voice_storage_deletions WHERE split_part(path, '/', 1) = ${org}`
       })
     }
+  })
+
+  it('uzasadnia SECURITY DEFINER i nie wyznacza doby z parametru klienta @REQ: REPORT-APPROVAL', async () => {
+    await sql.begin(async (tx) => {
+      const [meta] = await tx`
+        SELECT pg_catalog.obj_description(
+          'public.process_voice_draft_atomic(uuid,uuid,uuid,jsonb,jsonb,text,text,timestamptz,uuid)'::regprocedure,
+          'pg_proc'
+        ) AS comment,
+        prosecdef
+        FROM pg_proc
+        WHERE oid = 'public.process_voice_draft_atomic(uuid,uuid,uuid,jsonb,jsonb,text,text,timestamptz,uuid)'::regprocedure`
+      expect(meta.prosecdef).toBe(true)
+      expect(String(meta.comment)).toContain('SECURITY DEFINER')
+      expect(String(meta.comment)).toContain('REPORT-APPROVAL')
+
+      const org = randomUUID()
+      const otherOrg = randomUUID()
+      const nurse = randomUUID()
+      const resident = randomUUID()
+      const otherResident = randomUUID()
+      const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
+
+      await tx`INSERT INTO public.organizations (id, name) VALUES (${org}, 'Org A'), (${otherOrg}, 'Org B')`
+      await tx`INSERT INTO auth.users (id, aud, role, raw_app_meta_data)
+        VALUES (${nurse}, 'authenticated', 'authenticated', jsonb_build_object('role', 'nurse', 'organization_id', ${org}::uuid))`
+      await tx`INSERT INTO public.residents (id, organization_id, first_name, last_name)
+        VALUES (${resident}, ${org}, 'Jan', 'Kowalski'), (${otherResident}, ${otherOrg}, 'Ewa', 'Nowak')`
+
+      const [oldDraftReport] = await tx`
+        INSERT INTO public.daily_reports (resident_id, author_id, content, status, ai_generated, created_at, updated_at)
+        VALUES (${resident}, ${nurse}, '{"text":"Szkic sprzed tygodnia."}'::jsonb, 'DRAFT', true, ${weekAgo}, ${weekAgo})
+        RETURNING id`
+
+      await tx`SET LOCAL ROLE authenticated`
+      await tx`SELECT set_config('request.jwt.claims', ${JSON.stringify({
+        sub: nurse, role: 'authenticated', aal: 'aal2', session_id: randomUUID(),
+        app_metadata: { role: 'nurse', organization_id: org },
+      })}, true)`
+
+      const [draft] = await tx`
+        INSERT INTO public.voice_draft_notes (resident_id, nurse_id, audio_url, transcript)
+        VALUES (${resident}, ${nurse}, 'local-pending-storage', 'Dzisiejsza notatka.')
+        RETURNING id`
+
+      // Próba przekazania daty sprzed tygodnia w p_ai_generated_at nie może dopisać do starego szkicu.
+      const [res] = await tx`SELECT public.process_voice_draft_atomic(
+        ${draft.id}, ${resident}, ${nurse},
+        ${tx.json({ draft_id: draft.id, medical: null, medication_event: 'none' })},
+        ${tx.json({ draft_id: draft.id, text: `Dzisiejsza notatka.\n\n${AI_DISCLOSURE}`, requires_staff_review: false })},
+        'test', 'v1', ${weekAgo}
+      ) AS result`
+
+      expect(res.result.report_id).toBeTruthy()
+      expect(res.result.report_id).not.toBe(oldDraftReport.id)
+
+      // Próba wywołania dla podopiecznego z innej placówki jest odrzucana (42501).
+      const [foreignDraft] = await tx`
+        SELECT gen_random_uuid() AS id`
+      await tx.savepoint(async (scope) => {
+        await expect(scope`SELECT public.process_voice_draft_atomic(
+          ${foreignDraft.id}, ${otherResident}, ${nurse}, '{}'::jsonb, '{}'::jsonb
+        )`).rejects.toMatchObject({ code: '42501' })
+        throw rollback
+      }).catch((err: unknown) => { if (err !== rollback) throw err })
+
+      throw rollback
+    }).catch((err: unknown) => { if (err !== rollback) throw err })
+  })
+
+  it('granica szkiców w shift_task_voice_source_current i sync_voice_task_suggestions używa retencji placówki @REQ: VOICE-RETENTION', async () => {
+    await sql.begin(async (tx) => {
+      const orgLong = randomUUID()
+      const orgShort = randomUUID()
+      const nurse = randomUUID()
+      const resLong = randomUUID()
+      const resShort = randomUUID()
+      const shiftLong = randomUUID()
+      const shiftShort = randomUUID()
+      const taskLong = randomUUID()
+      const taskShort = randomUUID()
+      const draftLong = randomUUID()
+      const draftShort = randomUUID()
+      const tokenLong = randomUUID()
+      const tokenShort = randomUUID()
+
+      const days35Ago = new Date(Date.now() - 35 * 24 * 60 * 60 * 1000).toISOString()
+      const days15Ago = new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString()
+      const todayWarsaw = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Warsaw' })
+
+      await tx`INSERT INTO public.organizations (id, name) VALUES (${orgLong}, 'Org Ret 45'), (${orgShort}, 'Org Ret 10')`
+      await tx`INSERT INTO public.voice_retention_settings (organization_id, retention_days) VALUES (${orgLong}, 45), (${orgShort}, 10)`
+      await tx`INSERT INTO auth.users (id, aud, role, raw_app_meta_data)
+        VALUES (${nurse}, 'authenticated', 'authenticated', jsonb_build_object('role', 'nurse', 'organization_id', ${orgLong}::uuid))`
+      await tx`INSERT INTO public.residents (id, organization_id, first_name, last_name)
+        VALUES (${resLong}, ${orgLong}, 'Anna', 'Długa'), (${resShort}, ${orgShort}, 'Jan', 'Krótki')`
+      await tx`INSERT INTO public.shift_definitions (id, organization_id, code, name, start_time, end_time)
+        VALUES (${shiftLong}, ${orgLong}, 'DAY', 'Całodobowa', '00:00', '23:59'), (${shiftShort}, ${orgShort}, 'DAY', 'Całodobowa', '00:00', '23:59')`
+      await tx`INSERT INTO public.shift_tasks (id, organization_id, shift_definition_id, shift_date, resident_id, title, status, created_by)
+        VALUES
+          (${taskLong}, ${orgLong}, ${shiftLong}, ${todayWarsaw}, ${resLong}, 'Podanie wody', 'TODO', ${nurse}),
+          (${taskShort}, ${orgShort}, ${shiftShort}, ${todayWarsaw}, ${resShort}, 'Spacer', 'TODO', ${nurse})`
+
+      await tx`INSERT INTO public.voice_draft_notes (id, resident_id, nurse_id, audio_url, transcript, status, created_at, updated_at)
+        VALUES
+          (${draftLong}, ${resLong}, ${nurse}, 'local', 'Wypiła wodę.', 'PROCESSED', ${days35Ago}, ${days35Ago}),
+          (${draftShort}, ${resShort}, ${nurse}, 'local', 'Był na spacerze.', 'PROCESSED', ${days15Ago}, ${days15Ago})`
+
+      const hashLong = await tx`SELECT sha256(convert_to('Wypiła wodę.', 'UTF8')) AS h`
+      const hashShort = await tx`SELECT sha256(convert_to('Był na spacerze.', 'UTF8')) AS h`
+      const audioSha = 'a'.repeat(64)
+      await tx`INSERT INTO private.app_voice_task_recordings (draft_id, recorded_at, received_at, audio_sha256, transcript_sha256)
+        VALUES
+          (${draftLong}, now(), ${days35Ago}, ${audioSha}, ${hashLong[0].h}),
+          (${draftShort}, now(), ${days15Ago}, ${audioSha}, ${hashShort[0].h})`
+      await tx`INSERT INTO public.voice_app_report_jobs (draft_id, token)
+        VALUES (${draftLong}, ${tokenLong}), (${draftShort}, ${tokenShort})
+        ON CONFLICT (draft_id) DO UPDATE SET token = EXCLUDED.token, completed_at = NULL`
+
+      await tx`SET LOCAL ROLE service_role`
+      await tx`SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true)`
+
+      // Retencja 45 dni: szkic sprzed 35 dni jest nadal aktualny i dostaje listę zadań.
+      const [longRes] = await tx`SELECT public.sync_voice_task_suggestions(NULL, ${draftLong}, ${tokenLong}, NULL) AS tasks`
+      expect(longRes.tasks).toHaveLength(1)
+      expect(longRes.tasks[0].id).toBe(taskLong)
+
+      // Retencja 10 dni: szkic sprzed 15 dni jest już przeterminowany.
+      const [shortRes] = await tx`SELECT public.sync_voice_task_suggestions(NULL, ${draftShort}, ${tokenShort}, NULL) AS tasks`
+      expect(shortRes.tasks).toEqual([])
+
+      await tx`RESET ROLE`
+
+      // Sprawdź także bezpośrednio funkcję private.shift_task_voice_source_current.
+      const [curLong] = await tx`SELECT private.shift_task_voice_source_current(
+        jsonb_populate_record(NULL::public.shift_task_voice_suggestions, ${tx.json({
+          organization_id: orgLong,
+          resident_id: resLong,
+          draft_id: draftLong,
+          author_id: nurse,
+          received_at: days35Ago,
+          draft_updated_at: days35Ago,
+        })})
+      ) AS ok`
+      expect(curLong.ok).toBe(true)
+
+      const [curShort] = await tx`SELECT private.shift_task_voice_source_current(
+        jsonb_populate_record(NULL::public.shift_task_voice_suggestions, ${tx.json({
+          organization_id: orgShort,
+          resident_id: resShort,
+          draft_id: draftShort,
+          author_id: nurse,
+          received_at: days15Ago,
+          draft_updated_at: days15Ago,
+        })})
+      ) AS ok`
+      expect(curShort.ok).toBe(false)
+
+      throw rollback
+    }).catch((err: unknown) => { if (err !== rollback) throw err })
   })
 })
