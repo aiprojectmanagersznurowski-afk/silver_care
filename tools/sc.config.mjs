@@ -77,6 +77,35 @@ export const config = {
 
     // ── ADR-008: brak danych osobowych w logach ────────────────────────────
     {
+      // #385: cały obiekt błędu albo jego message niesie treść z Supabase Auth, PostgREST i dostawców
+      // (adres e-mail, wartości z zapytania). Logujemy nazwę i kod błędu, np. errorCodeForLog(err) albo error.code.
+      // allowIn poza testami to dług z 2026-12-04: lista może tylko maleć (tests/logic/sec_error_object_logging_rule.test.ts).
+      id: 'adr008-error-object-logging',
+      re: 'console\\.(log|info|warn|error|debug)\\s*\\((?:[^)]*,)?\\s*(?:'
+        + '(?:err|error|e|ex|exception|reason|[a-z][A-Za-z]*(?:Err|Error))\\s*\\)'
+        + '|[A-Za-z_]\\w*\\.message\\s*\\)'
+        + '|[^)]*\\$\\{\\s*[A-Za-z_]\\w*\\.message\\s*\\})',
+      appliesTo: '\\.(ts|tsx)$',
+      allowIn: ['/tests/', '.test.', 'docs/', 'e2e/', ...[
+        'actions/iam.ts', 'actions/impersonation.ts', 'actions/organizations.ts', 'actions/resident-lifecycle.ts',
+        'actions/staff-management.ts', 'actions/system-status.ts',
+        'app/(admin)/admin/facility/FacilityManagementScreen.tsx', 'app/(admin)/admin/iam/page.tsx',
+        'app/(admin)/admin/organizations/page.tsx', 'app/(admin)/admin/staff/page.tsx',
+        'app/(admin)/error.tsx', 'app/(family)/error.tsx', 'app/(staff)/error.tsx',
+        'app/api/admin/messages/route.ts', 'app/api/facility/beds/assign/route.ts', 'app/api/facility/beds/deactivate/route.ts',
+        'app/api/facility/beds/unassign/route.ts', 'app/api/family/invite/route.ts', 'app/api/family/invite/validate/route.ts',
+        'app/api/family/register/route.ts', 'app/api/messages/route.ts', 'app/api/places/autocomplete/route.ts',
+        'app/api/residents/[id]/agenda/route.ts', 'app/api/residents/[id]/report/latest/route.ts',
+        'app/api/staff/invite/route.ts', 'app/auth/callback/route.ts',
+        'components/CommunicationWidget.tsx', 'components/FamilyMessageForm.tsx', 'components/ManageResidentBedDialog.tsx',
+        'components/MediaUploader.tsx', 'components/PwaRegister.tsx', 'components/ResidentZsnCheckbox.tsx',
+        'components/facility/AssignBedDialog.tsx', 'components/facility/BedList.tsx',
+        'hooks/useAgenda.ts', 'hooks/useLatestReport.ts',
+        'lib/api-errors.ts', 'lib/iam-actions-helpers.ts', 'lib/staff-management-helpers.ts',
+      ].map((path) => `apps/web/src/${path}`)],
+      msg: 'ADR-008 / NFR-SEC-01: cały obiekt błędu albo jego message w logu (może zawierać adres lub dane z zapytania). Loguj nazwę i kod błędu, np. errorCodeForLog(err) albo error.code.',
+    },
+    {
       id: 'adr008-pii-logging',
       // Negatywne spojrzenie w przód przepuszcza residentId i resident_id — logowanie
       // samego UUID jest wprost zalecane przez NFR-SEC-01/AC2. Blokujemy residentData,

@@ -75,6 +75,7 @@ files['packages/contracts/src/generated/integration.ts'] = BANNER
   + (integ.DEVICE_AUTH ? emit('DEVICE_AUTH', integ.DEVICE_AUTH) : '')
   + (integ.DEVICE_INGEST_PROTOCOL ? emit('DEVICE_INGEST_PROTOCOL', integ.DEVICE_INGEST_PROTOCOL) : '')
   + (integ.DEVICE_SECURITY ? emit('DEVICE_SECURITY', integ.DEVICE_SECURITY) : '')
+  + (integ.SYNTHETIC_TARGETS ? emit('SYNTHETIC_TARGETS', integ.SYNTHETIC_TARGETS) : '')
   + (integ.PLATFORM_AI_CONFIG ? emit('PLATFORM_AI_CONFIG', integ.PLATFORM_AI_CONFIG) : '')
   + (integ.AI_EGRESS ? emit('AI_EGRESS', integ.AI_EGRESS) : '')
   + (integ.AI_ENV ? emit('AI_ENV', integ.AI_ENV) : '');

@@ -239,7 +239,8 @@ describe('Przełącznik transkrypcji STT (UpCloud / Groq), czasy segmentów i be
       }),
     )
     expect(cronRes.status).toBe(200)
-    expect(await cronRes.json()).toMatchObject({ capture: 'idle', part: 'idle', projection: 'idle' })
+    // #434: bez konfiguracji redakcji projekcja nie pobiera zadań (skipped), żeby nie zużywać prób.
+    expect(await cronRes.json()).toMatchObject({ capture: 'idle', part: 'idle', projection: 'skipped' })
 
     // Redakcja sprawdza własną konfigurację na swoim etapie (niezależnie od braku VOICE_PRIVATE_STT_URL)
     await expect(redactTranscriptPrivately('Tekst do redakcji.')).rejects.toThrow('VOICE_REDACTION_CONFIGURATION')

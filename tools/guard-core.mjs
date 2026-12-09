@@ -96,6 +96,14 @@ export function findRuleMatches(rule, text = '', rel = '', flags = 'g') {
   return [...text.matchAll(new RegExp(rule.re, flags.includes('g') ? flags : `${flags}g`))]
     .map((m) => ({ match: m[0], line: text.slice(0, m.index).split('\n').length }));
 }
+
+/**
+ * Wynik skanu pliku dla verify.sh: wyłącznie „ścieżka:linia: [reguła]” (#387). Treść linii nie trafia
+ * do logu CI, bo reguły prywatności znajdują właśnie adresy, linki i sekrety wpisane w kod.
+ */
+export function formatRuleScan(rule, path, text = '') {
+  return findRuleMatches(rule, text, path).map(({ line }) => `${path}:${line}: [${rule.id}]`);
+}
 const isContractPath = (rel) => (config?.contractProtectedPaths || []).some((p) => rel.startsWith(p));
 
 /**

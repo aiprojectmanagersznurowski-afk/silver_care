@@ -64,6 +64,7 @@ export const RESOURCES = [
   'voice_sanitized_events', 'organization_report_configs', 'operational_reports',
   'voice_segment_proposals', 'family_voice_report_provenance', 'operational_report_jobs', 'voice_storage_deletions',
   'voice_app_report_jobs', SHIFT_TASK_VOICE.resource,
+  'operational_task_groups', 'operational_task_group_members', 'operational_report_action_proposals', 'operational_group_tasks',
   'platform_ai_config',
 ];
 
@@ -152,6 +153,11 @@ export const MATRIX = [
   // Globalna konfiguracja dostawców AI i auto-fallbacku (SC-SUP-07, SUP-GLOBAL-AI-CONFIG):
   // odczyt w panelu wyłącznie super_admin (w potoku przez service_role); zapis wyłącznie przez atomowe RPC set_platform_ai_config (RPC_ONLY).
   { resource: 'platform_ai_config',      read: ['super_admin'], create: [], update: [], delete: [] },
+  // Grupy zadaniowe i zadania z raportów operacyjnych (SC-ADM-28, OPERATIONAL-REPORT-TASK-GROUPS):
+  { resource: 'operational_task_groups',             read: ['org_admin:own', 'nurse:own'], create: ['org_admin'], update: ['org_admin:own'], delete: [] },
+  { resource: 'operational_task_group_members',      read: ['org_admin:own', 'nurse:own'], create: ['org_admin'], update: [], delete: ['org_admin:own'] },
+  { resource: 'operational_report_action_proposals', read: ['org_admin:own', 'nurse:own'], create: [], update: ['org_admin:own'], delete: [] },
+  { resource: 'operational_group_tasks',             read: ['org_admin:own', 'nurse:own'], create: ['org_admin'], update: ['org_admin:own', 'nurse:own'], delete: [] },
 ];
 
 /**

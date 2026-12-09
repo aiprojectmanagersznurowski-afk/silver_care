@@ -1,6 +1,7 @@
 import {
   parseSpeechSegments,
   readPrivateSpeech,
+  readRedactionConfiguration,
   readSpeechConfiguration,
   redactPrivately,
   type PrivateSpeechSegment,
@@ -124,4 +125,34 @@ export async function redactTranscriptPrivately(
 ): Promise<string> {
   // Brak obejścia deterministycznego: nieudana redakcja zatrzymuje zadanie przed LLM (fail-closed)
   return redactPrivately(options?.speechConfig, rawInput, options?.fetcher ?? fetch)
+}
+
+export interface VoiceQueueReadiness {
+  transcribe: boolean
+  redact: boolean
+}
+
+function configured(read: () => unknown): boolean {
+  try {
+    read()
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Gotowość etapów kolejki głosowej sprawdzana PRZED pobraniem zadania (#434). Bez tego brakująca
+ * zmienna zużywa próbę w każdym przebiegu crona, a po pięciu próbach nagranie dostaje FAILED.
+ * Błąd konfiguracji UpCloud nie uruchamia fallbacku do Groq (SUP-GLOBAL-AI-CONFIG), więc przy
+ * dostawcy private_vps liczy się wyłącznie jego konfiguracja.
+ */
+export async function readVoiceQueueReadiness(): Promise<VoiceQueueReadiness> {
+  const active = await getPlatformAiConfig()
+  return {
+    transcribe: active.sttProvider === 'groq'
+      ? Boolean(process.env.GROQ_API_KEY?.trim())
+      : configured(readSpeechConfiguration),
+    redact: configured(() => readRedactionConfiguration()),
+  }
 }

@@ -777,6 +777,19 @@ export const REQUIREMENTS = [
     ]
   },
   {
+    "id": "OPERATIONAL-REPORT-TASK-GROUPS",
+    "status": "TODO",
+    "risk": "HIGH",
+    "source": "SC-ADM-28",
+    "domain": "reports",
+    "statement": "Działania z raportu operacyjnego są propozycjami, które Kierownik placówki może edytować, przypisać do aktywnej grupy zadaniowej własnej placówki lub odrzucić; zatwierdzone zadania trafiają atomowo do kolejki grupy z linkiem do raportu źródłowego i ochroną przed duplikacją.",
+    "acceptance": [
+      "Kierownik placówki zarządza grupami zadaniowymi i członkostwem personelu własnej placówki na trasie /admin/groups (archiwizacja grupy blokuje nowe przydziały i zachowuje dotychczasowe zadania); konfiguracja kategorii może wskazywać opcjonalną domyślną grupę własnej placówki",
+      "Propozycje działań raportu mają niezmienny identyfikator i wersję źródła; ponowienie lub równoczesny zapis na tym samym identyfikatorze propozycji nie tworzy duplikatu zadania (unikalność w bazie i atomowe RPC), a blokada przy wymaganej regeneracji chroni nieaktualną wersję",
+      "Członek grupy widzi zadania przypisane do swoich grup na trasie /staff/group-tasks, może przejąć zadanie do realizacji i oznaczyć je jako wykonane; link źródłowy prowadzi do /admin/reports/operational/[id] lub /staff/reports/operational/[id] zgodnie z uprawnieniami odbiorcy"
+    ]
+  },
+  {
     "id": "INT-CORE-DECOUPLED",
     "status": "TODO",
     "risk": "HIGH",
@@ -988,6 +1001,20 @@ export const REQUIREMENTS = [
     ]
   },
   {
+    "id": "SEC-DEV-TARGET-GUARD",
+    "status": "TODO",
+    "risk": "HIGH",
+    "source": "NFR-SEC-08, SEC-AI-001 (#375)",
+    "domain": "security",
+    "statement": "Skrypty deweloperskie, testy bazodanowe i E2E oraz automaty agentów łączą się wyłącznie z celami z SYNTHETIC_TARGETS; sprawdzenie następuje przed pierwszym połączeniem.",
+    "acceptance": [
+      "Lista dozwolonych celów pochodzi wyłącznie z SYNTHETIC_TARGETS w kontrakcie integracji",
+      "Brak adresu API albo bazy, host spoza listy, port spoza listy i niespójne hosty API i bazy kończą się odmową przed otwarciem połączenia",
+      "Tryb podglądu narzędzia czyszczenia bazy nie wypisuje adresów e-mail ani danych kont, tylko identyfikatory i liczby",
+      "Automat agenta nie kopiuje pliku .env.local do swojego katalogu roboczego"
+    ]
+  },
+  {
     "id": "SEC-AUDIT-APPEND-ONLY",
     "status": "TODO",
     "risk": "HIGH",
@@ -1037,6 +1064,21 @@ export const REQUIREMENTS = [
       "Po upływie okresu retencji następuje nieodwracalne usunięcie",
       "W rejestrze audytowym zostaje wpis bez danych osobowych",
       "Usunięcie retencyjne jest jedyną dozwoloną operacją kasującą na audit_logs i wykonuje je zadanie bazodanowe"
+    ]
+  },
+  {
+    "id": "SEC-AI-CI-SECRETS",
+    "status": "TODO",
+    "risk": "HIGH",
+    "source": "NFR-SEC-07, audyt SEC-AI-001 (#378)",
+    "domain": "security",
+    "statement": "CI wykrywa sekrety w zmianach kodu, a bramka weryfikacji działa wyłącznie na stałych wartościach testowych, bez dostępu do sekretów repozytorium.",
+    "acceptance": [
+      "Każdy pull request i push przechodzi skan sekretów (gitleaks) obejmujący wszystkie nowe commity; wykrycie sekretu kończy CI błędem",
+      "Pull request z wstawionym fałszywym kluczem nie przechodzi CI",
+      "Wyjątki skanera są jawne w .gitleaks.toml i obejmują wyłącznie zastępcze wartości testowe, nie całe katalogi kodu aplikacji",
+      "Job verify w .github/workflows/ci.yml nie odwołuje się do secrets.* — dostaje wyłącznie stałe wartości testowe",
+      "Raport ze skanu sekretów nie wypisuje wartości znalezionych sekretów (tryb redact)"
     ]
   },
   {
