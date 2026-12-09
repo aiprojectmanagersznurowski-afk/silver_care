@@ -28,7 +28,7 @@ const ENV = {
   CRON_SECRET: 'cron-secret-test',
   VOICE_PRIVATE_STT_URL: 'https://vps.example.test/v1/private/stt',
   VOICE_PRIVATE_REDACT_URL: 'https://vps.example.test/v1/private/redact',
-  VOICE_PRIVATE_STT_TOKEN: 'synthetic-token',
+  VOICE_PRIVATE_TOKEN: 'synthetic-token',
   GROQ_API_KEY: 'synthetic-groq-key',
 }
 
@@ -76,8 +76,7 @@ describe('Cron kolejki głosowej sprawdza konfigurację przed pobraniem zadania 
   })
 
   it('@REQ: SUP-GLOBAL-AI-CONFIG - brak tokenu UpCloud blokuje claim transkrypcji', async () => {
-    vi.stubEnv('VOICE_PRIVATE_STT_TOKEN', undefined)
-    vi.stubEnv('VOICE_PRIVATE_REDACT_TOKEN', undefined)
+    vi.stubEnv('VOICE_PRIVATE_TOKEN', undefined)
     const { body, calls } = await runCron()
     for (const claim of [...STT_CLAIMS, ...REDACT_CLAIMS]) expect(calls).not.toContain(claim)
     expect(body).toMatchObject({ capture: 'skipped', part: 'skipped', projection: 'skipped', selectedWeb: 'skipped' })

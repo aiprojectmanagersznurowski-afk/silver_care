@@ -6,17 +6,20 @@ import { StatusBadge } from '@/components/patterns/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import type { PlatformAiEnvDiagnostics, PrivateVpsHealthStatus } from '@/lib/platform-ai-config'
+import { AI_ENV } from '@silvercare/contracts/src/generated/integration'
 
-const ENV_ROWS: ReadonlyArray<{
-  key: keyof PlatformAiEnvDiagnostics
-  envName: string
-  purpose: string
-}> = [
-  { key: 'voicePrivateSttUrl', envName: 'VOICE_PRIVATE_STT_URL', purpose: 'Prywatny endpoint STT na UpCloud (faster-whisper)' },
-  { key: 'voicePrivateRedactUrl', envName: 'VOICE_PRIVATE_REDACT_URL', purpose: 'Prywatny endpoint bezpiecznej redakcji tekstu' },
-  { key: 'voicePrivateSttToken', envName: 'VOICE_PRIVATE_STT_TOKEN', purpose: 'Token uwierzytelniający prywatnego VPS' },
-  { key: 'groqApiKey', envName: 'GROQ_API_KEY', purpose: 'Klucz transkrypcji Whisper w Groq (verbose_json)' },
+// Nazwy i opisy zmiennych z kontraktu (AI_ENV, ADR-024) — karta nie utrzymuje własnej listy.
+const ENV_KEYS: ReadonlyArray<[keyof PlatformAiEnvDiagnostics, string]> = [
+  ['voicePrivateSttUrl', 'VOICE_PRIVATE_STT_URL'],
+  ['voicePrivateRedactUrl', 'VOICE_PRIVATE_REDACT_URL'],
+  ['voicePrivateToken', 'VOICE_PRIVATE_TOKEN'],
+  ['groqApiKey', 'GROQ_API_KEY'],
 ]
+const ENV_ROWS = ENV_KEYS.map(([key, envName]) => ({
+  key,
+  envName,
+  purpose: AI_ENV.vars.find((entry) => entry.name === envName)?.purpose ?? '',
+}))
 
 export function GlobalConfigDiagnosticsCard({
   diagnostics,
