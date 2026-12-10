@@ -14,9 +14,13 @@ export default defineConfig({
     },
   },
   test: {
+    // Testy działają wyłącznie na danych syntetycznych (SEC-AI-LLM-EGRESS): jawny tryb danych.
+    env: { VOICE_DATA_MODE: 'synthetic' },
     testTimeout: 30000,
     fileParallelism: process.env.TEST_DB === 'true' ? false : true,
     maxWorkers: process.env.TEST_DB === 'true' ? 1 : undefined,
+    // SEC-DEV-TARGET-GUARD (#375): testy bazodanowe tylko na lokalnym Supabase (SYNTHETIC_TARGETS).
+    globalSetup: process.env.TEST_DB === 'true' ? ['tools/lib/db-test-target-guard.mjs'] : [],
     include: process.env.TEST_DB === 'true'
       ? ['tests/**/*.test.ts']
       : ['tests/logic/**/*.test.ts'],

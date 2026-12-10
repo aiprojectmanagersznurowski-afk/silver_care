@@ -222,6 +222,17 @@ export const REQUIREMENTS = [
     ],
     risk: 'HIGH',
   }),
+  R('OPERATIONAL-REPORT-TASK-GROUPS', {
+    source: 'SC-ADM-28',
+    domain: 'reports',
+    statement: 'Działania z raportu operacyjnego są propozycjami, które Kierownik placówki może edytować, przypisać do aktywnej grupy zadaniowej własnej placówki lub odrzucić; zatwierdzone zadania trafiają atomowo do kolejki grupy z linkiem do raportu źródłowego i ochroną przed duplikacją.',
+    acceptance: [
+      'Kierownik placówki zarządza grupami zadaniowymi i członkostwem personelu własnej placówki na trasie /admin/groups (archiwizacja grupy blokuje nowe przydziały i zachowuje dotychczasowe zadania); konfiguracja kategorii może wskazywać opcjonalną domyślną grupę własnej placówki',
+      'Propozycje działań raportu mają niezmienny identyfikator i wersję źródła; ponowienie lub równoczesny zapis na tym samym identyfikatorze propozycji nie tworzy duplikatu zadania (unikalność w bazie i atomowe RPC), a blokada przy wymaganej regeneracji chroni nieaktualną wersję',
+      'Członek grupy widzi zadania przypisane do swoich grup na trasie /staff/group-tasks, może przejąć zadanie do realizacji i oznaczyć je jako wykonane; link źródłowy prowadzi do /admin/reports/operational/[id] lub /staff/reports/operational/[id] zgodnie z uprawnieniami odbiorcy',
+    ],
+    risk: 'HIGH',
+  }),
 
   // ── Integracja (ADR-002) ──────────────────────────────────────────────────
   R('INT-CORE-DECOUPLED', { source: 'ADR-002', domain: 'integration', statement: 'Identyfikatory zewnętrzne nie występują na tabelach rdzenia.', acceptance: ['residents nie ma kolumny polar_user_id ani żadnej innej kolumny dostawcy', 'Powiązanie żyje w external_wearable_links z kolumną provider', 'Dodanie drugiego dostawcy nie wymaga migracji tabel rdzenia'], risk: 'HIGH' }),
@@ -246,16 +257,47 @@ export const REQUIREMENTS = [
 
   // ── Bezpieczeństwo i rozliczalność ────────────────────────────────────────
   R('SEC-NO-PII-LOGS', { source: 'NFR-SEC-01, ADR-008', domain: 'security', statement: 'Dane osobowe i zdrowotne nie trafiają do logów ani do monitoringu.', acceptance: ['Kod nie loguje obiektów zawierających dane pensjonariusza', 'Obsługa błędów operuje na identyfikatorach UUID i kodach technicznych', 'Bramka blokuje logowanie zmiennych o nazwach wskazujących na dane osobowe'], risk: 'HIGH' }),
+  R('SEC-DEV-TARGET-GUARD', { source: 'NFR-SEC-08, SEC-AI-001 (#375)', domain: 'security', statement: 'Skrypty deweloperskie, testy bazodanowe i E2E oraz automaty agentów łączą się wyłącznie z celami z SYNTHETIC_TARGETS; sprawdzenie następuje przed pierwszym połączeniem.', acceptance: ['Lista dozwolonych celów pochodzi wyłącznie z SYNTHETIC_TARGETS w kontrakcie integracji', 'Brak adresu API albo bazy, host spoza listy, port spoza listy i niespójne hosty API i bazy kończą się odmową przed otwarciem połączenia', 'Tryb podglądu narzędzia czyszczenia bazy nie wypisuje adresów e-mail ani danych kont, tylko identyfikatory i liczby', 'Automat agenta nie kopiuje pliku .env.local do swojego katalogu roboczego'], risk: 'HIGH' }),
   R('SEC-AUDIT-APPEND-ONLY', { source: 'ADR-008', domain: 'security', statement: 'Rejestr audytowy (tabela audit_logs, budowana przez aplikację) jest niezmienialny. NIE zależy od PITR/pgAudit z INFRA-PITR — to dwa różne mechanizmy, pierwszy działa na planie darmowym Supabase, drugi wymaga planu Pro (patrz ADR-013).', acceptance: ['RLS odrzuca update i delete dla wszystkich ról łącznie z super_admin', 'Każda operacja z AUDIT_REQUIREMENTS.mustLog tworzy wpis w tej samej transakcji', 'Wycofanie transakcji operacji wycofuje też wpis audytowy'], risk: 'HIGH' }),
   R('SEC-403-LOGGING', { source: 'NFR-SEC-04', domain: 'security', statement: 'Odmowy dostępu są rejestrowane i alarmują przy serii prób.', acceptance: ['Każda odmowa RLS zapisuje wpis z kontekstem technicznym', 'Dziesięć nieudanych prób z jednego adresu w ciągu minuty generuje alert', 'Wpis nie zawiera danych osobowych'], risk: 'HIGH' }),
   R('SEC-PESEL-HASH', { source: 'SC-ADM-02/AC1', domain: 'security', statement: 'PESEL przechowywany wyłącznie jako hash z solą.', acceptance: ['Brak kolumny z wartością jawną', 'Sól nie jest zapisana w tym samym rekordzie', 'Wyszukiwanie duplikatu działa na hashu'], risk: 'HIGH' }),
   R('SEC-RETENTION', { source: 'SC-ADM-05/AC4', domain: 'security', statement: 'System ma zautomatyzowaną politykę retencji danych archiwalnych.', acceptance: ['Po upływie okresu retencji następuje nieodwracalne usunięcie', 'W rejestrze audytowym zostaje wpis bez danych osobowych', 'Usunięcie retencyjne jest jedyną dozwoloną operacją kasującą na audit_logs i wykonuje je zadanie bazodanowe'] }),
+  R('SEC-AI-CI-SECRETS', {
+    source: 'NFR-SEC-07, audyt SEC-AI-001 (#378)',
+    domain: 'security',
+    statement: 'CI wykrywa sekrety w zmianach kodu, a bramka weryfikacji działa wyłącznie na stałych wartościach testowych, bez dostępu do sekretów repozytorium.',
+    acceptance: [
+      'Każdy pull request i push przechodzi skan sekretów (gitleaks) obejmujący wszystkie nowe commity; wykrycie sekretu kończy CI błędem',
+      'Pull request z wstawionym fałszywym kluczem nie przechodzi CI',
+      'Wyjątki skanera są jawne w .gitleaks.toml i obejmują wyłącznie zastępcze wartości testowe, nie całe katalogi kodu aplikacji',
+      'Job verify w .github/workflows/ci.yml nie odwołuje się do secrets.* — dostaje wyłącznie stałe wartości testowe',
+      'Raport ze skanu sekretów nie wypisuje wartości znalezionych sekretów (tryb redact)',
+    ],
+    risk: 'HIGH',
+  }),
 
   // ── Infrastruktura ────────────────────────────────────────────────────────
   R('INFRA-PITR', { source: 'TASK-INFRA-01/AC1', domain: 'infra', statement: 'Baza produkcyjna ma odtwarzanie do punktu w czasie i rozszerzenie pgAudit.', acceptance: ['PITR aktywne na instancji produkcyjnej', 'Rozszerzenie pgAudit włączone, każdy odczyt danych wrażliwych generuje ślad', 'Procedura odtworzenia przetestowana przynajmniej raz przed pilotażem'], status: 'DEFERRED', deferredReason: 'ADR-013: wymaga planu Supabase Pro. audit_logs budowane przez aplikację (SEC-AUDIT-APPEND-ONLY) pokrywa rozliczalność operacji wrażliwych na planie darmowym — PITR/pgAudit to dodatkowa warstwa na poziomie infrastruktury, nie jedyny mechanizm.', deferredUntil: 'Decyzja o skalowaniu poza pilotaż (Michał) albo pierwszy incydent wymagający odtworzenia stanu bazy co do sekundy.', risk: 'MEDIUM' }),
   R('INFRA-EU-REGION', { source: 'MVP §Architektura', domain: 'infra', statement: 'Dane nie opuszczają Europejskiego Obszaru Gospodarczego, poza jawnie udokumentowanymi wyjątkami.', acceptance: ['Baza i hosting w regionie EU', 'Dostawca modelu językowego generującego raport ma umowę powierzenia i nie przechowuje zapytań', 'Dostawca powiadomień działa w EOG', 'Każdy nowy dostawca wymaga potwierdzenia lokalizacji przed włączeniem', 'Wyjątek od reguły dopuszczalny wyłącznie z transferMechanism, exceptionApprovedBy i exceptionReason w PROVIDERS — patrz ADR-009'], risk: 'HIGH' }),
-  R('INFRA-GROQ-TRANSCRIPTION', { source: 'ADR-009', domain: 'infra', statement: 'Transkrypcja surowego audio odbywa się przez Groq (USA, transfer na bazie SCC) wyłącznie na etapie TRANSCRIBE, przed redakcją danych medycznych.', acceptance: ['Klucz GROQ_API_KEY występuje wyłącznie po stronie serwera, nigdy w warstwie klienta', 'Zerowa retencja jest ręcznie potwierdzona i włączona w panelu Groq przed pierwszym wdrożeniem produkcyjnym — nie zakładana jako domyślna', 'Model generujący raport dla bliskich działa w infrastrukturze UE, nie w Groq', 'Przekroczenie darmowego limitu (2000 żądań/dzień, 8h audio/dzień) jest monitorowane, żeby uniknąć nieplanowanych kosztów'], risk: 'HIGH' }),
-  R('INFRA-GROQ-DEMO-INTERIM', { source: 'ADR-015, ADR-021', domain: 'infra', statement: 'Gdy brak klucza modelu EU, CLASSIFY, GENERATE oraz etapy przekazania zmiany (HANDOVER_STRUCTURE, TASK_PROPOSE) mogą tymczasowo korzystać z Groq wyłącznie w jawnie włączonym trybie demo (ALLOW_DEMO_GROQ_FALLBACK=true), przed podpisaniem DPA, ograniczone do danych syntetycznych.', acceptance: ['Sama obecność GROQ_API_KEY nie aktywuje trybu demo — wymagana osobna zmienna ALLOW_DEMO_GROQ_FALLBACK=true', 'Klucz EU ma pierwszeństwo nad trybem demo, jeśli oba są obecne', 'Nieprawidłowy EU_LLM_ENDPOINT nadal kończy się błędem [EU-LLM-REGION] niezależnie od trybu demo', 'Każde użycie trybu demo zostawia ślad w logu serwera bez PII i bez treści promptu', 'Wpis GROQ_DEMO_LLM w PROVIDERS ma transferMechanism, exceptionApprovedBy i exceptionReason zgodnie z R22', 'Ta sama ścieżka kodu dla każdej organizacji — dostawca modelu wynika wyłącznie z konfiguracji, bez rozgałęzień „organizacja demo”', 'Treść MEDICAL z nagrania przekazania może trafić do modelu tylko na etapach HANDOVER_STRUCTURE i TASK_PROPOSE, nigdy na etapie GENERATE raportu dla bliskich'], risk: 'HIGH' }),
+  R('INFRA-GROQ-TRANSCRIPTION', { source: 'ADR-009, ADR-024', domain: 'infra', statement: 'Groq (USA, transfer na SCC z Customer DPA) jest jedynym zewnętrznym dostawcą AI: transkrypcja surowego audio (TRANSCRIBE) oraz etapy modelu językowego CLASSIFY, GENERATE, HANDOVER_STRUCTURE i TASK_PROPOSE.', acceptance: ['Klucz GROQ_API_KEY występuje wyłącznie po stronie serwera, nigdy w warstwie klienta', 'Zerowa retencja jest ręcznie potwierdzona i włączona w panelu Groq przed pierwszym wdrożeniem produkcyjnym — nie zakładana jako domyślna', 'Raport dla bliskich (GENERATE) powstaje w Groq wyłącznie z transkryptu po REDACT; treść MEDICAL trafia do modelu tylko na etapach HANDOVER_STRUCTURE i TASK_PROPOSE (ścieżka personelu)', 'Kod wywołuje wyłącznie modele z PROVIDERS.GROQ.allowedModels; odpowiedź 404 albo inny błąd kończy się błędem, bez próby modelu zastępczego', 'Przekroczenie darmowego limitu (2000 żądań/dzień, 8h audio/dzień) jest monitorowane, żeby uniknąć nieplanowanych kosztów'], risk: 'HIGH' }),
+  R('SEC-AI-LLM-EGRESS', {
+    source: 'NFR-SEC-08, audyt SEC-AI-001 (#377), ADR-024',
+    domain: 'infra',
+    statement: 'Wywołania zewnętrznych modeli AI wychodzą wyłącznie na dokładne adresy z AI_EGRESS dla danego etapu i jawnie zatwierdzonego trybu danych, z konfiguracją wyłącznie ze zmiennych AI_ENV; brak lub nieznany tryb oznacza odmowę.',
+    acceptance: [
+      'Lista AI_EGRESS w integration.contract.mjs określa schemat, host i ścieżkę każdego dozwolonego endpointu oraz etapy i tryby danych, a kod importuje ją z @silvercare/contracts',
+      'Host kończący się na .eu (np. x.eu) ani host z przedrostkiem eu-/europe- (np. eu-x.attacker.com) nie jest dozwolony, jeśli dokładnego adresu nie ma na liście; adres api.mistral.ai jest odrzucany na każdym etapie',
+      'Endpoint z listy użyty na etapie, którego wpis nie obejmuje, jest odrzucany przed wysłaniem żądania',
+      'Tryb danych pochodzi ze zmiennej VOICE_DATA_MODE o wartości real albo synthetic; brak zmiennej albo wartość nieznana kończy się odmową bez żadnego żądania sieciowego',
+      'Lokalny mock (localhost, 127.0.0.1) jest dozwolony wyłącznie w trybie synthetic',
+      'Kod aplikacji czyta wyłącznie zmienne AI z AI_ENV.vars; żadna nazwa z AI_ENV.retired nie występuje w apps/ (reguła bramki ai-env-allowlist)',
+      'Pole ai_model raportu (daily_reports i raporty operacyjne) zawiera model faktycznie użyty w żądaniu, w postaci groq/<model>; nazwa modelu nie pochodzi z osobnej zmiennej środowiskowej',
+      'Ta sama ścieżka kodu dla każdej organizacji i obu trybów danych — dostawca i model wynikają wyłącznie z kontraktu i AI_ENV, bez rozgałęzień „demo”',
+      'Log wywołania modelu zawiera wyłącznie kody techniczne i status HTTP, bez PII, bez treści promptu i bez treści odpowiedzi',
+      'Kod aplikacji nie wczytuje plików .env z dysku w czasie działania — konfiguracja pochodzi wyłącznie ze środowiska procesu',
+    ],
+    risk: 'HIGH',
+  }),
 ];
 
 export const REQUIREMENTS_BY_ID = Object.fromEntries(REQUIREMENTS.map((r) => [r.id, r]));
