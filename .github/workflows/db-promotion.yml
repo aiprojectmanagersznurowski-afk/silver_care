@@ -22,6 +22,8 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      - name: Check migration timestamp order
+        run: node tools/sc-migration-order.mjs --base origin/staging
       - run: pnpm install --frozen-lockfile
       - uses: supabase/setup-cli@v1
         with:
