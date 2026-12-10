@@ -19,7 +19,7 @@ Use this skill whenever Darek invokes `/auto_issue`, `auto_issue`, or asks to in
    node tools/sc-auto-queue.mjs --include-codex
    ```
 2. If Codex healthcheck fails (`ok: false` or Codex error), **STOP immediately** and report the error.
-3. Present Codex status, detected `baseBranch`, contract-window state, and **ALL open issues assigned to Darek** (READY technical table mapped to `docs/KANONICZNA_SPECYFIKACJA_USER_STORIES.md`, plus `Wymagają okna kontraktowego` and `Pozostałe przypisane`).
+3. Present Codex status, base branch (`staging` by default unless `--base` is passed), open PRs / WIP limit status, contract-window state, and **ALL open issues assigned to Darek** (READY technical table mapped to `docs/KANONICZNA_SPECYFIKACJA_USER_STORIES.md`, plus `Wymagają okna kontraktowego` and `Pozostałe przypisane`).
 4. Ask Darek to pick **one** issue number for refinement. Do NOT create branches or edit files yet.
 
 ## Stage 2 — Refinement (Interactive & Read-Only until `start`)
@@ -31,6 +31,7 @@ Once Darek picks an issue `<nr>`:
    gh issue view <nr> --json number,title,body,labels,comments,url
    ```
 2. Discuss and refine with Darek until aligned:
+   - **Mandatory dependency question:** „Czy to zadanie zależy od któregoś z otwartych PR-ów? Jeśli tak, podaj numer" (save the answer in `refined_spec` and pass it as `depends_on_pr` in Stage 3 when applicable);
    - exact scope and acceptance criteria;
    - impacted files (≤ 250 LOC limit) and contract / MDR / RODO Art. 9 constraints;
    - `@REQ` tags and concrete tests (unit + Playwright POM in `e2e/` for `apps/web` changes).
@@ -46,7 +47,8 @@ Only after Darek explicitly says **`start`**, launch `run_workflow` with zero fu
   ```json
   {
     "issue": 245,
-    "base_branch": "<detected-baseBranch>",
+    "base_branch": "staging",
+    "depends_on_pr": null,
     "reviewer": "aiprojectmanagersznurowski-afk",
     "refined_spec": "<concise agreed refinement brief>",
     "max_rounds": 3

@@ -12,5 +12,5 @@ Wszystkie historyczne, zrealizowane karty prac (Work Orders) zostały przeniesio
 2. **Warstwa Narracyjna User Stories:**
    - Kontekst biznesowy, opisy ról i scenariusze użytkowników opisane są w **`docs/KANONICZNA_SPECYFIKACJA_USER_STORIES.md`** (w przypadku jakiejkolwiek sprzeczności z kontraktem — wygrywa kontrakt).
 3. **Zarządzanie Zadaniami:**
-   - Nowe zadania są pobierane i rozliczane bezpośrednio na tablicy **Trello Backlog** (zgodnie z filtrowaniem przypisania do programisty).
+   - Zadania prowadzone są w **GitHub Issues** i na tablicy GitHub Projects **„Silver Care”** (zgodnie z przypisaniem do autora i przekazaniem do review przez `node tools/sc-pr-handoff.mjs <NUMER_ISSUE> --pr <NUMER_PR>`).
    - Nowe dokumenty Work Order (`WO-<REQ-ID>.md`) są tworzone wyłącznie w sytuacjach, gdy zadanie wymaga sformalizowanego, wieloetapowego planowania architektonicznego przed otwarciem okna kontraktowego.
