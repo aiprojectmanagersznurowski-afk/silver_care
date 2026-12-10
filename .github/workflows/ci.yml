@@ -12,8 +12,10 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/staging' }}
 
 jobs:
+  # Uruchamiaj dla wszystkich PR-ów (w tym PR-ów stosowych i hotfixów do main) poza
+  # PR-em promocyjnym staging -> main (staging był już zweryfikowany i zmigrowany przed promocją).
   database:
-    if: github.event_name == 'pull_request' && (github.base_ref == 'staging' || github.base_ref == 'codex/nowe-zmiany')
+    if: github.event_name == 'pull_request' && !(github.base_ref == 'main' && github.head_ref == 'staging')
     uses: ./.github/workflows/db-promotion.yml
 
   # Skan sekretów (SEC-AI-CI-SECRETS, #378). Repozytorium jest publiczne: każdy nowy commit
@@ -88,7 +90,7 @@ jobs:
 
     steps:
       - name: Require promotion database checks
-        if: github.event_name == 'pull_request' && (github.base_ref == 'staging' || github.base_ref == 'codex/nowe-zmiany')
+        if: github.event_name == 'pull_request' && !(github.base_ref == 'main' && github.head_ref == 'staging')
         env:
           DATABASE_CHECKS: ${{ needs.database.result }}
         run: |
