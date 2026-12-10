@@ -58,7 +58,7 @@ W całym systemie obowiązuje jedna, niesprzeczna norma UI:
 
 ## Potok głosowy
 
-Architektura potoku: maskowanie PII (PESEL/tel/email) przed modelem → klasyfikacja w modelu UE (DPA, zero retencji) ze strukturą `medication_event` (wyłącznie do `daily_logs` i alertu dla personelu `MedicationAlertBanner`, nigdy do `daily_reports`) → post-filtr MDR przed zapisem.
+Architektura potoku: maskowanie PII (PESEL/tel/email) przed modelem → klasyfikacja w Groq (Customer DPA, SCC, zero retencji — ADR-024) ze strukturą `medication_event` (wyłącznie do `daily_logs` i alertu dla personelu `MedicationAlertBanner`, nigdy do `daily_reports`) → post-filtr MDR przed zapisem.
 Transkrypt dzieli się na trzy strumienie **zanim** trafi do modelu:
 
 1. `MEDICAL` — leki, diagnozy, wyniki badań, parametry życiowe oraz `medication_event`. Usuwane z transkryptu przed wysłaniem do LLM generującego raport. Zapisywane wyłącznie w brudnopisie personelu (`daily_logs`).
@@ -134,4 +134,5 @@ Otwarcie okna kontraktowego i publikacja raportu do bliskich należą do człowi
 - **`main` = produkcja.** Trafia tam wyłącznie PR promocyjny `staging → main`, scalany commitem scalającym (nie squash), żeby historia obu gałęzi się nie rozjeżdżała.
 - **Poprawka pilna na produkcji** idzie PR-em do `main`, a potem od razu `main → staging`, żeby `staging` jej nie cofnął.
 - Staging (`staging`) i produkcja (`main`) korzystają z **dwóch osobnych baz Supabase** — migracje uruchamia wyłącznie CI (`.github/workflows/migrate.yml`): push na `staging` migruje bazę stagingową, a scalenie `staging → main` migruje produkcję (po zatwierdzeniu środowiska `production`).
+- **Integracja Supabase–GitHub nie wdraża migracji.** W obu projektach Supabase (Integrations → GitHub) opcja „Deploy to production” musi być **wyłączona**. Włączona wgrywa migracje zaraz po scaleniu do `main`, z pominięciem zatwierdzenia środowiska `production`, i ściga się z `migrate.yml` o tę samą bazę (#382). Kontrola przy promocji z migracją: check „Supabase Preview” nic nie wdraża, a krok „Push migrations” w „Migrate (production)” pokazuje `Applying migration …` dopiero po zatwierdzeniu. Komunikat „Remote database is up to date” przy nowej migracji oznacza, że weszła inną drogą — zgłoś to od razu.
 - Lokalny development i testy bazodanowe korzystają ze **wspólnego `.env.local` w korzeniu repozytorium** (jeden zestaw zmiennych na raz, bez duplikatu `apps/web/.env.local`) oraz z lokalnego Supabase (`supabase start` z `supabase/config.toml`).

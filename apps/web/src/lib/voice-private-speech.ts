@@ -9,14 +9,21 @@ export interface VoiceStaffIdentity {
   name: string
 }
 
-type SpeechConfiguration = { url: URL; token: string }
+export type SpeechConfiguration = { url: URL; token: string }
 const maxResponseBytes = 1_048_576
 
+function validHttpsEndpoint(raw: string | undefined): URL | null {
+  const url = raw && URL.canParse(raw) ? new URL(raw) : null
+  if (!url || url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) {
+    return null
+  }
+  return url
+}
+
 export function readSpeechConfiguration(): SpeechConfiguration {
-  const configured = process.env.VOICE_PRIVATE_STT_URL
-  const token = process.env.VOICE_PRIVATE_STT_TOKEN
-  const url = configured && URL.canParse(configured) ? new URL(configured) : null
-  if (!url || url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || !token) {
+  const url = validHttpsEndpoint(process.env.VOICE_PRIVATE_STT_URL)
+  const token = process.env.VOICE_PRIVATE_TOKEN
+  if (!url || !token) {
     throw new Error('VOICE_STT_CONFIGURATION')
   }
   return { url, token }
@@ -41,7 +48,7 @@ async function readLimitedJson(response: Response): Promise<unknown> {
   }
 }
 
-function parseSegments(value: unknown): PrivateSpeechSegment[] {
+export function parseSpeechSegments(value: unknown): PrivateSpeechSegment[] {
   const segments = (value as { segments?: unknown } | null)?.segments
   if (!Array.isArray(segments) || segments.length > 250) throw new Error('VOICE_STT_RESPONSE_INVALID')
   let previousEnd = 0
@@ -64,10 +71,18 @@ export async function readPrivateSpeech(
     method: 'POST',
     headers: { authorization: `Bearer ${config.token}`, 'content-type': audio.type || 'application/octet-stream' },
     body: audio, redirect: 'error', signal: AbortSignal.timeout(90_000), cache: 'no-store',
-  }).catch(() => { throw new Error('VOICE_STT_UNAVAILABLE') })
-  if (!response.ok) throw new Error('VOICE_STT_UNAVAILABLE')
+  }).catch(() => {
+    throw Object.assign(new Error('VOICE_STT_UNAVAILABLE'), { transient: true })
+  })
+  if (!response.ok) {
+    const transient = response.status >= 500
+    throw Object.assign(new Error(transient ? 'VOICE_STT_UNAVAILABLE' : 'VOICE_STT_CLIENT_ERROR'), {
+      status: response.status,
+      transient,
+    })
+  }
   const value = await readLimitedJson(response).catch(() => { throw new Error('VOICE_STT_RESPONSE_INVALID') })
-  return parseSegments(value)
+  return parseSpeechSegments(value)
 }
 
 function normalizeName(text: string) {
@@ -94,20 +109,37 @@ export function findDeclaredVoiceAuthor(text: string, staff: readonly VoiceStaff
 }
 
 export function readRedactionUrl(config: SpeechConfiguration) {
-  const configured = process.env.VOICE_PRIVATE_REDACT_URL
-  const url = configured && URL.canParse(configured) ? new URL(configured) : null
-  if (!url || url.origin !== config.url.origin || url.username || url.password || url.search || url.hash
-    || url.pathname === config.url.pathname) {
+  const url = validHttpsEndpoint(process.env.VOICE_PRIVATE_REDACT_URL)
+  if (!url || url.origin !== config.url.origin || url.pathname === config.url.pathname) {
     throw new Error('VOICE_REDACTION_CONFIGURATION')
   }
   return url
 }
 
-export async function redactPrivately(config: SpeechConfiguration, raw: string, fetcher: typeof fetch = fetch) {
-  const url = readRedactionUrl(config)
-  const response = await fetcher(url, {
+export function readRedactionConfiguration(speechConfig?: SpeechConfiguration): SpeechConfiguration {
+  if (speechConfig?.url && speechConfig?.token) {
+    return { url: readRedactionUrl(speechConfig), token: speechConfig.token }
+  }
+  const redactUrl = validHttpsEndpoint(process.env.VOICE_PRIVATE_REDACT_URL)
+  const token = process.env.VOICE_PRIVATE_TOKEN
+  const optionalSttUrl = validHttpsEndpoint(process.env.VOICE_PRIVATE_STT_URL)
+  if (
+    !redactUrl
+    || !token
+    || (optionalSttUrl && (redactUrl.origin !== optionalSttUrl.origin || redactUrl.pathname === optionalSttUrl.pathname))
+  ) {
+    throw new Error('VOICE_REDACTION_CONFIGURATION')
+  }
+  return { url: redactUrl, token }
+}
+
+export async function redactPrivately(
+  config: SpeechConfiguration | undefined, raw: string, fetcher: typeof fetch = fetch,
+) {
+  const resolved = readRedactionConfiguration(config)
+  const response = await fetcher(resolved.url, {
     method: 'POST',
-    headers: { authorization: `Bearer ${config.token}`, 'content-type': 'application/json' },
+    headers: { authorization: `Bearer ${resolved.token}`, 'content-type': 'application/json' },
     body: JSON.stringify({ text: raw }), redirect: 'error', signal: AbortSignal.timeout(25_000), cache: 'no-store',
   }).catch(() => { throw new Error('VOICE_REDACTION_UNAVAILABLE') })
   if (!response.ok) throw new Error('VOICE_REDACTION_UNAVAILABLE')

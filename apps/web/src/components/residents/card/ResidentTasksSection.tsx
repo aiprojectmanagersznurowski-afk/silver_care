@@ -11,7 +11,7 @@ const day = (iso: string) => iso.slice(0, 10).split('-').reverse().join('.')
 interface ResidentTasksSectionProps {
   tasks: ResidentTasksSummary
   /** Lista zadań zmiany z wybranym tym podopiecznym. */
-  addTaskHref: string
+  addTaskHref?: string
 }
 
 function TaskRow({ task, done }: { task: ResidentTaskItem; done?: boolean }) {
@@ -40,9 +40,9 @@ export function ResidentTasksSection({ tasks, addTaskHref }: ResidentTasksSectio
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-2">
           <CardTitle>Otwarte zadania</CardTitle>
-          <Link href={addTaskHref} className={buttonVariants({ variant: 'outline' })}>
-            Dodaj zadanie
-          </Link>
+          {addTaskHref && (
+            <Link href={addTaskHref} className={buttonVariants({ variant: 'outline' })}>Dodaj zadanie</Link>
+          )}
         </CardHeader>
         <CardContent>
           {tasks.open.length === 0 ? (

@@ -73,15 +73,22 @@ files['packages/contracts/src/generated/integration.ts'] = BANNER
   + emit('ORG_LINK', integ.ORG_LINK) + emit('FIELD_MAPPINGS', integ.FIELD_MAPPINGS)
   + emit('INGEST_PRECONDITIONS', integ.INGEST_PRECONDITIONS) + emit('SYNC_STALENESS', integ.SYNC_STALENESS)
   + (integ.DEVICE_AUTH ? emit('DEVICE_AUTH', integ.DEVICE_AUTH) : '')
-  + (integ.DEVICE_INGEST_PROTOCOL ? emit('DEVICE_INGEST_PROTOCOL', integ.DEVICE_INGEST_PROTOCOL) : '');
+  + (integ.DEVICE_INGEST_PROTOCOL ? emit('DEVICE_INGEST_PROTOCOL', integ.DEVICE_INGEST_PROTOCOL) : '')
+  + (integ.DEVICE_SECURITY ? emit('DEVICE_SECURITY', integ.DEVICE_SECURITY) : '')
+  + (integ.SYNTHETIC_TARGETS ? emit('SYNTHETIC_TARGETS', integ.SYNTHETIC_TARGETS) : '')
+  + (integ.PLATFORM_AI_CONFIG ? emit('PLATFORM_AI_CONFIG', integ.PLATFORM_AI_CONFIG) : '')
+  + (integ.AI_EGRESS ? emit('AI_EGRESS', integ.AI_EGRESS) : '')
+  + (integ.AI_ENV ? emit('AI_ENV', integ.AI_ENV) : '');
 
 // Protokół urządzeń jako JSON dla repozytorium silver-care-devices (ADR-022 pkt 6).
 // Firmware przypina wersję tego pliku zamiast przepisywać wartości z kontraktu.
+// security (B1, #355): profil zabezpieczeń i lista hostów dla check-secure-config i polityki adresów firmware'u.
 if (integ.DEVICE_INGEST_PROTOCOL) {
   files['packages/contracts/src/generated/device-protocol.json'] = JSON.stringify({
     $comment: 'WYGENEROWANE z contracts/integration.contract.mjs przez tools/sc-codegen.mjs — nie edytuj ręcznie.',
     auth: integ.DEVICE_AUTH,
     protocol: integ.DEVICE_INGEST_PROTOCOL,
+    ...(integ.DEVICE_SECURITY ? { security: integ.DEVICE_SECURITY } : {}),
   }, null, 2) + '\n';
 }
 

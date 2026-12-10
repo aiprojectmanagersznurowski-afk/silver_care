@@ -69,6 +69,22 @@ export const REQUIREMENTS = [
     ]
   },
   {
+    "id": "SUP-GLOBAL-AI-CONFIG",
+    "status": "TODO",
+    "risk": "HIGH",
+    "source": "SC-SUP-07",
+    "domain": "infra",
+    "statement": "Administrator platformy przełącza globalnego dostawcę transkrypcji STT (UpCloud lub Groq) oraz automatyczny fallback do Groq w widoku /admin/global-config przez atomowe RPC bez sekretów w bazie, z zachowaniem czasów segmentów i zatrzymaniem przed LLM przy błędzie redakcji.",
+    "acceptance": [
+      "Dostawca PRIVATE_EOG_VPS (EU_POLAND, BEARER_TOKEN, etapy TRANSCRIBE, REDACT) oraz polityka PLATFORM_AI_CONFIG są zdefiniowane w contracts/integration.contract.mjs, a zasób platform_ai_config i zdarzenie PLATFORM_AI_CONFIG_UPDATED w contracts/roles.contract.mjs",
+      "Tabela singleton platform_ai_config (id = true, poza organizations.settings) przechowuje wyłącznie wybór stt_provider i auto_fallback_enabled bez kluczy API ani tokenów; bezpośredni INSERT/UPDATE/DELETE z sesji aplikacyjnych jest zablokowany (wyłącznie atomowe RPC set_platform_ai_config dla super_admin z MFA i blokadą impersonacji)",
+      "Każda zmiana konfiguracji zapisuje w tej samej transakcji niemutowalny wpis PLATFORM_AI_CONFIG_UPDATED w audit_logs zawierający wyłącznie poprzednie i nowe ustawienia techniczne bez PII i bez sekretów",
+      "Starszy endpoint i workery Next.js respektują tę samą konfigurację STT (ręczny wybór Groq rusza bez konfiguracji STT na UpCloud, używa verbose_json i zapisuje rzeczywiste czasy segmentów z odpowiedzi dostawcy, odrzucając brak czasów), a fallback z UpCloud do Groq działa wyłącznie po błędzie sieci, przekroczeniu czasu lub HTTP 5xx (błąd konfiguracji, 4xx i niepoprawna odpowiedź kończą próbę z zerem żądań do Groq)",
+      "Redakcja weryfikuje własną konfigurację na swoim etapie i działa w trybie fail-closed: po nieudanej redakcji zadanie zatrzymuje się, a model LLM otrzymuje zero żądań",
+      "Widok /admin/global-config (wybór UpCloud / Groq oraz przełącznik Automatyczny fallback do Groq) i link w AdminSidebar są dostępne wyłącznie dla super_admin, blokują edycję przy impersonacji, prezentują obecność zmiennych środowiskowych wyłącznie jako boolean i badają /health prywatnego VPS po stronie serwera"
+    ]
+  },
+  {
     "id": "ADM-RESIDENT-ADD",
     "status": "TODO",
     "risk": "HIGH",
@@ -635,7 +651,7 @@ export const REQUIREMENTS = [
     "id": "VOICE-DEVICE-REGISTRY",
     "status": "TODO",
     "risk": "MEDIUM",
-    "source": "SC-ADM-24, ADR-022",
+    "source": "SC-ADM-26, ADR-022",
     "domain": "voice",
     "statement": "Kierownik placówki prowadzi rejestr urządzeń placówki. Urządzenia są wspólne: przedstawienie określa deklarowanego autora sesji, a wpis wydania jest opcjonalną ewidencją sprzętu.",
     "acceptance": [
@@ -645,6 +661,71 @@ export const REQUIREMENTS = [
       "Wpis wydania tworzy kierownik zmiany albo kierownik placówki i nie wyznacza autora nagrań",
       "Rejestracja, unieważnienie i wpis wydania trafiają do audit_logs",
       "Konto bliskiego nie widzi urządzeń ani wpisów wydania"
+    ]
+  },
+  {
+    "id": "VOICE-DEVICE-SECURITY",
+    "status": "TODO",
+    "risk": "HIGH",
+    "source": "SC-NUR-17/AC1",
+    "domain": "voice",
+    "statement": "Urządzenie z prawdziwymi danymi działa w profilu zabezpieczeń z DEVICE_SECURITY: Secure Boot V2, szyfrowanie flash i NVS, Secure Download, bez poleceń serwisowych.",
+    "acceptance": [
+      "Build produkcyjny przechodzi kontrolę profilu (check-secure-config) w CI na wygenerowanej konfiguracji",
+      "Obraz aplikacji zajmuje najwyżej DEVICE_SECURITY.imageBudget slotu OTA",
+      "Konfiguracja przez USB: PROVISION tylko na nieskonfigurowanym urządzeniu, wyłącznie https:// i host z DEVICE_SECURITY.hosts, żadna odpowiedź nie zawiera sekretów",
+      "FACTORY_RESET wymaga fizycznego potwierdzenia i fizycznie wymazuje nagrania oraz NVS",
+      "Klucz podpisujący nigdy nie trafia na serwer ani do CI"
+    ]
+  },
+  {
+    "id": "VOICE-DEVICE-CHECKIN",
+    "status": "TODO",
+    "risk": "MEDIUM",
+    "source": "SC-ADM-27",
+    "domain": "voice",
+    "statement": "Urządzenie w stacji zgłasza obecność (CHECKIN) i opcjonalnie wyjęcie ze stacji (CHECKOUT). Serwer liczy urządzenia w stacji wyłącznie ze zgłoszeń, bez danych osobowych.",
+    "acceptance": [
+      "CHECKIN po odłożeniu do stacji i co DEVICE_INGEST_PROTOCOL.presence.intervalMinutes w stacji",
+      "Urządzenie jest w stacji, gdy ostatnie zgłoszenie ma mniej niż presence.inStationMinutes; CHECKOUT kończy obecność od razu, a brak odpowiedzi na CHECKOUT niczego nie blokuje",
+      "Pola zgłoszenia wyłącznie techniczne (presence.body); fields.forbidden jak dla INIT",
+      "Panel Kierownika placówki pokazuje „W stacji: X z Y aktywnych”; urządzenia w rezerwie i unieważnione nie są liczone",
+      "Zgłoszenie nie wskazuje osoby i nie trafia do zestawień o pracownikach"
+    ]
+  },
+  {
+    "id": "VOICE-DEVICE-RETURN-ALERT",
+    "status": "TODO",
+    "risk": "HIGH",
+    "source": "SC-ADM-27",
+    "domain": "voice",
+    "statement": "Gdy aktywne urządzenie nie wróciło do stacji po zmianie, alert z etykietami urządzeń trafia SMS-em na wskazane numery (A6) i w aplikacji do Kierownika placówki (A8). Treść alertu nie zawiera danych osobowych ani linku.",
+    "acceptance": [
+      "Sprawdzenie po każdej zmianie z shift_definitions w Europe/Warsaw, z opóźnieniem 30–180 min (domyślnie 60)",
+      "Jeden SMS na zmianę i odbiorcę z listą brakujących urządzeń (klucz idempotencji A6). Jeden alert w aplikacji na zmianę i profil Kierownika placówki (klucz idempotencji A8)",
+      "Brak zgłoszeń wszystkich urządzeń = komunikat o możliwej awarii stacji, nie o zgubieniu",
+      "Do 5 numerów potwierdzonych kodem SMS, w tym służbowy numer Kierownika placówki, jeśli został skonfigurowany; w logach i audycie identyfikator odbiorcy, nigdy numer",
+      "Numer ma rodzaj: służbowy (domyślny) albo prywatny. Prywatny wymaga osobnego, zapisanego w audycie oświadczenia pracownika o dobrowolnym podaniu numeru (art. 22¹a KP), niezależnego od kodu SMS, który potwierdza tylko dostęp do numeru",
+      "Kierownik placówki usuwa numer od razu na prośbę pracownika, bez udziału Silver Care; ustawienia mówią, że alert dotyczy sprzętu i nie ustanawia dyżuru poza czasem pracy (art. 151⁵ KP)",
+      "Kolejka A6 przechowuje identyfikator odbiorcy. Bezpośrednio przed każdą próbą wysłania, również ponowieniem, serwer pobiera aktualny numer aktywnego i potwierdzonego odbiorcy. Usunięcie numeru lub wycofanie oświadczenia dla numeru prywatnego kończy zadanie bez wysłania SMS-a",
+      "Błąd dostawcy: ponowienie A6 do QUEUE_POLICY.maxAttempts; gdy A6 do co najmniej jednego odbiorcy wyczerpie próby, e-mail awaryjny A9 do Kierownika placówki, jeden na zmianę i profil (idempotencyKeyShiftProfile), także gdy zawiedzie kilka SMS-ów; powiadomienie A8 trafia do aplikacji niezależnie od wyniku A6",
+      "Zgłoszenie unieważnionego urządzenia wyzwala A7"
+    ]
+  },
+  {
+    "id": "VOICE-DEVICE-FIRMWARE-UPDATE",
+    "status": "TODO",
+    "risk": "HIGH",
+    "source": "SC-NUR-17/AC11",
+    "domain": "voice",
+    "statement": "Firmware aktualizuje się przez Wi-Fi w stacji obrazem podpisanym offline, z pierścieniami wdrożenia i cofnięciem po nieudanym starcie. Placówka nie może wstrzymać aktualizacji bezpieczeństwa (CRA, decyzja Michała z 2026-12-04).",
+    "acceptance": [
+      "Oferta aktualizacji w odpowiedzi CHECKIN: wersja, rozmiar, SHA-256, podpisany adres pobrania z krótką ważnością na hoście z DEVICE_SECURITY.hosts",
+      "Serwer przy przesłaniu sprawdza podpis kluczem publicznym pierścienia i odrzuca obraz niepodpisany albo podpisany innym kluczem",
+      "Urządzenie odrzuca wersję niższą albo równą obecnej; po starcie autotest, bez potwierdzenia powrót do poprzedniej wersji",
+      "Pierścienie test, pilot, all; publikacja i wstrzymanie wydania tylko super_admin, w audit_logs",
+      "Ustawienia placówki nie mają opcji wstrzymania aktualizacji bezpieczeństwa; wstrzymać wydanie może wyłącznie super_admin",
+      "Każde wydanie ma SBOM i notę zmian"
     ]
   },
   {
@@ -693,6 +774,19 @@ export const REQUIREMENTS = [
       "Trigger niemutowalności voice_sanitized_events blokuje ręczną edycję treści, zezwalając wyłącznie na wyzerowanie draft_note_id (ON DELETE SET NULL) przy retencji voice_draft_notes, kaskadowe usunięcie przy wymazaniu podopiecznego (RODO art. 17) oraz usunięcie po upływie retencji placówki (cleanup_expired_operational_reports, domyślnie 365 dni); wymazanie podopiecznego cofa powiązany raport operacyjny do status = DRAFT (lub no_data: true przy utracie wszystkich źródeł)",
       "Przy braku zdarzeń w okresie raportu generator zwraca jawny komunikat o braku danych bez fabrykowania faktów, a fakty operacyjne/placówkowe nie są wstrzykiwane do raportu rodzinnego daily_reports",
       "Dopuszczone fakty o podopiecznym z APP_GENERAL i DEVICE mogą zasilać wspólny szkic rodzinny wyłącznie po decyzji uprawnionego personelu, według REPORT-APPROVAL"
+    ]
+  },
+  {
+    "id": "OPERATIONAL-REPORT-TASK-GROUPS",
+    "status": "TODO",
+    "risk": "HIGH",
+    "source": "SC-ADM-28",
+    "domain": "reports",
+    "statement": "Działania z raportu operacyjnego są propozycjami, które Kierownik placówki może edytować, przypisać do aktywnej grupy zadaniowej własnej placówki lub odrzucić; zatwierdzone zadania trafiają atomowo do kolejki grupy z linkiem do raportu źródłowego i ochroną przed duplikacją.",
+    "acceptance": [
+      "Kierownik placówki zarządza grupami zadaniowymi i członkostwem personelu własnej placówki na trasie /admin/groups (archiwizacja grupy blokuje nowe przydziały i zachowuje dotychczasowe zadania); konfiguracja kategorii może wskazywać opcjonalną domyślną grupę własnej placówki",
+      "Propozycje działań raportu mają niezmienny identyfikator i wersję źródła; ponowienie lub równoczesny zapis na tym samym identyfikatorze propozycji nie tworzy duplikatu zadania (unikalność w bazie i atomowe RPC), a blokada przy wymaganej regeneracji chroni nieaktualną wersję",
+      "Członek grupy widzi zadania przypisane do swoich grup na trasie /staff/group-tasks, może przejąć zadanie do realizacji i oznaczyć je jako wykonane; link źródłowy prowadzi do /admin/reports/operational/[id] lub /staff/reports/operational/[id] zgodnie z uprawnieniami odbiorcy"
     ]
   },
   {
@@ -907,6 +1001,20 @@ export const REQUIREMENTS = [
     ]
   },
   {
+    "id": "SEC-DEV-TARGET-GUARD",
+    "status": "TODO",
+    "risk": "HIGH",
+    "source": "NFR-SEC-08, SEC-AI-001 (#375)",
+    "domain": "security",
+    "statement": "Skrypty deweloperskie, testy bazodanowe i E2E oraz automaty agentów łączą się wyłącznie z celami z SYNTHETIC_TARGETS; sprawdzenie następuje przed pierwszym połączeniem.",
+    "acceptance": [
+      "Lista dozwolonych celów pochodzi wyłącznie z SYNTHETIC_TARGETS w kontrakcie integracji",
+      "Brak adresu API albo bazy, host spoza listy, port spoza listy i niespójne hosty API i bazy kończą się odmową przed otwarciem połączenia",
+      "Tryb podglądu narzędzia czyszczenia bazy nie wypisuje adresów e-mail ani danych kont, tylko identyfikatory i liczby",
+      "Automat agenta nie kopiuje pliku .env.local do swojego katalogu roboczego"
+    ]
+  },
+  {
     "id": "SEC-AUDIT-APPEND-ONLY",
     "status": "TODO",
     "risk": "HIGH",
@@ -959,6 +1067,21 @@ export const REQUIREMENTS = [
     ]
   },
   {
+    "id": "SEC-AI-CI-SECRETS",
+    "status": "TODO",
+    "risk": "HIGH",
+    "source": "NFR-SEC-07, audyt SEC-AI-001 (#378)",
+    "domain": "security",
+    "statement": "CI wykrywa sekrety w zmianach kodu, a bramka weryfikacji działa wyłącznie na stałych wartościach testowych, bez dostępu do sekretów repozytorium.",
+    "acceptance": [
+      "Każdy pull request i push przechodzi skan sekretów (gitleaks) obejmujący wszystkie nowe commity; wykrycie sekretu kończy CI błędem",
+      "Pull request z wstawionym fałszywym kluczem nie przechodzi CI",
+      "Wyjątki skanera są jawne w .gitleaks.toml i obejmują wyłącznie zastępcze wartości testowe, nie całe katalogi kodu aplikacji",
+      "Job verify w .github/workflows/ci.yml nie odwołuje się do secrets.* — dostaje wyłącznie stałe wartości testowe",
+      "Raport ze skanu sekretów nie wypisuje wartości znalezionych sekretów (tryb redact)"
+    ]
+  },
+  {
     "id": "INFRA-PITR",
     "status": "DEFERRED",
     "risk": "MEDIUM",
@@ -992,31 +1115,35 @@ export const REQUIREMENTS = [
     "id": "INFRA-GROQ-TRANSCRIPTION",
     "status": "TODO",
     "risk": "HIGH",
-    "source": "ADR-009",
+    "source": "ADR-009, ADR-024",
     "domain": "infra",
-    "statement": "Transkrypcja surowego audio odbywa się przez Groq (USA, transfer na bazie SCC) wyłącznie na etapie TRANSCRIBE, przed redakcją danych medycznych.",
+    "statement": "Groq (USA, transfer na SCC z Customer DPA) jest jedynym zewnętrznym dostawcą AI: transkrypcja surowego audio (TRANSCRIBE) oraz etapy modelu językowego CLASSIFY, GENERATE, HANDOVER_STRUCTURE i TASK_PROPOSE.",
     "acceptance": [
       "Klucz GROQ_API_KEY występuje wyłącznie po stronie serwera, nigdy w warstwie klienta",
       "Zerowa retencja jest ręcznie potwierdzona i włączona w panelu Groq przed pierwszym wdrożeniem produkcyjnym — nie zakładana jako domyślna",
-      "Model generujący raport dla bliskich działa w infrastrukturze UE, nie w Groq",
+      "Raport dla bliskich (GENERATE) powstaje w Groq wyłącznie z transkryptu po REDACT; treść MEDICAL trafia do modelu tylko na etapach HANDOVER_STRUCTURE i TASK_PROPOSE (ścieżka personelu)",
+      "Kod wywołuje wyłącznie modele z PROVIDERS.GROQ.allowedModels; odpowiedź 404 albo inny błąd kończy się błędem, bez próby modelu zastępczego",
       "Przekroczenie darmowego limitu (2000 żądań/dzień, 8h audio/dzień) jest monitorowane, żeby uniknąć nieplanowanych kosztów"
     ]
   },
   {
-    "id": "INFRA-GROQ-DEMO-INTERIM",
+    "id": "SEC-AI-LLM-EGRESS",
     "status": "TODO",
     "risk": "HIGH",
-    "source": "ADR-015, ADR-021",
+    "source": "NFR-SEC-08, audyt SEC-AI-001 (#377), ADR-024",
     "domain": "infra",
-    "statement": "Gdy brak klucza modelu EU, CLASSIFY, GENERATE oraz etapy przekazania zmiany (HANDOVER_STRUCTURE, TASK_PROPOSE) mogą tymczasowo korzystać z Groq wyłącznie w jawnie włączonym trybie demo (ALLOW_DEMO_GROQ_FALLBACK=true), przed podpisaniem DPA, ograniczone do danych syntetycznych.",
+    "statement": "Wywołania zewnętrznych modeli AI wychodzą wyłącznie na dokładne adresy z AI_EGRESS dla danego etapu i jawnie zatwierdzonego trybu danych, z konfiguracją wyłącznie ze zmiennych AI_ENV; brak lub nieznany tryb oznacza odmowę.",
     "acceptance": [
-      "Sama obecność GROQ_API_KEY nie aktywuje trybu demo — wymagana osobna zmienna ALLOW_DEMO_GROQ_FALLBACK=true",
-      "Klucz EU ma pierwszeństwo nad trybem demo, jeśli oba są obecne",
-      "Nieprawidłowy EU_LLM_ENDPOINT nadal kończy się błędem [EU-LLM-REGION] niezależnie od trybu demo",
-      "Każde użycie trybu demo zostawia ślad w logu serwera bez PII i bez treści promptu",
-      "Wpis GROQ_DEMO_LLM w PROVIDERS ma transferMechanism, exceptionApprovedBy i exceptionReason zgodnie z R22",
-      "Ta sama ścieżka kodu dla każdej organizacji — dostawca modelu wynika wyłącznie z konfiguracji, bez rozgałęzień „organizacja demo”",
-      "Treść MEDICAL z nagrania przekazania może trafić do modelu tylko na etapach HANDOVER_STRUCTURE i TASK_PROPOSE, nigdy na etapie GENERATE raportu dla bliskich"
+      "Lista AI_EGRESS w integration.contract.mjs określa schemat, host i ścieżkę każdego dozwolonego endpointu oraz etapy i tryby danych, a kod importuje ją z @silvercare/contracts",
+      "Host kończący się na .eu (np. x.eu) ani host z przedrostkiem eu-/europe- (np. eu-x.attacker.com) nie jest dozwolony, jeśli dokładnego adresu nie ma na liście; adres api.mistral.ai jest odrzucany na każdym etapie",
+      "Endpoint z listy użyty na etapie, którego wpis nie obejmuje, jest odrzucany przed wysłaniem żądania",
+      "Tryb danych pochodzi ze zmiennej VOICE_DATA_MODE o wartości real albo synthetic; brak zmiennej albo wartość nieznana kończy się odmową bez żadnego żądania sieciowego",
+      "Lokalny mock (localhost, 127.0.0.1) jest dozwolony wyłącznie w trybie synthetic",
+      "Kod aplikacji czyta wyłącznie zmienne AI z AI_ENV.vars; żadna nazwa z AI_ENV.retired nie występuje w apps/ (reguła bramki ai-env-allowlist)",
+      "Pole ai_model raportu (daily_reports i raporty operacyjne) zawiera model faktycznie użyty w żądaniu, w postaci groq/<model>; nazwa modelu nie pochodzi z osobnej zmiennej środowiskowej",
+      "Ta sama ścieżka kodu dla każdej organizacji i obu trybów danych — dostawca i model wynikają wyłącznie z kontraktu i AI_ENV, bez rozgałęzień „demo”",
+      "Log wywołania modelu zawiera wyłącznie kody techniczne i status HTTP, bez PII, bez treści promptu i bez treści odpowiedzi",
+      "Kod aplikacji nie wczytuje plików .env z dysku w czasie działania — konfiguracja pochodzi wyłącznie ze środowiska procesu"
     ]
   }
 ] as const;

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { checkWrite, kkConfig } from '../../tools/guard-core.mjs'
+import * as guard from '../../tools/guard-core.mjs'
+
+const { checkWrite, kkConfig } = guard
 
 /**
  * @REQ: SEC-NO-PII-LOGS
@@ -68,5 +70,26 @@ describe('Reguła adr008-error-object-logging (@REQ: SEC-NO-PII-LOGS)', () => {
     for (const entry of rule().allowIn || []) {
       expect([...ALWAYS_ALLOWED, ...DEBT_2026_12_04], `nowy wyjątek „${entry}”`).toContain(entry)
     }
+  })
+})
+// Review #387 (Darek, 2026-12-04): skan w verify.sh nie może powielać w logu CI treści linii,
+// w której reguła znalazła adres albo sekret. Wynik: ścieżka, numer linii i identyfikator reguły.
+describe('Wynik skanu reguł w verify.sh bez treści kodu (@REQ: SEC-NO-PII-LOGS)', () => {
+  const SECRET_LINE = "console.error('kierownik.syntetyczny@example.test SYNTH-SECRET-9c1d', err)"
+  const formatRuleScan = (guard as Record<string, unknown>).formatRuleScan as
+    ((rule: unknown, path: string, text: string) => string[]) | undefined
+
+  it('skan zwraca ścieżkę, linię i regułę, bez treści linii @REQ: SEC-NO-PII-LOGS', () => {
+    expect(typeof formatRuleScan).toBe('function')
+    const out = formatRuleScan!(rule(), 'apps/web/src/lib/example.ts', `const a = 1\n${SECRET_LINE}\n`)
+    expect(out).toEqual([`apps/web/src/lib/example.ts:2: [${RULE}]`])
+    expect(out.join('\n')).not.toContain('example.test')
+    expect(out.join('\n')).not.toContain('SYNTH-SECRET')
+  })
+
+  it('skan reguły callArgs sprawdza argumenty wywołania, nie każdą nazwę w pliku @REQ: SEC-NO-PII-LOGS', () => {
+    const pii = kkConfig.forbiddenPatterns.find((p: { id: string }) => p.id === 'adr008-pii-logging')
+    const text = "const adminEmail = form.email\nconsole.info('[X] sent', count)\nconsole.error('[X]', fn(a), adminEmail)\n"
+    expect(formatRuleScan!(pii, 'apps/web/src/lib/example.ts', text)).toEqual(['apps/web/src/lib/example.ts:3: [adr008-pii-logging]'])
   })
 })

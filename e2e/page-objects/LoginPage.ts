@@ -55,7 +55,9 @@ export class LoginPage {
 
   async login(email: string, pass: string) {
     await this.revealForm();
-    await this.fillEmail(email);
+    // W WebKit fill() potrafi pozostawić puste pole e-mail w formularzu logowania.
+    await this.emailInput.clear();
+    await this.emailInput.pressSequentially(email);
     await this.fillPassword(pass);
     await this.submit();
   }

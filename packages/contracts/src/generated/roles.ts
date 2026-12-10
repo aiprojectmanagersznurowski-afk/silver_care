@@ -105,6 +105,10 @@ export const RESOURCES = [
   "voice_segments",
   "voice_assignment_queue",
   "voice_retention_settings",
+  "voice_device_presence",
+  "device_alert_recipients",
+  "device_alert_settings",
+  "device_firmware_releases",
   "organization_feature_flags",
   "voice_sanitized_events",
   "organization_report_configs",
@@ -114,7 +118,12 @@ export const RESOURCES = [
   "operational_report_jobs",
   "voice_storage_deletions",
   "voice_app_report_jobs",
-  "shift_task_voice_suggestions"
+  "shift_task_voice_suggestions",
+  "operational_task_groups",
+  "operational_task_group_members",
+  "operational_report_action_proposals",
+  "operational_group_tasks",
+  "platform_ai_config"
 ] as const;
 
 export const MATRIX = [
@@ -492,6 +501,56 @@ export const MATRIX = [
     "delete": []
   },
   {
+    "resource": "voice_device_presence",
+    "read": [
+      "org_admin:own"
+    ],
+    "create": [],
+    "update": [],
+    "delete": []
+  },
+  {
+    "resource": "device_alert_recipients",
+    "read": [
+      "org_admin:own"
+    ],
+    "create": [
+      "org_admin:own"
+    ],
+    "update": [
+      "org_admin:own"
+    ],
+    "delete": [
+      "org_admin:own"
+    ]
+  },
+  {
+    "resource": "device_alert_settings",
+    "read": [
+      "org_admin:own"
+    ],
+    "create": [
+      "org_admin:own"
+    ],
+    "update": [
+      "org_admin:own"
+    ],
+    "delete": []
+  },
+  {
+    "resource": "device_firmware_releases",
+    "read": [
+      "super_admin"
+    ],
+    "create": [
+      "super_admin"
+    ],
+    "update": [
+      "super_admin"
+    ],
+    "delete": []
+  },
+  {
     "resource": "voice_captures",
     "read": [],
     "create": [],
@@ -645,6 +704,70 @@ export const MATRIX = [
       "nurse:shift_lead"
     ],
     "delete": []
+  },
+  {
+    "resource": "platform_ai_config",
+    "read": [
+      "super_admin"
+    ],
+    "create": [],
+    "update": [],
+    "delete": []
+  },
+  {
+    "resource": "operational_task_groups",
+    "read": [
+      "org_admin:own",
+      "nurse:own"
+    ],
+    "create": [
+      "org_admin"
+    ],
+    "update": [
+      "org_admin:own"
+    ],
+    "delete": []
+  },
+  {
+    "resource": "operational_task_group_members",
+    "read": [
+      "org_admin:own",
+      "nurse:own"
+    ],
+    "create": [
+      "org_admin"
+    ],
+    "update": [],
+    "delete": [
+      "org_admin:own"
+    ]
+  },
+  {
+    "resource": "operational_report_action_proposals",
+    "read": [
+      "org_admin:own",
+      "nurse:own"
+    ],
+    "create": [],
+    "update": [
+      "org_admin:own"
+    ],
+    "delete": []
+  },
+  {
+    "resource": "operational_group_tasks",
+    "read": [
+      "org_admin:own",
+      "nurse:own"
+    ],
+    "create": [
+      "org_admin"
+    ],
+    "update": [
+      "org_admin:own",
+      "nurse:own"
+    ],
+    "delete": []
   }
 ] as const;
 
@@ -658,7 +781,8 @@ export const AUDIT_REQUIREMENTS = {
     "role_change",
     "impersonation",
     "report_publish",
-    "access_revoke"
+    "access_revoke",
+    "PLATFORM_AI_CONFIG_UPDATED"
   ],
   "legalBases": [
     "RODO_ERASURE_REQUEST",

@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
 import { checkWrite, kkConfig } from '../../tools/guard-core.mjs'
 
@@ -55,7 +56,53 @@ describe('Reguła adr008-pii-logging (@REQ: SEC-NO-PII-LOGS)', () => {
     }
   })
 
+  // Review #386 (Darek, 2026-12-04): analiza obejmuje argumenty całego wywołania, nie tekst do pierwszego „)”.
+  it('zagnieżdżone wywołanie przed danymi osobowymi nie ucina analizy @REQ: SEC-NO-PII-LOGS', () => {
+    for (const code of [
+      "console.error('x', errorCodeForLog(err), adminEmail)",
+      "console.warn('x', fn(a, g(b)), user.phone)",
+      "console.info('x', String(count), `link: ${inviteUrl}`)",
+    ]) {
+      expect(blocked(code), code).toBe(true)
+    }
+  })
+
+  it('nawias w tekście nie ucina analizy @REQ: SEC-NO-PII-LOGS', () => {
+    expect(blocked("console.error('nie udało się (krok 2)', adminEmail)")).toBe(true)
+    expect(blocked("console.error(')', token)")).toBe(true)
+  })
+
+  it('wywołanie w wielu liniach i klucz w nawiasach @REQ: SEC-NO-PII-LOGS', () => {
+    expect(blocked("console.log(\n  '[X]',\n  compute(a),\n  payload['email'],\n)")).toBe(true)
+  })
+
+  it('wywołanie z zagnieżdżeniem bez danych osobowych przechodzi @REQ: SEC-NO-PII-LOGS', () => {
+    expect(blocked("console.error('[ADMIN_INVITE] unexpected', errorCodeForLog(err), residentId)")).toBe(false)
+  })
+
   it('nie dotyczy testów @REQ: SEC-NO-PII-LOGS', () => {
     expect(checkWrite('tests/logic/example.test.ts', "console.log('x', adminEmail)").blocked).toBe(false)
+  })
+})
+
+// Review #386 (Darek, P1): hook Claude .claude/hooks/guard-forbidden.mjs to drugi konsument reguł. Próba przez
+// rzeczywisty punkt wejścia: JSON na stdin jak z Claude Code, kod wyjścia 2 = zapis zablokowany.
+describe('Hook guard-forbidden stosuje regułę jak guard-core (@REQ: SEC-NO-PII-LOGS)', () => {
+  const runHook = (content: string) =>
+    spawnSync(process.execPath, ['.claude/hooks/guard-forbidden.mjs'], {
+      input: JSON.stringify({ tool_input: { file_path: FILE, content } }),
+      env: { ...process.env, CLAUDE_PROJECT_DIR: process.cwd() },
+      encoding: 'utf8',
+    })
+
+  it('przepuszcza nazwę pola poza logiem @REQ: SEC-NO-PII-LOGS', () => {
+    const res = runHook("const adminEmail = form.email\nawait sendInvite(adminEmail, inviteUrl, token)\n")
+    expect(res.status, res.stderr).toBe(0)
+  })
+
+  it('blokuje zapis danych osobowych do logu, także po zagnieżdżonym wywołaniu @REQ: SEC-NO-PII-LOGS', () => {
+    const res = runHook("console.error('[X]', errorCodeForLog(err), adminEmail)\n")
+    expect(res.status).toBe(2)
+    expect(res.stderr).toContain(RULE)
   })
 })

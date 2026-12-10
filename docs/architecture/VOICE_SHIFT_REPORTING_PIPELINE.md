@@ -123,8 +123,9 @@ Osoba, która wykonała obchód, rejestruje jego wykonanie. Kierownik zmiany wer
 |---|---|
 | `VOICE_PRIVATE_STT_URL` | HTTPS bez przekierowań. `POST` przesyła bajty pliku i jego `Content-Type`. Zwróć JSON `{"segments":[{"start_ms":0,"end_ms":1800,"text":"Przykładowa wypowiedź."}]}`. Czasy są w milisekundach od początku pliku. Segmenty mają dodatnią długość, idą kolejno, nie nakładają się i mają po najwyżej 12 000 znaków tekstu. Limit to 250 segmentów na odpowiedź. |
 | `VOICE_PRIVATE_REDACT_URL` | Inna ścieżka HTTPS w tym samym originie co STT, bez przekierowań. `POST` przyjmuje JSON `{"text":"…"}` i zwraca `{"redacted_transcript":"…"}` po usunięciu danych identyfikujących i medycznych. Pusty ciąg oznacza, że po redakcji nie zostało nic do klasyfikacji. Awarię usługi sygnalizuj błędem HTTP. |
-| `VOICE_PRIVATE_STT_TOKEN` | Wspólny server-side token Bearer do prywatnego STT i redakcji. Przy lokalnym TLS dodaj certyfikat wystawcy do zaufanych certyfikatów procesu Node, np. przez `NODE_EXTRA_CA_CERTS`. |
-| `EU_LLM_API_KEY`, `EU_LLM_ENDPOINT` i `EU_LLM_MODEL` | Konfiguracja dozwolonego modelu w EOG. Do tego etapu trafia materiał po redakcji. |
+| `VOICE_PRIVATE_TOKEN` | Wspólny server-side token Bearer do prywatnego STT i redakcji (dawne `VOICE_PRIVATE_STT_TOKEN` i `VOICE_PRIVATE_REDACT_TOKEN` są wycofane, ADR-024). Przy lokalnym TLS dodaj certyfikat wystawcy do zaufanych certyfikatów procesu Node, np. przez `NODE_EXTRA_CA_CERTS`. |
+| `GROQ_API_KEY` i opcjonalnie `GROQ_LLM_MODEL` | Model językowy Groq dla klasyfikacji, raportu i przekazania zmiany (ADR-024). Adres pochodzi z `AI_EGRESS`, model z `PROVIDERS.GROQ.allowedModels`. Do tego etapu trafia materiał po redakcji. |
+| `VOICE_DATA_MODE` | `real` albo `synthetic`. Brak wartości zatrzymuje każde wywołanie modelu AI (`SEC-AI-LLM-EGRESS`). |
 | `CRON_SECRET` | Bearer dla `GET /api/cron/process-voice-captures`. Produkcyjnie cyklicznie wywołuje go planista HTTPS. W lokalnej próbie możesz uruchomić kilka kolejnych przebiegów ręcznie. |
 
 Z terminala uruchom worker i sprawdź wynik wraz z kodem HTTP. Polecenie korzysta z istniejącej zmiennej środowiskowej.

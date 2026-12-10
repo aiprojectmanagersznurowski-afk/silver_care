@@ -68,10 +68,12 @@ export function ResidentCard({ card, backHref, backLabel, reportsHref, voiceEnab
     })
   }
   if (has('tasks') && card.tasks) {
+    const taskPath = card.access.role === 'org_admin' ? '/admin/shifts/tasks' : '/staff/shift-tasks'
+    const addTaskHref = card.access.readOnly ? undefined : `${taskPath}?resident=${resident.id}`
     tabs.push({
       id: 'tasks',
       label: labelOf('tasks'),
-      content: <ResidentTasksSection tasks={card.tasks} addTaskHref={`/staff/shift-tasks?resident=${resident.id}`} />,
+      content: <ResidentTasksSection tasks={card.tasks} addTaskHref={addTaskHref} />,
     })
   }
   if (has('family')) tabs.push({ id: 'family', label: labelOf('family'), content: <ResidentFamilyCard resident={resident} relativeLinks={relativeLinks} canInvite={card.canInviteFamily} /> })

@@ -17,51 +17,129 @@ export const PROVIDERS = [
   { id: 'TERRA',  kind: 'AGGREGATOR', status: 'PLANNED', region: 'UNKNOWN', auth: 'API_KEY', desc: 'Agregator wielu producentów. Uniezależnia od jednego dostawcy.' },
 
   /**
-   * GROQ — transkrypcja audio (ADR-009, rozstrzygnięte 2026-08-27).
+   * GROQ — jedyny zewnętrzny dostawca AI (ADR-009 dla TRANSCRIBE, ADR-024 dla etapów LLM).
    *
-   * Jedyny dostawca w systemie z UDOKUMENTOWANYM WYJĄTKIEM od reguły „dane nie
-   * opuszczają EOG". Infrastruktura Groq jest podstawowo w USA — transfer surowego
-   * audio odbywa się na bazie standardowych klauzul umownych (SCC), nie fizycznej
-   * rezydencji w Europejskim Obszarze Gospodarczym.
+   * Udokumentowany wyjątek od reguły „dane nie opuszczają EOG" (INFRA-EU-REGION, R22): Groq
+   * przetwarza w USA, bez regionu UE. Transfer na SCC (moduły 2 i 3) z Groq Customer DPA,
+   * zawartego przez akceptację Services Agreement na koncie firmowym Silver Care. Globalna
+   * zerowa retencja (Global ZDR) włączona w panelu Groq, potwierdzona 2026-12-03 (#365).
    *
-   * Wyjątek jest ograniczony do etapu TRANSCRIBE w potoku głosowym (surowe audio,
-   * PRZED klasyfikacją strumieni i redakcją z ADR-007). Transkrypt tekstowy, po
-   * usunięciu danych medycznych, trafia do modelu generującego raport wyłącznie
-   * w infrastrukturze europejskiej. Wyjątek dotyczy więc jednego, izolowanego
-   * etapu — nie całego potoku.
+   * Od 2026-12-07 Groq obsługuje także etapy modelu językowego: decyzja Michała i Darka,
+   * rezygnacja z Mistrala (ADR-024, zastępuje ADR-015). Granica MDR bez zmian: GENERATE
+   * dostaje wyłącznie transkrypt po REDACT (ADR-007), a treść MEDICAL trafia do modelu tylko
+   * na etapach HANDOVER_STRUCTURE i TASK_PROPOSE, czyli na ścieżce personelu (ADR-021).
+   *
+   * Dozwolone są wyłącznie modele produkcyjne Groq: DPA nie obejmuje usług Beta ani modeli
+   * w wersji preview (Services Agreement §3.6). Modeli „Compound" nie używamy, bo wnoszą
+   * dodatkowych podprzetwarzających.
    */
   {
-    id: 'GROQ', kind: 'TRANSCRIPTION', status: 'ACTIVE', region: 'US', auth: 'API_KEY',
-    transferMechanism: 'SCC',
-    exceptionApprovedBy: 'Michal, 2026-08-27',
-    exceptionReason: 'Darmowy poziom (2000 żądań/dzień, 8h audio/dzień) eliminuje koszt transkrypcji w MVP dla piętnastu do dwudziestu pięciu pensjonariuszy. Umowa powierzenia istnieje, zerowa retencja dostępna do ręcznego włączenia. Wyjątek ograniczony do surowego audio przed redakcją — transkrypt zredagowany i wygenerowany raport zostają w infrastrukturze UE.',
+    id: 'GROQ', kind: 'AI', status: 'ACTIVE', region: 'US', auth: 'API_KEY',
+    transferMechanism: 'SCC (moduły 2 i 3) z Groq Customer DPA z 15.10.2025, zawartego przez akceptację Services Agreement na koncie firmowym Silver Care.',
+    exceptionApprovedBy: 'Michal, 2026-08-27 (TRANSCRIBE, ADR-009); Michal i Darek, 2026-12-03 i 2026-12-07 (etapy LLM, #365, ADR-024)',
+    exceptionReason: 'Groq jest jedynym zewnętrznym dostawcą AI po rezygnacji z Mistrala (decyzja Michała i Darka, 2026-12-07). Transkrypcja surowego audio oraz klasyfikacja, raport dla bliskich i przekazanie zmiany idą do jednego dostawcy z jedną umową powierzenia i globalną zerową retencją. Granica MDR pozostaje w potoku: raport dla bliskich powstaje wyłącznie z transkryptu po redakcji danych medycznych.',
     requiresManualZeroRetentionToggle: true,
-    desc: 'Whisper Large v3 Turbo przez GroqCloud. Transkrypcja surowego audio na etapie TRANSCRIBE, zanim transkrypt trafi do klasyfikatora strumieni.',
+    zeroRetention: true,
+    stages: ['TRANSCRIBE', 'CLASSIFY', 'GENERATE', 'HANDOVER_STRUCTURE', 'TASK_PROPOSE'],
+    allowedModels: { TRANSCRIBE: ['whisper-large-v3'], LLM: ['llama-3.3-70b-versatile'] },
+    desc: 'GroqCloud (OpenAI-compatible API). Whisper do transkrypcji i model językowy do etapów CLASSIFY, GENERATE, HANDOVER_STRUCTURE i TASK_PROPOSE. Adresy wyłącznie z AI_EGRESS, zmienne wyłącznie z AI_ENV.',
   },
   /**
-   * GROQ_DEMO_LLM — tymczasowy fallback CLASSIFY/GENERATE na czas demo (ADR-015, 2026-10-06).
-   *
-   * Odrębny wpis od `GROQ` powyżej celowo: ten dotyczy innych etapów (CLASSIFY, GENERATE,
-   * nie TRANSCRIBE) i ma inną podstawę prawną — a raczej jej BRAK. DPA z Groq na te dwa
-   * etapy nie jest podpisane (stan na 2026-10-06, zob.
-   * docs/REJESTR_PODMIOTOW_PRZETWARZAJACYCH.md). Dopuszczony wyłącznie jako jawnie włączany
-   * wyjątek demo (zmienna ALLOW_DEMO_GROQ_FALLBACK, odrębna od GROQ_API_KEY), ograniczony do
-   * danych syntetycznych — nigdy rzeczywistych danych pensjonariuszy. Gdy DPA zostanie
-   * podpisane, ten wpis traci status wyjątku i może zostać scalony z GROQ albo zastąpiony
-   * wpisem bez słowa „demo".
+   * PRIVATE_EOG_VPS — własna infrastruktura AI Silver Care w EOG (SC-SUP-07, SUP-GLOBAL-AI-CONFIG).
+   * Serwer VPS na UpCloud (Warszawa, PL) obsługujący prywatne STT (faster-whisper)
+   * oraz redakcję PII/medyczną po HTTPS z uwierzytelnieniem Bearer token.
    */
   {
-    id: 'GROQ_DEMO_LLM', kind: 'LLM_DEMO_INTERIM', status: 'ACTIVE', region: 'US', auth: 'API_KEY',
-    transferMechanism: 'BRAK — DPA z Groq na CLASSIFY/GENERATE nie jest podpisane, w trakcie negocjacji (stan 2026-10-06). Patrz docs/REJESTR_PODMIOTOW_PRZETWARZAJACYCH.md.',
-    exceptionApprovedBy: 'Michal, 2026-10-06; rozszerzenie na przekazanie zmiany: Michal, 2026-10-29 (ADR-021)',
-    exceptionReason: 'Wyjątek na czas demonstracji i product discovery przed podpisaniem DPA. Od 2026-10-29 (ADR-021) obejmuje także przekazanie zmiany i propozycje zadań (HANDOVER_STRUCTURE, TASK_PROPOSE), łącznie z treścią MEDICAL z nagrania przekazania — wyłącznie ścieżka personelu, nigdy raport dla bliskich. Testy idą tą samą ścieżką kodu co produkcja, bez rozgałęzień „organizacja demo”. Dotyczy jedynie danych syntetycznych/testowych (w produkcyjnej bazie brak prawdziwych pensjonariuszy, potwierdzone 2026-10-29) — zakazane użycie z rzeczywistymi danymi pensjonariuszy do czasu ukończenia DPA albo przełączenia na model w UE. Wymaga jawnej zmiennej ALLOW_DEMO_GROQ_FALLBACK=true, niezależnej od GROQ_API_KEY używanego już do transkrypcji w wpisie GROQ powyżej.',
-    requiresManualZeroRetentionToggle: false,
-    demoOnly: true,
-    dpaStatus: 'PENDING',
-    stages: ['CLASSIFY', 'GENERATE', 'HANDOVER_STRUCTURE', 'TASK_PROPOSE'],
-    desc: 'llama-3.3-70b-versatile przez Groq OpenAI-compatible endpoint. Zamiennik CLASSIFY/GENERATE (ADR-015) oraz etapów przekazania zmiany HANDOVER_STRUCTURE/TASK_PROPOSE (ADR-021) przed podpisaniem DPA. Domyślnie wyłączony — nieaktywny bez ALLOW_DEMO_GROQ_FALLBACK=true. Dostawca wybierany konfiguracją, ta sama ścieżka kodu dla każdej organizacji.',
+    id: 'PRIVATE_EOG_VPS',
+    kind: 'AI_PRIVATE_INFRA',
+    status: 'ACTIVE',
+    region: 'EU_POLAND',
+    auth: 'BEARER_TOKEN',
+    stages: ['TRANSCRIBE', 'REDACT'],
+    allowedModels: ['faster-whisper'],
+    zeroRetention: true,
+    desc: 'Własny serwer VPS Silver Care w EOG (UpCloud Warszawa, HTTPS + Bearer token). Obsługuje prywatne STT (/v1/private/stt) oraz redakcję PII/medyczną (/v1/private/redact) bez transferu danych poza EOG.',
   },
+  // SMSAPI (B1, #345 F3; region i umowa potwierdzone przez Michała 2026-12-04).
+  { id: 'SMSAPI', kind: 'SMS', status: 'ACTIVE', region: 'EU', auth: 'API_KEY',
+    desc: 'Bramka SMS (powiadomienia do bliskich F1, alert A6). Treść bez danych osobowych i bez linków w A6. Umowa powierzenia: DPA SMSAPI z 23.07.2025. Wykaz integratorów UKE.' },
 ];
+
+/** Globalna konfiguracja dostawcy transkrypcji STT i automatycznego fallbacku do Groq (SC-SUP-07, SUP-GLOBAL-AI-CONFIG). */
+export const PLATFORM_AI_CONFIG = {
+  resource: 'platform_ai_config',
+  singletonId: true,
+  forbiddenStorage: 'organizations.settings',
+  writePathPolicy: 'RPC_ONLY',
+  writeRpc: 'set_platform_ai_config',
+  managedBy: ['super_admin'],
+  blockImpersonation: true,
+  neverStoreSecretsInDb: true,
+  auditAction: 'PLATFORM_AI_CONFIG_UPDATED',
+  sttProviders: ['private_vps', 'groq'],
+  sttFallbackProvider: 'groq',
+  redactFailClosed: true,
+  defaults: {
+    sttProvider: 'private_vps',
+    autoFallbackEnabled: false,
+  },
+  status: 'STABLE',
+};
+
+/**
+ * Dokładna lista endpointów zewnętrznych modeli AI per etap i tryb danych (SEC-AI-LLM-EGRESS, #377).
+ *
+ * Kod nie ocenia „europejskości" ani zaufania po nazwie hosta: żądanie wychodzi wyłącznie na adres
+ * z tej listy (schemat + host + ścieżka), dla etapu i trybu danych, w którym adres jest dozwolony.
+ *
+ * Tryb danych pochodzi ze zmiennej VOICE_DATA_MODE i musi mieć jedną z wartości `dataModes`.
+ * Brak zmiennej albo wartość nieznana = odmowa każdego wywołania zewnętrznego modelu (fail-closed).
+ *
+ * Od 2026-12-07 jedynym zewnętrznym dostawcą jest Groq (ADR-024). Prywatny VPS w EOG
+ * (PRIVATE_EOG_VPS, TRANSCRIBE/REDACT) jest własną infrastrukturą i nie podlega tej liście —
+ * jego adres i token kontroluje PLATFORM_AI_CONFIG.
+ */
+export const AI_EGRESS = {
+  dataModeEnv: 'VOICE_DATA_MODE',
+  dataModes: ['real', 'synthetic'],
+  llmStages: ['CLASSIFY', 'GENERATE', 'HANDOVER_STRUCTURE', 'TASK_PROPOSE'],
+  endpoints: [
+    {
+      id: 'GROQ_CHAT', provider: 'GROQ', region: 'US', url: 'https://api.groq.com/openai/v1/chat/completions',
+      stages: ['CLASSIFY', 'GENERATE', 'HANDOVER_STRUCTURE', 'TASK_PROPOSE'], dataModes: ['real', 'synthetic'],
+    },
+    {
+      id: 'GROQ_STT', provider: 'GROQ', region: 'US', url: 'https://api.groq.com/openai/v1/audio/transcriptions',
+      stages: ['TRANSCRIBE'], dataModes: ['real', 'synthetic'],
+    },
+  ],
+  // Lokalny mock deweloperski: tylko w trybie synthetic, tylko http(s)://localhost lub 127.0.0.1.
+  localMock: { hosts: ['localhost', '127.0.0.1'], dataModes: ['synthetic'] },
+  status: 'STABLE',
+};
+
+/**
+ * Jedyne zmienne środowiskowe konfiguracji AI (SEC-AI-LLM-EGRESS, ADR-024).
+ *
+ * Kod czyta wyłącznie zmienne z `vars`. Nazwy z `retired` nie mają prawa pojawić się w kodzie
+ * aplikacji — pilnuje tego reguła bramki `ai-env-allowlist`. `.env.example` i karta diagnostyki
+ * Super Admina biorą nazwy i opisy stąd. `secret: true` = wartości nigdy nie wypisujemy.
+ */
+export const AI_ENV = {
+  vars: [
+    { name: 'GROQ_API_KEY', secret: true, required: true, purpose: 'Klucz Groq: transkrypcja i etapy modelu językowego' },
+    { name: 'GROQ_LLM_MODEL', secret: false, required: false, purpose: 'Model językowy Groq z PROVIDERS.GROQ.allowedModels.LLM; domyślnie pierwszy z listy' },
+    { name: 'VOICE_DATA_MODE', secret: false, required: true, purpose: 'Tryb danych środowiska: real albo synthetic (AI_EGRESS.dataModes)' },
+    { name: 'VOICE_PRIVATE_STT_URL', secret: false, required: false, purpose: 'Prywatny endpoint STT na UpCloud (HTTPS); wymagany, gdy transkrypcja idzie przez prywatny VPS' },
+    { name: 'VOICE_PRIVATE_REDACT_URL', secret: false, required: true, purpose: 'Prywatny endpoint redakcji tekstu na UpCloud (HTTPS)' },
+    { name: 'VOICE_PRIVATE_TOKEN', secret: true, required: true, purpose: 'Token Bearer prywatnego VPS, wspólny dla STT i redakcji' },
+  ],
+  retired: [
+    'EU_LLM_API_KEY', 'MISTRAL_API_KEY', 'EU_LLM_ENDPOINT', 'EU_LLM_MODEL', 'REPORT_LLM_MODEL', 'LLM_API_KEY',
+    'ALLOW_DEMO_GROQ_FALLBACK', 'VOICE_REAL_DATA_PILOT', 'VOICE_PRIVATE_STT_TOKEN', 'VOICE_PRIVATE_REDACT_TOKEN',
+  ],
+  status: 'STABLE',
+};
 
 /** Mapowanie pensjonariusza na konto u dostawcy. Jeden rdzeń, wiele powiązań. */
 export const WEARABLE_LINK = {
@@ -110,8 +188,9 @@ export const INGEST_PRECONDITIONS = [
 export const SYNC_STALENESS = { thresholdHours: 6, message: 'Urządzenie obecnie poza zasięgiem huba', kind: 'INFORMATIONAL', status: 'STABLE' };
 
 /**
- * Uwierzytelnienie urządzenia nagrywającego (ADR-022, SC-ADM-24). Urządzenie to nie użytkownik:
- * token nie daje odczytu żadnych danych, wyłącznie przyjęcie nagrań tego urządzenia.
+ * Uwierzytelnienie urządzenia nagrywającego (ADR-022, SC-ADM-26). Urządzenie to nie użytkownik:
+ * token nie daje odczytu żadnych danych, wyłącznie przyjęcie nagrań tego urządzenia, zgłoszenie obecności
+ * i pobranie obrazu firmware'u pod podpisany adres z oferty (1.3.0).
  * Firmware: repozytorium silver-care-devices, które przypina device-protocol.json z generated/.
  */
 export const DEVICE_AUTH = {
@@ -120,7 +199,13 @@ export const DEVICE_AUTH = {
   header: 'X-Device-Token',
   storedAs: 'token_hash',
   revocation: 'voice_devices.revoked_at — unieważniony token dostaje odmowę, nagrania zostają zaszyfrowane na urządzeniu',
-  grants: ['voice_upload'],
+  // Status urządzenia w rejestrze (B1, #355; VOICE-DEVICE-CHECKIN, VOICE-DEVICE-RETURN-ALERT).
+  deviceStatuses: [
+    { id: 'ACTIVE',  countedInStation: true,  returnAlert: true,  desc: 'Urządzenie w obiegu.' },
+    { id: 'RESERVE', countedInStation: false, returnAlert: false, desc: '„W rezerwie”: odłożone na zapas; nie liczone w stacji i bez alertu (ALERT-12).' },
+    { id: 'REVOKED', countedInStation: false, returnAlert: false, desc: 'Unieważnione (revoked_at); zgłoszenie takiego urządzenia wyzwala A7.' },
+  ],
+  grants: ['voice_upload', 'presence_report', 'firmware_download'],
   sessionAccess: false,
   serviceRoleOnDevice: false,
   status: 'STABLE',
@@ -132,7 +217,7 @@ export const DEVICE_AUTH = {
  * Urządzenie kasuje nagranie wyłącznie po odpowiedzi z deviceMayDelete: true.
  */
 export const DEVICE_INGEST_PROTOCOL = {
-  version: '1.2.0',
+  version: '1.3.0',
   endpoint: '/api/voice/device',
   runtime: 'Next.js, Vercel fra1',
   storageRegion: 'EU',
@@ -140,7 +225,28 @@ export const DEVICE_INGEST_PROTOCOL = {
     { id: 'INIT',   desc: 'Urządzenie wysyła token i metadane nagrania. Serwer zwraca podpisany adres zapisu w Storage albo DUPLICATE, jeśli nagranie już przyjęto.' },
     { id: 'UPLOAD', desc: 'Urządzenie wysyła plik prosto do Storage pod podpisany adres.' },
     { id: 'COMMIT', desc: 'Serwer ponownie uwierzytelnia urządzenie, sprawdza rozmiar i SHA-256 pliku oraz zapisuje nagranie w voice_captures ze źródłem DEVICE. Potok asynchroniczny transkrybuje i przypisuje fragmenty; wyjątki trafiają do kolejki „Do przypisania”.' },
+    // 1.3.0 (B1, #355; CHECKOUT w 1.3.0 — decyzja Michała z 2026-12-04)
+    { id: 'CHECKIN',  desc: 'Zgłoszenie obecności w stacji z polami technicznymi. Odpowiedź może zawierać ofertę aktualizacji firmware\'u.' },
+    { id: 'CHECKOUT', desc: 'Opcjonalne zgłoszenie wyjęcia ze stacji (najwyżej 5 s próby). Brak odpowiedzi niczego nie blokuje.' },
+    { id: 'FIRMWARE', desc: 'Pobranie obrazu pod podpisany adres z oferty; obraz trafia do nieaktywnego slotu OTA.' },
   ],
+  // Obecność w stacji (VOICE-DEVICE-CHECKIN): wyłącznie pola techniczne, bez osoby.
+  presence: {
+    intervalMinutes: 5,      // DEV-NET-05
+    inStationMinutes: 15,    // STA-05
+    checkoutTimeoutSeconds: 5, // DEV-NET-06
+    body: ['battery_pct', 'pending_count', 'firmware_version', 'clock_state', 'update_result'],
+    updateResults: ['NONE', 'APPLIED', 'UPDATE_HASH_MISMATCH', 'UPDATE_SIGNATURE_REJECTED', 'UPDATE_INTERRUPTED', 'UPDATE_FAILED', 'UPDATE_ROLLED_BACK'],  // kody z lib/fw_update (silver-care-devices#20)
+  },
+  // Aktualizacje (VOICE-DEVICE-FIRMWARE-UPDATE): placówka nie wstrzymuje aktualizacji bezpieczeństwa (OTA-09, decyzja Michała z 2026-12-04).
+  firmwareUpdate: {
+    rings: ['test', 'pilot', 'all'],
+    offer: ['version', 'size_bytes', 'sha256', 'url', 'expires_at', 'ring'],
+    onlyNewerVersion: true,
+    selfTestRollback: true,
+    pauseRelease: 'super_admin',
+    facilityCanPauseSecurityUpdates: false,
+  },
   idempotencyKey: ['device_id', 'client_capture_id'],
   fields: {
     required: ['client_capture_id', 'session_id', 'session_seq', 'recorded_at', 'clock_state', 'age_ms', 'duration_ms', 'sha256', 'size_bytes', 'codec', 'firmware_version'],
@@ -159,7 +265,10 @@ export const DEVICE_INGEST_PROTOCOL = {
     requests: [
       { step: 'INIT',   method: 'POST', path: '/api/voice/device',        body: ['client_capture_id', 'session_id', 'session_seq', 'recorded_at', 'clock_state', 'age_ms', 'duration_ms', 'sha256', 'size_bytes', 'codec', 'firmware_version'], responses: ['UPLOAD_URL', 'DUPLICATE', 'DEVICE_REVOKED', 'FORBIDDEN_FIELD', 'RETRY_LATER'] },
       { step: 'COMMIT', method: 'POST', path: '/api/voice/device/commit', body: ['client_capture_id', 'sha256'], responses: ['ACCEPTED', 'DUPLICATE', 'DEVICE_REVOKED', 'HASH_MISMATCH', 'RETRY_LATER'] },
+      { step: 'CHECKIN',  method: 'POST', path: '/api/voice/device/checkin',  body: ['battery_pct', 'pending_count', 'firmware_version', 'clock_state', 'update_result'], responses: ['OK', 'DEVICE_REVOKED', 'FORBIDDEN_FIELD', 'RETRY_LATER'] },
+      { step: 'CHECKOUT', method: 'POST', path: '/api/voice/device/checkout', body: ['pending_count'], responses: ['OK', 'DEVICE_REVOKED', 'RETRY_LATER'] },
     ],
+    firmware: { method: 'GET', url: 'update.url z odpowiedzi CHECKIN (podpisany adres, ważny do update.expires_at)', contentType: 'application/octet-stream' },
     upload: {
       method: 'PUT',
       url: 'upload_url z odpowiedzi UPLOAD_URL (podpisany adres Storage, ważny do upload_expires_at)',
@@ -170,6 +279,7 @@ export const DEVICE_INGEST_PROTOCOL = {
       always: ['code', 'server_time'],
       UPLOAD_URL: ['upload_url', 'upload_expires_at'],
       RETRY_LATER: ['retry_after_s'],
+      OK: ['update'],  // update: null albo obiekt z polami firmwareUpdate.offer
     },
   },
   // Zegar (1.2.0, decyzja Michała z 2026-11-19): StickS3 nie ma układu RTC (pomiar devices#4). Czas przetrwa
@@ -216,8 +326,47 @@ export const DEVICE_INGEST_PROTOCOL = {
     { code: 'FORBIDDEN_FIELD', http: 422, deviceMayDelete: false, desc: 'Żądanie zawiera pole z listy fields.forbidden.' },
     { code: 'HASH_MISMATCH',  http: 422, deviceMayDelete: false, desc: 'Skrót pliku w Storage nie zgadza się z INIT. Wysyłka do powtórzenia.' },
     { code: 'RETRY_LATER',    http: 503, deviceMayDelete: false, desc: 'Chwilowa niedostępność. Urządzenie ponawia przy kolejnym zrzucie.' },
+    { code: 'OK',             http: 200, deviceMayDelete: false, desc: 'Zgłoszenie obecności (CHECKIN, CHECKOUT) przyjęte. Pole update zawiera ofertę aktualizacji albo null.' },
   ],
   status: 'STABLE',
+};
+
+/**
+ * Profil zabezpieczeń urządzenia (B1, #355; VOICE-DEVICE-SECURITY). Z tego obiektu silver-care-devices
+ * generuje check-secure-config i politykę adresów firmware'u (device-protocol.json → security).
+ * Decyzje Michała: D3 i D11 (2026-11-27), profil produkcyjny i hosty (2026-11-30).
+ */
+export const DEVICE_SECURITY = {
+  secureBoot: { version: 2, scheme: 'RSA3072', signing: 'OFFLINE', testKeySeparate: true },        // DEV-SEC-02, D11
+  flashEncryption: { algorithm: 'XTS_AES_256', productionMode: 'RELEASE', testMode: 'DEVELOPMENT' }, // DEV-SEC-01, D3
+  nvsEncryption: true,                                                                                // DEV-SEC-03
+  romDownload: 'SECURE_DOWNLOAD',                                                                     // DEV-SEC-04
+  serviceCommandsInRelease: false,                                                                    // DEV-SEC-05
+  partitions: { tableOffset: 0x10000, appSlotBytes: 0x280000, recordingsBytes: 0x2E0000 },
+  imageBudget: 0.75,
+  buildProfile: { optimization: 'SIZE', caBundle: 'COMMON', pinnedCertificates: false },
+  hosts: {
+    production: { api: 'www.silvercare.space', upload: 'zccmhfqnjhcsisxsrqzs.supabase.co' },
+    staging:    { api: 'silver-care-staging.vercel.app', upload: 'faxqprsdxqfsivfctklj.supabase.co', vercelProtectionBypass: 'DEV_BUILD_ONLY' },
+  },
+  redirects: 'FORBIDDEN',
+  oneImageForAllEnvironments: true,  // środowisko wybiera PROVISION
+  status: 'PLANNED',
+};
+
+/**
+ * Cele syntetyczne dla narzędzi deweloperskich, testów i automatów agentów (SEC-DEV-TARGET-GUARD, #375, NFR-SEC-08).
+ * Skrypty (setup-e2e-users, sc-clean-db), testy DB i E2E oraz auto-issue łączą się tylko z tymi celami
+ * i sprawdzają to przed pierwszym połączeniem. Decyzja Michała 2026-12-04: wyłącznie lokalny Supabase
+ * (supabase/config.toml), żaden projekt zdalny — także staging — nie jest celem syntetycznym.
+ */
+export const SYNTHETIC_TARGETS = {
+  hosts: ['127.0.0.1', 'localhost'],
+  apiPorts: [54321],
+  dbPorts: [54322],
+  remoteProjects: [],
+  onViolation: 'REFUSE_BEFORE_CONNECT',
+  status: 'PLANNED',
 };
 
 export const OAUTH_CONFIG = {

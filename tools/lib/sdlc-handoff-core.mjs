@@ -66,6 +66,19 @@ export function ensureClosesKeyword(body = '', issueNumber) {
 }
 
 /**
+ * Buduje argumenty dla `gh pr edit`: ustawia recenzenta jako reviewer i assignee oraz dopisuje `Closes #N`.
+ */
+export function buildPrHandoffEditArgs({ pr, reviewer, body = '', issue }) {
+  return [
+    'pr', 'edit', String(pr),
+    '--repo', BOARD.repo,
+    '--add-reviewer', reviewer.github,
+    '--add-assignee', reviewer.github,
+    '--body', ensureClosesKeyword(body, issue),
+  ];
+}
+
+/**
  * Formatuje komentarz przekazania na issue
  */
 export function formatHandoffComment({ author, reviewer, commits = [], verifyPassed = true, prUrl = null, notes = null }) {

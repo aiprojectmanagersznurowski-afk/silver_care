@@ -540,8 +540,162 @@ export interface Database {
           },
         ]
       }
+      operational_group_tasks: {
+        Row: {
+          assigned_by: string | null
+          claimed_at: string | null
+          claimed_by: string | null
+          completed_at: string | null
+          completed_by: string | null
+          created_at: string
+          group_id: string
+          id: string
+          organization_id: string
+          proposal_id: string | null
+          source_report_id: string | null
+          status: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          assigned_by?: string | null
+          claimed_at?: string | null
+          claimed_by?: string | null
+          completed_at?: string | null
+          completed_by?: string | null
+          created_at?: string
+          group_id: string
+          id?: string
+          organization_id: string
+          proposal_id?: string | null
+          source_report_id?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          assigned_by?: string | null
+          claimed_at?: string | null
+          claimed_by?: string | null
+          completed_at?: string | null
+          completed_by?: string | null
+          created_at?: string
+          group_id?: string
+          id?: string
+          organization_id?: string
+          proposal_id?: string
+          source_report_id?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      operational_report_action_proposals: {
+        Row: {
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          edited_text: string
+          id: string
+          item_index: number
+          organization_id: string
+          original_text: string
+          report_id: string
+          source_version: number
+          status: string
+          target_group_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          edited_text: string
+          id?: string
+          item_index: number
+          organization_id: string
+          original_text: string
+          report_id: string
+          source_version: number
+          status?: string
+          target_group_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          edited_text?: string
+          id?: string
+          item_index?: number
+          organization_id?: string
+          original_text?: string
+          report_id?: string
+          source_version?: number
+          status?: string
+          target_group_id?: string | null
+        }
+        Relationships: []
+      }
+      operational_task_group_members: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          group_id: string
+          id: string
+          organization_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          group_id: string
+          id?: string
+          organization_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          group_id?: string
+          id?: string
+          organization_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      operational_task_groups: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          organization_id: string
+          updated_at: string
+        }
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+          organization_id: string
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          organization_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       operational_reports: {
         Row: {
+          content_version: number
           id: string
           organization_id: string
           category_code: string
@@ -560,6 +714,7 @@ export interface Database {
           updated_at: string
         }
         Insert: {
+          content_version?: number
           id?: string
           organization_id: string
           category_code: string
@@ -578,6 +733,7 @@ export interface Database {
           updated_at?: string
         }
         Update: {
+          content_version?: number
           id?: string
           organization_id?: string
           category_code?: string
@@ -651,8 +807,33 @@ export interface Database {
           },
         ]
       }
+      platform_ai_config: {
+        Row: {
+          id: boolean
+          stt_provider: string
+          auto_fallback_enabled: boolean
+          updated_by: string | null
+          updated_at: string
+        }
+        Insert: {
+          id?: boolean
+          stt_provider: string
+          auto_fallback_enabled?: boolean
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          stt_provider?: string
+          auto_fallback_enabled?: boolean
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       organization_report_configs: {
         Row: {
+          default_group_id: string | null
           id: string
           organization_id: string
           category_code: string
@@ -669,6 +850,7 @@ export interface Database {
           updated_at: string
         }
         Insert: {
+          default_group_id?: string | null
           id?: string
           organization_id: string
           category_code: string
@@ -685,6 +867,7 @@ export interface Database {
           updated_at?: string
         }
         Update: {
+          default_group_id?: string | null
           id?: string
           organization_id?: string
           category_code?: string
@@ -2571,6 +2754,30 @@ export interface Database {
         }
         Returns: undefined
       }
+      decide_operational_report_proposals: {
+        Args: { p_report_id: string; p_expected_version: number; p_decisions: Json }
+        Returns: Json
+      }
+      set_operational_task_group_member: {
+        Args: { p_org_id: string; p_group_id: string; p_user_id: string; p_member: boolean }
+        Returns: boolean
+      }
+      set_organization_report_category_default_group: {
+        Args: { p_org_id: string; p_category_code: string; p_group_id?: string }
+        Returns: Database["public"]["Tables"]["organization_report_configs"]["Row"]
+      }
+      sync_operational_report_proposals: {
+        Args: { p_report_id: string }
+        Returns: Database["public"]["Tables"]["operational_report_action_proposals"]["Row"][]
+      }
+      update_operational_group_task_status: {
+        Args: { p_task_id: string; p_status: string }
+        Returns: Database["public"]["Tables"]["operational_group_tasks"]["Row"]
+      }
+      upsert_operational_task_group: {
+        Args: { p_org_id: string; p_group_id?: string; p_name?: string; p_archived?: boolean }
+        Returns: Database["public"]["Tables"]["operational_task_groups"]["Row"]
+      }
       approve_operational_report: {
         Args: {
           p_report_id: string
@@ -3304,6 +3511,13 @@ export interface Database {
           p_enabled: boolean
         }
         Returns: Json
+      }
+      set_platform_ai_config: {
+        Args: {
+          p_stt_provider: string
+          p_auto_fallback_enabled: boolean
+        }
+        Returns: Database["public"]["Tables"]["platform_ai_config"]["Row"]
       }
       set_voice_capture_retention: {
         Args: {

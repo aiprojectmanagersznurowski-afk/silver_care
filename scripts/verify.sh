@@ -52,19 +52,16 @@ scan_rule(){
   node --input-type=module -e '
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { kkConfig } from "./tools/guard-core.mjs";
+import { kkConfig, formatRuleScan } from "./tools/guard-core.mjs";
 const id = process.argv[1];
 const rule = kkConfig.forbiddenPatterns.find((p) => p.id === id);
 if (!rule) { console.log(`brak reguły ${id} w tools/sc.config.mjs`); process.exit(0); }
-const re = new RegExp(rule.re, "g"), applies = new RegExp(rule.appliesTo);
+const applies = new RegExp(rule.appliesTo);
 for (const f of execSync("git ls-files apps/web/src", { encoding: "utf8" }).split("\n").filter(Boolean)) {
   if (!applies.test(f) || (rule.allowIn || []).some((a) => f.includes(a))) continue;
-  // cały plik, nie linia po linii — wzorce wielolinijkowe (useViewPreference) i scope "file" (TableCard)
-  const text = readFileSync(f, "utf8");
-  for (const m of text.matchAll(re)) {
-    const line = text.slice(0, m.index).split("\n").length;
-    console.log(`${f}:${line}: ${text.split("\n")[line - 1].trim().slice(0, 120)}`);
-  }
+  // cały plik, nie linia po linii — wzorce wielolinijkowe (useViewPreference), scope "file" (TableCard)
+  // i callArgs (adr008-pii-logging). Wynik bez treści linii: do logu CI trafia ścieżka, linia i reguła (#387).
+  for (const hit of formatRuleScan(rule, f, readFileSync(f, "utf8"))) console.log(hit);
 }' "$1" 2>&1
 }
 
