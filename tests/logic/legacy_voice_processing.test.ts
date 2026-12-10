@@ -11,7 +11,7 @@ vi.mock('@/lib/feature-flags', () => ({ assertOrgFeatureForApi: async () => null
 vi.mock('@/lib/impersonation-guards', () => ({ isImpersonationSessionActive: () => false, safeGetCookieStore: async () => ({}) }))
 vi.mock('next/headers', () => ({ cookies: async () => ({}) }))
 vi.mock('next/headers.js', () => ({ cookies: async () => ({}) }))
-vi.mock('@/lib/eu-llm-client', () => ({ callEuLlmCompletion: mocks.complete }))
+vi.mock('@/lib/llm-client', () => ({ callLlmCompletion: mocks.complete }))
 vi.mock('@/lib/voice-private-speech', () => ({ readSpeechConfiguration: () => ({}), redactPrivately: mocks.redact }))
 vi.mock('@/lib/voice-process-persistence', () => ({ saveProcessedVoiceDraft: mocks.save }))
 
@@ -35,6 +35,8 @@ function request() {
 }
 
 const route = { params: Promise.resolve({}) }
+const groqModel = 'groq/llama-3.3-70b-versatile'
+const llm = (text: string) => ({ text, model: groqModel })
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -60,16 +62,36 @@ it('zachowuje szkic i nie wywołuje modelu bez działającej redakcji @REQ: VOIC
 it('przekazuje klasyfikatorowi tekst po prywatnej redakcji @REQ: VOICE-ZERO-GUESSING', async () => {
   session('aal2')
   mocks.redact.mockResolvedValue('Podopieczna zjadła obiad.')
-  mocks.complete.mockResolvedValueOnce(JSON.stringify({ behavioral: 'Zjadła obiad.' }))
-    .mockResolvedValueOnce('Twój bliski zjadł obiad.')
+  mocks.complete.mockResolvedValueOnce(llm(JSON.stringify({ behavioral: 'Zjadła obiad.' })))
+    .mockResolvedValueOnce(llm('Twój bliski zjadł obiad.'))
   expect((await POST(request(), route)).status).toBe(200)
   expect(mocks.complete.mock.calls[0][0][1].content).toBe('Podopieczna zjadła obiad.')
+})
+
+// ADR-024 (#377): ai_model to model faktycznie użyty, a nie wartość z REPORT_LLM_MODEL/EU_LLM_MODEL,
+// która zapisywała nazwę modelu Mistrala także dla raportów wygenerowanych przez Groq.
+it('zapisuje w ai_model model, który wygenerował raport dla bliskich @REQ: SEC-AI-LLM-EGRESS', async () => {
+  session('aal2')
+  mocks.redact.mockResolvedValue('Podopieczna zjadła obiad.')
+  mocks.complete.mockResolvedValueOnce({ text: JSON.stringify({ behavioral: 'Zjadła obiad.' }), model: 'groq/classifier-fixture' })
+    .mockResolvedValueOnce({ text: 'Twój bliski zjadł obiad.', model: groqModel })
+  expect((await POST(request(), route)).status).toBe(200)
+  expect(mocks.save).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ aiModel: groqModel }))
+})
+
+it('bez raportu dla bliskich ai_model nie wskazuje żadnego modelu językowego @REQ: SEC-AI-LLM-EGRESS', async () => {
+  session('aal2')
+  mocks.redact.mockResolvedValue('Odnotowano zdarzenie.')
+  mocks.complete.mockResolvedValueOnce(llm(JSON.stringify({ medication_event: 'refused' })))
+  mocks.save.mockResolvedValue({ success: true, reportContent: null })
+  expect((await POST(request(), route)).status).toBe(200)
+  expect(mocks.save).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ aiModel: 'rule-based-no-data-v1' }))
 })
 
 it('zapisuje zdarzenie lekowe bez treści dla bliskich @REQ: VOICE-MEDICAL-STRIP', async () => {
   session('aal2')
   mocks.redact.mockResolvedValue('Odnotowano zdarzenie.')
-  mocks.complete.mockResolvedValueOnce(JSON.stringify({ medication_event: 'refused' }))
+  mocks.complete.mockResolvedValueOnce(llm(JSON.stringify({ medication_event: 'refused' })))
   mocks.save.mockResolvedValue({ success: true, reportContent: null })
 
   const response = await POST(request(), route)

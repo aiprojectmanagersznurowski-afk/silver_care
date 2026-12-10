@@ -26,19 +26,19 @@ describe('Infrastructure & Security Config (INFRA-EU-REGION, INFRA-GROQ-TRANSCRI
   });
 });
 
-import { getEuLlmConfig } from '../../apps/web/src/lib/eu-llm-client';
+import { getLlmConfig } from '../../apps/web/src/lib/llm-client';
+import { PROVIDERS } from '../../contracts/integration.contract.mjs';
 
-describe('Voice LLM Sovereignty & Regional Conformance (@REQ: INFRA-EU-REGION @REQ: INFRA-GROQ-TRANSCRIPTION)', () => {
-  it('enforces EU residency for classification and report generation LLM', () => {
-    const config = getEuLlmConfig();
-    expect(config.region).toBe('EU');
-    expect(config.endpoint).toBeDefined();
-    // Sprawdzenie, że endpoint wskazuje na europejski region / dostawcę
-    const isEuEndpoint = 
-      config.endpoint.includes('.mistral.ai') || 
-      config.endpoint.includes('eu-') || 
-      config.endpoint.includes('europe') ||
-      config.endpoint.startsWith('http://localhost');
-    expect(isEuEndpoint).toBe(true);
+describe('Model językowy: Groq jako udokumentowany wyjątek od reguły EOG (@REQ: INFRA-EU-REGION @REQ: INFRA-GROQ-TRANSCRIPTION)', () => {
+  it('klasyfikacja i raport idą do Groq z mechanizmem transferu i zgodą na wyjątek (ADR-024) @REQ: INFRA-EU-REGION @REQ: INFRA-GROQ-TRANSCRIPTION', () => {
+    expect(getLlmConfig()).toEqual({
+      endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+      model: 'llama-3.3-70b-versatile',
+    });
+    const groq = PROVIDERS.find((p) => p.id === 'GROQ');
+    expect(groq?.region).toBe('US');
+    expect(groq?.transferMechanism).toMatch(/SCC/);
+    expect(groq?.exceptionApprovedBy).toMatch(/2026-12-07/);
+    expect(groq?.zeroRetention).toBe(true);
   });
 });

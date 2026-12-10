@@ -55,7 +55,7 @@ jobs:
           else
             supabase start --workdir "$candidate" -x "$omit" > "$RUNNER_TEMP/supabase-start.log" 2>&1
           fi
-      - name: Check voice report merging, retention and device receipt
+      - name: Check voice report merging, retention, device receipt and report AI model
         env:
           TEST_DB: 'true'
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
@@ -64,6 +64,7 @@ jobs:
           tests/db/voice_daily_report_merge.test.ts
           tests/db/voice_device_uploads.test.ts
           tests/db/voice_capture_retention.test.ts
+          tests/db/operational_report_ai_model.test.ts
       - name: Stop isolated Supabase
         if: always()
         run: |
