@@ -1,7 +1,7 @@
 import { isOrgFeatureEnabled } from '@/lib/feature-flags'
 import { NextResponse } from 'next/server'
 import { withAuth } from '@/lib/api-auth'
-import { callEuLlmCompletion } from '@/lib/eu-llm-client'
+import { callLlmCompletion } from '@/lib/llm-client'
 import { extractJson } from '@/lib/voice-helpers'
 import { NO_FAMILY_REPORT_DATA, VOICE_PROMPT_VERSION } from '@silvercare/contracts/src/prompts'
 import { AI_DISCLOSURE_LABEL } from '@silvercare/contracts/src/generated/presentation'
@@ -21,7 +21,8 @@ import { redactTranscriptPrivately } from '@/lib/platform-ai-runtime'
 
 export const runtime = 'nodejs'
 
-const REPORT_LLM_MODEL = process.env.REPORT_LLM_MODEL || process.env.EU_LLM_MODEL || 'mistralai/mistral-small-24b-instruct-2501'
+// ADR-024: ai_model to model, który faktycznie wygenerował raport; bez raportu — znacznik reguły „brak danych”.
+const NO_REPORT_MODEL = 'rule-based-no-data-v1'
 
 export const POST = withAuth(async (req, { supabase, user }) => {
   try {
@@ -114,10 +115,10 @@ export const POST = withAuth(async (req, { supabase, user }) => {
         return NextResponse.json({ error: 'Redakcja nagrania jest chwilowo niedostępna. Szkic został zachowany.' }, { status: 503 })
       }
     }
-    const raw1 = reportInput ? await callEuLlmCompletion([
+    const raw1 = reportInput ? (await callLlmCompletion([
       { role: 'system', content: buildClassifierSystemPrompt() },
       { role: 'user', content: reportInput },
-    ], 0.1, 800) : '{}'
+    ], 0.1, 800)).text : '{}'
     const classified = extractJson(raw1)
 
     if (classified._parseError) {
@@ -167,12 +168,13 @@ export const POST = withAuth(async (req, { supabase, user }) => {
 
     // 3. GENERATE (Krok 2: Raport dla Bliskich) — ETAP REDACT: classified.medical ZOSTANIE POMINIĘTY
     const reportFacts = buildFamilyReportInput(classified)
-    const raw2 = reportFacts
-      ? await callEuLlmCompletion([
+    const generated = reportFacts
+      ? await callLlmCompletion([
         { role: 'system', content: buildFamilyReportSystemPrompt() },
         { role: 'user', content: reportFacts },
       ], 0.4, 600)
-      : NO_FAMILY_REPORT_DATA
+      : null
+    const raw2 = generated?.text ?? NO_FAMILY_REPORT_DATA
 
     // Weryfikacja bezpieczeństwa (MDR-NO-INTERPRETATION, AI Act) — dane o lekach należą do strumienia MEDICAL (wyłącznie daily_logs)
     const { reportText: finalText, requiresStaffReview } = sanitizeReportAndVerifySafety(raw2)
@@ -192,7 +194,7 @@ export const POST = withAuth(async (req, { supabase, user }) => {
       nurseId: user.id,
       dailyLogData: logPayload,
       reportContent,
-      aiModel: REPORT_LLM_MODEL,
+      aiModel: hasFamilyReport && generated ? generated.model : NO_REPORT_MODEL,
       aiPromptVersion: VOICE_PROMPT_VERSION,
       aiGeneratedAt: new Date().toISOString(),
     })

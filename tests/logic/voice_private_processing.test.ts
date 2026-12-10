@@ -13,13 +13,23 @@ beforeEach(() => {
 
 describe('Prywatna transkrypcja i deklaracja autora @REQ: VOICE-RESIDENT-ASSIGN', () => {
   it('wymaga jawnej konfiguracji HTTPS, bez danych logowania w URL @REQ: VOICE-RESIDENT-ASSIGN', () => {
-    vi.stubEnv('VOICE_PRIVATE_STT_TOKEN', 'fixture')
+    vi.stubEnv('VOICE_PRIVATE_TOKEN', 'fixture')
     for (const url of ['', 'http://remote.test', 'https://worker:pass@remote.test']) {
       vi.stubEnv('VOICE_PRIVATE_STT_URL', url)
       expect(() => readSpeechConfiguration()).toThrow('VOICE_STT_CONFIGURATION')
     }
     vi.stubEnv('VOICE_PRIVATE_STT_URL', 'https://private.test/transcribe')
     expect(readSpeechConfiguration().url.hostname).toBe('private.test')
+  })
+
+  it('czyta wyłącznie wspólny VOICE_PRIVATE_TOKEN, a wycofane nazwy tokenów nie konfigurują VPS @REQ: SEC-AI-LLM-EGRESS', () => {
+    vi.stubEnv('VOICE_PRIVATE_STT_URL', 'https://private.test/transcribe')
+    vi.stubEnv('VOICE_PRIVATE_TOKEN', undefined)
+    vi.stubEnv('VOICE_PRIVATE_STT_TOKEN', 'fixture')
+    vi.stubEnv('VOICE_PRIVATE_REDACT_TOKEN', 'fixture')
+    expect(() => readSpeechConfiguration()).toThrow('VOICE_STT_CONFIGURATION')
+    vi.stubEnv('VOICE_PRIVATE_TOKEN', 'fixture')
+    expect(readSpeechConfiguration().token).toBe('fixture')
   })
 
   it('odrzuca nieprawidłowe granice i przekierowania @REQ: VOICE-RESIDENT-ASSIGN', async () => {

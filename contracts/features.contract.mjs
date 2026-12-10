@@ -46,7 +46,7 @@ export const FEATURE_FLAGS = [
     description: 'Dyktafon PWA, kanał urządzeń i stacja dokująca, potok głosowy z redakcją danych medycznych, raporty dobowe, historia raportów, raporty operacyjne i statystyki.',
     defaultEnabled: true,
     dependsOn: [],
-    routes: ['/voice', '/staff/reports', '/admin/reports'],
+    routes: ['/voice', '/staff/reports', '/staff/group-tasks', '/admin/reports', '/admin/groups'],
     apiPrefixes: ['/api/voice'],
   },
   {
