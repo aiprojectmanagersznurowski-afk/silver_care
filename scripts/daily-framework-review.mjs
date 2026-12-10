@@ -5,7 +5,8 @@
  * targeting `staging` after passing verification, or opens a critical-priority
  * GitHub issue when a conflict or verification failure blocks an upgrade.
  */
-import { execSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 
 const DRY_RUN = process.argv.includes('--dry-run');
 const verifyIdx = process.argv.indexOf('--verify-cmd');
@@ -58,10 +59,6 @@ function restoreCleanState() {
   run('pnpm install --frozen-lockfile --prefer-offline');
 }
 
-function tail(text, lines = 40) {
-  return text.trim().split('\n').slice(-lines).join('\n');
-}
-
 function ensureCriticalLabel() {
   run(
     'gh label create "priorytet:krytyczny" --color "b60205" --description "Krytyczny priorytet (automatyczna eskalacja)" --force'
@@ -93,10 +90,7 @@ function createConflictIssue(conflict) {
     '### Pakiety',
     pkgLines,
     '',
-    '### Szczegóły błędu',
-    '```',
-    tail(conflict.error, 50),
-    '```',
+    'Szczegóły sprawdź w logu uruchomienia GitHub Actions.',
     '',
     '_Wygenerowano automatycznie przez Daily Framework Review._',
   ].join('\n');
@@ -122,13 +116,10 @@ function createConflictIssue(conflict) {
   }
 }
 
-function openOrUpdatePr(upgraded) {
-  const branch = 'chore/daily-framework-updates';
-  const pushRes = run(`git push -f origin HEAD:${branch}`);
-  if (!pushRes.ok) {
-    console.error('Failed to push update branch:', pushRes.stderr);
-    return;
-  }
+function openUpgradePr(upgraded) {
+  const branch = `chore/daily-framework-updates-${randomUUID()}`;
+  const push = run(`git push origin HEAD:refs/heads/${branch}`);
+  if (!push.ok) throw new Error('Nie udało się wypchnąć gałęzi aktualizacji.');
 
   const summary = upgraded
     .flatMap((u) => u.packages.map((p) => `- \`${p.name}\`: \`${p.from}\` → \`${p.to}\``))
@@ -143,36 +134,29 @@ function openOrUpdatePr(upgraded) {
     '_Wygenerowano automatycznie przez Daily Framework Review._',
   ].join('\n');
 
-  const existing = run(
-    `gh pr list --head ${branch} --base staging --state open --json number,url`
+  const res = spawnSync(
+    'gh',
+    ['pr', 'create', '--base', 'staging', '--head', branch, '--title',
+      'chore(deps): codzienna aktualizacja frameworków', '--body', body],
+    { encoding: 'utf8' }
   );
-  const prs = existing.ok ? JSON.parse(existing.stdout || '[]') : [];
-  if (prs.length > 0) {
-    spawnSync('gh', ['pr', 'edit', String(prs[0].number), '--body', body], { encoding: 'utf8' });
-    console.log(`Updated existing PR #${prs[0].number}: ${prs[0].url}`);
-  } else {
-    const res = spawnSync(
-      'gh',
-      [
-        'pr',
-        'create',
-        '--base',
-        'staging',
-        '--head',
-        branch,
-        '--title',
-        'chore(deps): codzienna aktualizacja frameworków',
-        '--body',
-        body,
-      ],
-      { encoding: 'utf8' }
-    );
-    console.log(res.status === 0 ? `Opened PR: ${res.stdout.trim()}` : `PR failed: ${res.stderr}`);
-  }
+  if (res.status !== 0) throw new Error('Nie udało się otworzyć PR-u aktualizacji.');
+  console.log(`Opened PR: ${res.stdout.trim()}`);
+}
+
+function hasPendingUpgrade() {
+  const res = run('gh pr list --base staging --state open --json headRefName');
+  if (!res.ok) throw new Error('Nie udało się odczytać otwartych PR-ów aktualizacji.');
+  return JSON.parse(res.stdout).some(({ headRefName }) =>
+    headRefName === 'chore/daily-framework-updates' || headRefName.startsWith('chore/daily-framework-updates-'));
 }
 
 async function main() {
   console.log(`Starting Daily Framework Review (dryRun=${DRY_RUN})...`);
+  if (!DRY_RUN && hasPendingUpgrade()) {
+    console.log('Otwarty PR aktualizacji czeka na review.');
+    return;
+  }
   const outdated = getOutdatedMap();
   const upgraded = [];
   const conflicts = [];
@@ -199,7 +183,6 @@ async function main() {
         group: group.name,
         stage: 'pnpm update / peer dependency resolution',
         packages: pkgSummary,
-        error: `${upd.stdout}\n${upd.stderr}`,
       });
       restoreCleanState();
       continue;
@@ -212,7 +195,6 @@ async function main() {
         group: group.name,
         stage: `verification (${VERIFY_CMD})`,
         packages: pkgSummary,
-        error: `${ver.stdout}\n${ver.stderr}`,
       });
       restoreCleanState();
       continue;
@@ -235,7 +217,7 @@ async function main() {
     return;
   }
 
-  if (upgraded.length > 0) openOrUpdatePr(upgraded);
+  if (upgraded.length > 0) openUpgradePr(upgraded);
   if (conflicts.length > 0) {
     ensureCriticalLabel();
     for (const conflict of conflicts) createConflictIssue(conflict);
