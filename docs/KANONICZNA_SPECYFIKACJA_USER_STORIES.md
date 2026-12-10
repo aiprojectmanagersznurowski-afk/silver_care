@@ -1,6 +1,6 @@
 # 📖 Kanoniczna specyfikacja user stories — Silver Care
 
-> **Wersja:** 2.31 (Groq jedynym dostawcą AI i dokładna lista endpointów, `NFR-SEC-08` — 📝 PROPOZYCJA) · **Ostatnia aktualizacja:** 2026-12-07
+> **Wersja:** 2.32 (osobna aplikacja floty urządzeń `SC-OPS-01`, `SC-OPS-02` — 📝 PROPOZYCJA) · **Ostatnia aktualizacja:** 2026-12-10
 > **Właściciele:** Darek Rink, Michał Sznurowski
 
 ## Jak czytać i utrzymywać ten dokument
@@ -136,6 +136,102 @@
 - **AC4 (Ograniczony auto-fallback STT i bezwzględny `fail-closed` na etapie `REDACT`):** Przełączenie z `UpCloud` do `Groq` przy włączonym „Automatyczny fallback do Groq” następuje wyłącznie po błędzie sieci, przekroczeniu czasu lub odpowiedzi HTTP 5xx (błąd konfiguracji, HTTP 4xx oraz niepoprawna struktura odpowiedzi kończą próbę u wybranego dostawcy bez wywołania Groq). Redakcja sprawdza własną konfigurację na swoim etapie i nigdy nie ma obejścia — po nieudanej redakcji zadanie zatrzymuje się, a model LLM otrzymuje zero żądań.
 - **AC5 (Panel `/admin/global-config` i diagnostyka bez wycieku sekretów):** Widok `/admin/global-config` i link w `AdminSidebar` są dostępne wyłącznie dla `super_admin` (brak dostępu dla `org_admin`, `nurse`, `legal_guardian`, `family`; blokada formularza przy impersonacji). Formularz udostępnia wybór `UpCloud` / `Groq` dla STT oraz osobny przełącznik „Automatyczny fallback do Groq”, prezentuje obecność zmiennych środowiskowych wyłącznie jako wartość logiczną i bada `<origin>/health` po stronie serwera.
 - **AC6 (Ślad audytowy i weryfikacja pełnostosowa):** Każda zmiana w `set_platform_ai_config` zapisuje w tej samej transakcji niemutowalny wpis `PLATFORM_AI_CONFIG_UPDATED` w `audit_logs` bez PII i bez sekretów. Działanie potwierdzają testy logiki (`tests/logic/platform_ai_config.test.ts`), bazy (`tests/db/platform_ai_config.test.ts`) i Playwright E2E (`e2e/super-admin-global-config.spec.ts`).
+
+---
+
+## 🛰️ DOMENA 0.6: FLOTA URZĄDZEŃ (Operator floty)
+
+> ℹ️ **Decyzja Michała z 2026-12-08:** monitoring stacji, routerów i urządzeń działa w **osobnej aplikacji** z własną rolą. Nie trafia do panelu super admina ani do `apps/web`. Powody:
+> - flota ma obsłużyć także inne branże (np. hotele), więc nie może zależeć od pojęć opieki;
+> - operator floty nie potrzebuje uprawnień super admina, takich jak impersonacja czy konfiguracja AI;
+> - zdalne działania na sprzęcie wymagają osobnej, wąskiej roli.
+>
+> Nazwy aplikacji, roli i subdomeny są robocze do okna kontraktowego. Decyzja D15 w [VOICE_DEVICES_STATION_REQUIREMENTS.md](architecture/VOICE_DEVICES_STATION_REQUIREMENTS.md), issue #456.
+
+### [SC-OPS-01] Panel floty: stan stacji, routerów i urządzeń każdego klienta oraz oś zdarzeń urządzenia
+🔗 **Kontrakt:** brak REQ (propozycja: `DEVICE-FLEET-MONITORING`, `DEVICE-FLEET-ROUTER-HEARTBEAT`); powiązane `VOICE-DEVICE-REGISTRY`, `VOICE-DEVICE-CHECKIN`, `VOICE-DEVICE-RETURN-ALERT`, `VOICE-DEVICE-FIRMWARE-UPDATE`, `ORG-ISOLATION`, `SEC-MFA-STAFF`, `SEC-AUDIT-APPEND-ONLY`, `SEC-NO-PII-LOGS` · **ADR:** ADR-022 · **Status:** 📝 PROPOZYCJA
+
+**User story:** Jako operator floty Silver Care chcę widzieć w jednym panelu stan każdej stacji, routera i urządzenia u każdego klienta oraz historię zdarzeń każdego urządzenia. Dzięki temu wykryję awarię, zanim zgłosi ją placówka, a na pytania klienta odpowiem faktami.
+
+**Kryteria akceptacji:**
+- **AC1 (Osobna aplikacja i rola):** Panel jest osobną aplikacją w monorepo (roboczo `apps/fleet`) na własnej subdomenie, z własnym logowaniem i obowiązkowym MFA. Dostęp ma tylko nowa rola globalna (roboczo `fleet_operator`, „Operator floty”), która nie wynika z `super_admin`. Operator floty nie ma dostępu do danych opieki: podopiecznych, notatek, raportów, transkryptów ani nagrań. Aplikacja nie importuje kodu z `apps/web`. Wspólne są tylko `@silvercare/contracts` i pakiety wydzielone z `apps/web`.
+- **AC2 (Model danych bez pojęć opieki):** Dane floty opisują klienta, lokalizację, stację, router i urządzenie. Nie zawierają podopiecznych, personelu ani pojęć opieki, aby ta sama aplikacja obsłużyła inną branżę. Klientem jest dziś `organizations`, powiązane przez identyfikator na wzór `external_org_links`. Placówka może mieć kilka stacji (STA-07).
+- **AC3 (Lista klientów):** Widok startowy to tabela klientów z kolumnami:
+  - liczba stacji;
+  - routery w sieci i poza siecią;
+  - urządzenia aktywne, w stacji, w rezerwie i unieważnione;
+  - wersje firmware'u;
+  - ostatni problem.
+
+  Widokiem domyślnym jest tabela (`ui-default-view-table`).
+- **AC4 (Router):** Router stacji co 5 minut wysyła na serwer Silver Care zgłoszenie techniczne. W RUT241 robi to funkcja „Data to Server” przez HTTPS, z własnym tokenem routera. Zgłoszenie zawiera:
+  - aktywne łącze (LAN albo LTE) i przełączenia między łączami;
+  - siłę sygnału LTE;
+  - czas pracy;
+  - zużycie danych karty SIM;
+  - wersję RutOS.
+
+  Router bez zgłoszenia od 15 minut ma status „poza siecią”. Zgłoszenie nie zawiera listy urządzeń z sieci placówki ani adresów spoza sieci stacji.
+- **AC5 (Wskazanie przyczyny):** Panel wskazuje możliwą przyczynę, gdy milkną wszystkie urządzenia stacji:
+  - router zgłasza się dalej: problem z urządzeniami albo z siecią Wi-Fi stacji;
+  - router też milczy: awaria zasilania albo łącza stacji.
+
+  To wskazanie, a nie diagnoza: panel pokazuje zgłoszenia, na których je opiera.
+- **AC6 (Oś zdarzeń urządzenia):** Każde urządzenie ma oś zdarzeń z wybranego okresu:
+  - wyjęcie ze stacji (`CHECKOUT`) i odłożenie (pierwszy `CHECKIN` po przerwie), czas w stacji i poza nią;
+  - wynik sprawdzenia po zmianie: urządzenie wróciło albo nie wróciło do stacji (`SC-ADM-27`);
+  - zgrane notatki: liczba, czas trwania każdej i łącznie, rozmiar oraz wynik (`ACCEPTED`, `DUPLICATE`, `HASH_MISMATCH`);
+  - odrzucone żądania (`DEVICE_REVOKED`, `FORBIDDEN_FIELD`, `RETRY_LATER`);
+  - firmware: wersja i wynik aktualizacji (`update_result`, np. `UPDATE_ROLLED_BACK`);
+  - bateria, liczba niewysłanych notatek i stan zegara z każdego zgłoszenia.
+- **AC7 (Rejestr zdarzeń od pierwszego dnia):** Trasy urządzeń zapisują zdarzenia do rejestru, do którego można tylko dopisywać. Zapis działa od pierwszego dnia pilotażu, nawet jeśli panel powstanie później, bo historii sprzed jego uruchomienia nie da się odtworzyć. Rejestr zawiera wyłącznie pola techniczne z `fields` protokołu urządzeń. Nie ma w nim treści notatki, transkryptu, `resident_id` ani autora.
+- **AC8 (Statystyki):** Dla urządzenia i klienta w wybranym okresie panel pokazuje:
+  - liczbę wyjęć ze stacji i średni czas poza stacją;
+  - odsetek zwrotów po zmianie;
+  - liczbę i średnią długość notatek;
+  - liczbę problemów z firmware'em;
+  - najniższy stan baterii przy odłożeniu.
+
+  Statystyki dotyczą sprzętu i nigdy nie są liczone na osobę.
+- **AC9 (Sprzęt, nie ludzie):** Panel nie pokazuje, kto miał urządzenie: ani wpisów wydania (`voice_device_assignments`), ani autora ustalonego z przedstawienia. Dane floty nie trafiają do zestawień o pracownikach (ALERT-11, art. 22³ KP). Kierownik placówki zachowuje własny widok w `apps/web` (#326, `SC-ADM-26`, `SC-ADM-27`).
+- **AC10 (Audyt na żądanie):** Operator floty eksportuje zestawienie dla klienta albo urządzenia za wybrany okres. Zestawienie obejmuje:
+  - oś zdarzeń;
+  - działania zdalne (`SC-OPS-02`);
+  - wpisy `audit_logs` dotyczące urządzeń: rejestrację, unieważnienie, wysyłki alertów i wydania firmware'u.
+
+  Eksport nie zawiera numerów telefonów ani danych osobowych, a sam eksport trafia do `audit_logs`. Służy np. IOD klienta albo wyjaśnieniu incydentu.
+- **AC11 (Diagnostyka):** Widok urządzenia pokazuje:
+  - ostatnie zgłoszenia z polami technicznymi;
+  - kody błędów tras urządzeń po stronie serwera;
+  - dryf zegara względem `server_time`;
+  - pliki diagnostyczne z `SC-OPS-02`.
+- **AC12 (Dostęp do danych klienta):** Każde otwarcie szczegółów klienta albo urządzenia zostawia ślad dostępu: kto, kiedy i do którego klienta. Pracę operatora floty obejmuje umowa powierzenia z placówką jako serwis sprzętu.
+- **AC13 (Retencja):** Surowe zdarzenia są przechowywane przez okres ustalony w oknie kontraktowym (propozycja: 90 dni). Potem zostają dzienne zestawienia na urządzenie.
+
+> ❓ **Pytania otwarte (do okna kontraktowego):**
+> - nazwy aplikacji, roli i subdomeny;
+> - wspólny projekt Supabase z osobnym schematem czy osobny projekt (rekomendacja: wspólny, bo zdarzenia zapisują trasy urządzeń w `apps/web`);
+> - okres retencji zdarzeń;
+> - czy Kierownik placówki widzi oś zdarzeń swoich urządzeń. W połączeniu z grafikiem pozwala ona ustalić osobę (art. 22³ KP).
+
+### [SC-OPS-02] Zdalne działania naprawcze na urządzeniach i routerach
+🔗 **Kontrakt:** brak REQ (propozycja: `DEVICE-FLEET-REMOTE-ACTIONS`, protokół urządzeń 1.4.0); powiązane `VOICE-DEVICE-FIRMWARE-UPDATE`, `VOICE-DEVICE-SECURITY`, `SEC-MFA-STAFF`, `SEC-AUDIT-APPEND-ONLY`, `INFRA-EU-REGION` · **ADR:** ADR-022 · **Status:** 📝 PROPOZYCJA
+
+**User story:** Jako operator floty Silver Care chcę zdalnie wykonać na urządzeniu albo routerze bezpieczne działanie serwisowe, aby usunąć typową awarię bez wizyty w placówce.
+
+**Kryteria akceptacji:**
+- **AC1 (Kanał):** Urządzenie nie przyjmuje połączeń przychodzących. Polecenie dociera do niego w odpowiedzi na `CHECKIN`, więc tylko wtedy, gdy urządzenie leży w stacji. Wymaga to protokołu 1.4.0: pola `command` w odpowiedzi `CHECKIN` i pola `command_result` w kolejnym zgłoszeniu.
+- **AC2 (Dozwolone polecenia):** Lista jest zamknięta w kontrakcie:
+  - przesłanie pliku diagnostycznego: dziennik techniczny i zrzut po awarii, bez buforów audio i bez pamięci PSRAM;
+  - restart urządzenia;
+  - ponowienie wysyłki niewysłanych notatek;
+  - czasowa zmiana poziomu dziennika, która sama wygasa;
+  - instalacja wskazanego wydania firmware'u albo powrót do poprzedniego, przez mechanizm z `VOICE-DEVICE-FIRMWARE-UPDATE`.
+- **AC3 (Polecenia wykluczone):** Zdalnie nie wolno zmienić tokenu ani sieci Wi-Fi, przywrócić ustawień fabrycznych ani usunąć nagrań. Błąd takiego polecenia odcina urządzenie od serwera albo kasuje dane. Kontrakt celowo nie pozwala urządzeniu usuwać nagrań po `DEVICE_REVOKED`. Te działania wykonuje się serwisowo przez USB.
+- **AC4 (Router):** Zdalny restart routera i modemu LTE jest możliwy tylko przez RMS Teltoniki. RMS to nowy podmiot przetwarzający (Litwa, EOG), więc wymaga wpisu w rejestrze podmiotów przetwarzających i w `PROVIDERS`. Do tej decyzji router jest tylko monitorowany (`SC-OPS-01/AC4`).
+- **AC5 (Wykonanie):** Każde polecenie wymaga podania powodu, świeżego MFA i potwierdzenia. Polecenie ma stany: oczekuje, dostarczone, wykonane albo błąd. Wygasa, gdy urządzenie nie zgłosi się w ciągu 24 godzin. Unieważnione urządzenie nie dostaje poleceń.
+- **AC6 (Audyt i przejrzystość):** Każde polecenie i jego wynik trafiają do `audit_logs` z identyfikatorem operatora i powodem. Kierownik placówki widzi w swoim panelu, że na urządzeniu placówki wykonano działanie serwisowe.
+- **AC7 (Pliki diagnostyczne):** Pliki diagnostyczne trafiają do prywatnego bucketu z krótką retencją (propozycja: 30 dni). Firmware nie zapisuje w dzienniku treści notatek ani danych osobowych, co sprawdza test w repozytorium urządzeń.
 
 ---
 
@@ -1252,3 +1348,4 @@
 | 2026-12-04 | 2.29 | SC-SUP-07 (#414): globalny wybór transkrypcji UpCloud lub Groq, automatyczny fallback i zatrzymanie przetwarzania przed modelem przy błędzie redakcji. |
 | 2026-12-04 | 2.30 | Propozycja `NFR-SEC-07` (#378, `SEC-AI-CI-SECRETS`): skan sekretów gitleaks w CI, bramka `verify` bez `secrets.*`, jednorazowy skan historii. |
 | 2026-12-07 | 2.31 | Propozycja `NFR-SEC-08` (#377, `SEC-AI-LLM-EGRESS`, ADR-024): Groq jedynym dostawcą AI, dokładna lista endpointów per etap i tryb danych `VOICE_DATA_MODE`, 6 zmiennych AI z `AI_ENV`, prawdziwy model w `ai_model`, bez wczytywania `.env` w czasie działania. |
+| 2026-12-08 | 2.32 | Nowa domena 0.6 „Flota urządzeń” (#456, decyzja Michała z 2026-12-08: osobna aplikacja z własną rolą, nie panel super admina): `SC-OPS-01` (stan stacji, routerów i urządzeń każdego klienta, oś zdarzeń urządzenia, statystyki sprzętu, audyt na żądanie, diagnostyka) i `SC-OPS-02` (zdalne działania naprawcze w odpowiedzi `CHECKIN`, protokół 1.4.0, lista zamknięta). Obie 📝 PROPOZYCJA, `brak REQ`. |
