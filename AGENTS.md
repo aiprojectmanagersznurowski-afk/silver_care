@@ -72,6 +72,17 @@ Rdzeń: `organizations`, `residents`. Identyfikatory dostawców żyją w `extern
 - Zmiany zebrane na `staging` trafiają na produkcję zbiorczym PR-em `staging → main`, scalanym commitem scalającym.
 - Pilna poprawka produkcyjna ma osobną ścieżkę opisaną w [instrukcjach projektu](.claude/CLAUDE.md).
 
+### Czy zadanie zależy od otwartego PR-a?
+
+- Przed rozpoczęciem pracy sprawdź swoje otwarte PR-y (`gh pr list --author @me --state open`).
+- **Niezależne** (domyślnie): gałąź z `origin/staging`, PR do `staging`. Kolejność scalania nie ma znaczenia.
+- **Zależne** (potrzebuje kodu z niescalonego PR-a A): gałąź z gałęzi PR-a A, PR B celuje w gałąź PR-a A, w opisie `Depends on #<PR-A>`. Gdy A zostanie scalony: `git fetch origin && git rebase --onto origin/staging <ostatni-commit-A> <gałąź-B>`, potem zmień bazę PR-a B na `staging` (`gh pr edit <B> --base staging`). Po poprawkach z review w A: `git rebase --update-refs` ze szczytu stosu.
+- **Limit WIP: maks. 2 otwarte PR-y na osobę.** Trzeci tylko po scaleniu któregoś albo za jawną zgodą człowieka.
+- **Zadania dotykające `contracts/` albo `supabase/migrations/` wykonujemy sekwencyjnie.** Nie startuj drugiego takiego zadania, dopóki poprzednie twoje nie jest scalone do `staging`.
+- **Timestamp migracji nadawaj przy rebase tuż przed oddaniem do review**, nie przy pierwszym commicie. Musi być większy niż najnowsza migracja na `origin/staging`.
+- **Po komentarzach z review** autor poprawia na tej samej gałęzi, bez nowej gałęzi i bez nowego PR-a.
+- **Przed scaleniem** recenzent klika „Update branch" i czeka na zielone CI (`staging` wymaga aktualnej gałęzi).
+
 ## Pętla
 
 ```
