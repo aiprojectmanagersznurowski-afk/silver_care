@@ -16,7 +16,7 @@ export interface PlatformAiConfigRecord extends PlatformAiConfigInput {
 export interface PlatformAiEnvDiagnostics {
   voicePrivateSttUrl: boolean
   voicePrivateRedactUrl: boolean
-  voicePrivateSttToken: boolean
+  voicePrivateToken: boolean
   groqApiKey: boolean
 }
 
@@ -126,7 +126,7 @@ export function getPlatformAiDiagnostics(): PlatformAiEnvDiagnostics {
   return {
     voicePrivateSttUrl: hasHttpsUrl(process.env.VOICE_PRIVATE_STT_URL),
     voicePrivateRedactUrl: hasHttpsUrl(process.env.VOICE_PRIVATE_REDACT_URL),
-    voicePrivateSttToken: hasKey(process.env.VOICE_PRIVATE_STT_TOKEN) || hasKey(process.env.VOICE_PRIVATE_REDACT_TOKEN),
+    voicePrivateToken: hasKey(process.env.VOICE_PRIVATE_TOKEN),
     groqApiKey: hasKey(process.env.GROQ_API_KEY),
   }
 }

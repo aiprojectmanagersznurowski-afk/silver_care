@@ -30,9 +30,9 @@ SUPABASE_SERVICE_ROLE_KEY=      # wyłącznie po stronie serwera
 POLAR_CLIENT_ID=
 POLAR_CLIENT_SECRET=
 POLAR_REDIRECT_URI=
-GROQ_API_KEY=                    # wyłącznie po stronie serwera, nigdy w warstwie klienta
+GROQ_API_KEY=                    # wyłącznie po stronie serwera, nigdy w warstwie klienta (transkrypcja i model językowy)
+VOICE_DATA_MODE=synthetic        # real albo synthetic; pełna lista zmiennych AI: AI_ENV w contracts/integration.contract.mjs
 PESEL_HASH_SALT=                # sól nie leży w tym samym miejscu co hash
-LLM_API_KEY=
 SMS_PROVIDER_KEY=
 EMAIL_PROVIDER_KEY=
 ```

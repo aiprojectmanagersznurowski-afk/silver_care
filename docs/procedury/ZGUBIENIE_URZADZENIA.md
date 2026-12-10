@@ -1,13 +1,16 @@
 # Zgubione urządzenie nagrywające: procedura dla placówki i Silver Care
 
-**Wersja:** 1.3 · **Data:** 2026-12-03 · **Status:** 📝 PROPOZYCJA (do review i zatwierdzenia przez IOD)
+**Wersja:** 1.4 · **Data:** 2026-12-07 · **Status:** 📝 PROPOZYCJA (do review i zatwierdzenia przez IOD)
 
-**Dokument bazowy.** Na jego podstawie powstają instrukcje dla klientów, np. „Urządzenie nie wróciło do stacji: co robi kierownik zmiany” albo karta postępowania dla IOD placówki. Treść w [NAWIASACH KWADRATOWYCH] uzupełnia się przy wdrożeniu w konkretnej placówce.
+**Dokument bazowy.** Na jego podstawie powstają instrukcje dla klientów, np. „Urządzenie nie wróciło do stacji: co robi kierownik zmiany” albo karta postępowania dla IOD placówki. Pola oznaczone *uzupełnia placówka* placówka wypełnia w swojej kopii procedury. Wypełniona kopia nie trafia do tego repozytorium, bo repozytorium jest publiczne, a kontakty to dane osobowe. Pola w nawiasach kwadratowych występują wyłącznie we wzorach z sekcji 12 i wypełnia się je przy każdym zdarzeniu.
 
 **Powiązane:**
 - wymagania: [docs/architecture/VOICE_DEVICES_STATION_REQUIREMENTS.md](../architecture/VOICE_DEVICES_STATION_REQUIREMENTS.md) (ALERT, OPS);
 - story: `SC-ADM-24` (rejestr urządzeń), `SC-ADM-27` (SMS o urządzeniu, które nie wróciło do stacji);
-- `silver-care-devices/docs/SECURITY.md` (zabezpieczenia i protokół partii).
+- `silver-care-devices/docs/SECURITY.md` (zabezpieczenia i protokół partii);
+- powiadomienia z `contracts/notifications.contract.mjs`: `A6` (SMS o urządzeniu, które nie wróciło do stacji), `A8` (ten sam alert w panelu Kierownika placówki), `A9` (e-mail, gdy SMS `A6` nie dotarł), `A7` (unieważnione urządzenie zgłosiło się w stacji).
+
+> **Zależności wdrożeniowe.** Procedura opisuje docelowy przebieg pilotażu. Do jej pełnego stosowania potrzebne są: alerty `A6`–`A9` (status `PLANNED`, wdrożenie D6: #397, #398), panel rejestru urządzeń z unieważnieniem (#326) oraz uprawnienie Silver Care do unieważnienia na prośbę placówki (zmiana macierzy ról w oknie kontraktowym, decyzja Michała z 2026-12-07). Do tego czasu brak urządzenia wykrywa kontrola przy przekazaniu zmiany (sekcja 4), a unieważnienia dokonuje Kierownik placówki.
 
 > Procedura opisuje podział ról i dobre praktyki. **Decyzję o zgłoszeniu naruszenia do Prezesa UODO i o zawiadomieniu osób podejmuje placówka jako administrator danych**, z udziałem swojego IOD. Silver Care jako podmiot przetwarzający dostarcza fakty techniczne i pomaga, ale nie decyduje za placówkę. Dokument nie jest poradą prawną.
 
@@ -35,17 +38,17 @@ Procedura dotyczy urządzeń nagrywających Silver Care (M5Stack StickS3), na kt
 | Rola | Kto | Zadania w procedurze | Kontakt |
 |---|---|---|---|
 | Personel zmiany | opiekunki i opiekunowie | odkładają urządzenia do stacji, zgłaszają brak | — |
-| Kierownik zmiany | osoba wyznaczona w grafiku | organizuje szukanie, przekazuje wynik Kierownikowi placówki | [telefon dyżurny zmiany] |
-| Kierownik placówki | rola „Kierownik placówki” w Silver Care | ustawia powiadomienia SMS, stwierdza zaginięcie, unieważnia urządzenie, zgłasza sprawę do Silver Care i IOD | [telefon], [e-mail] |
-| IOD placówki | inspektor ochrony danych | ocenia naruszenie, prowadzi rejestr naruszeń, zgłasza do UODO, jeśli trzeba | [e-mail IOD] |
-| Dział techniczny placówki | IT albo konserwator | zmienia hasło sieci urządzeń | [kontakt] |
-| Silver Care: wsparcie | zespół obsługi | przyjmuje zgłoszenie, wydaje urządzenie zastępcze | [e-mail wsparcia], [telefon] |
-| Silver Care: bezpieczeństwo | osoba odpowiedzialna za bezpieczeństwo | przygotowuje kartę faktów, obserwuje próby użycia urządzenia, ocenia incydent bezpieczeństwa | [e-mail ds. bezpieczeństwa] |
+| Kierownik zmiany | osoba wyznaczona w grafiku | organizuje szukanie, przekazuje wynik Kierownikowi placówki | *uzupełnia placówka:* telefon dyżurny zmiany |
+| Kierownik placówki | rola „Kierownik placówki” w Silver Care | ustawia powiadomienia SMS, stwierdza zaginięcie, unieważnia urządzenie, zgłasza sprawę do Silver Care i IOD | *uzupełnia placówka:* telefon, e-mail; placówka utrzymuje co najmniej dwa konta Kierownika placówki |
+| IOD placówki | inspektor ochrony danych | ocenia naruszenie, prowadzi rejestr naruszeń, zgłasza do UODO, jeśli trzeba | *uzupełnia placówka:* e-mail IOD |
+| Dział techniczny placówki | IT albo konserwator | zmienia hasło sieci urządzeń | *uzupełnia placówka:* kontakt |
+| Silver Care: wsparcie | zespół obsługi | przyjmuje zgłoszenie, wydaje urządzenie zastępcze | info@silvercare.space |
+| Silver Care: bezpieczeństwo | osoba odpowiedzialna za bezpieczeństwo | przygotowuje kartę faktów, obserwuje próby użycia urządzenia, ocenia incydent bezpieczeństwa | info@silvercare.space (temat: „Bezpieczeństwo”) |
 
 ## 4. Skąd wiadomo, że urządzenia brakuje
 
-- **SMS z Silver Care.** Przychodzi 60 minut po końcu zmiany (czas ustawia Kierownik placówki) na numery przez niego wskazane: „do stacji nie wróciły urządzenia: …”.
-- **Panel Silver Care** pokazuje „W stacji: X z Y” i ostatnie zgłoszenie każdego urządzenia.
+- **SMS z Silver Care (`A6`).** Przychodzi 60 minut po końcu zmiany (czas ustawia Kierownik placówki) na numery przez niego wskazane: „do stacji nie wróciły urządzenia: …”. Jeśli SMS nie dotrze do któregoś odbiorcy, Kierownik placówki dostaje e-mail (`A9`).
+- **Panel Silver Care** pokazuje ten sam alert Kierownikowi placówki (`A8`), także gdy nie ustawiono odbiorców SMS, oraz „W stacji: X z Y” i ostatnie zgłoszenie każdego urządzenia.
 - **Zgłoszenie pracownika** („zgubiłam urządzenie”) ma zawsze pierwszeństwo. Nie czekaj na SMS.
 - **Kontrola przy przekazaniu zmiany:** kierownik zmiany liczy urządzenia w stacji. Zalecane także wtedy, gdy SMS-y działają.
 
@@ -56,7 +59,7 @@ Procedura dotyczy urządzeń nagrywających Silver Care (M5Stack StickS3), na kt
 ```mermaid
 flowchart TD
     A["SMS albo zgłoszenie: urządzenie nie wróciło do stacji"] --> B["Kierownik zmiany: szukanie do końca zmiany"]
-    B -->|znalezione| C["Odłożenie do stacji i notatka w raporcie zmiany"]
+    B -->|znalezione| C["Odłożenie do stacji i notatka w przekazaniu zmiany"]
     A -.->|rozsądna pewność naruszenia, np. potwierdzone wyniesienie| W["W: start 72 h z art. 33 RODO, zapis godziny"]
     B -->|nie znalezione albo kradzież| D["Kierownik placówki stwierdza zaginięcie (S) i ustala faktyczną chwilę W, także wstecz"]
     D --> E["Unieważnienie urządzenia w panelu"]
@@ -88,7 +91,7 @@ flowchart TD
 | bez zbędnej zwłoki po stwierdzeniu wysokiego ryzyka | placówka | zawiadomienie osób, dla których stwierdzono wysokie ryzyko: podopiecznych albo ich opiekunów prawnych, personelu, odwiedzających (art. 34), równolegle do zgłoszenia do UODO i bez czekania na nie (6.4) |
 | S + 7 dni | placówka i Silver Care | zamknięcie: hasło sieci, urządzenie zastępcze, wnioski |
 
-Terminy są rekomendacją do wpisania w umowie powierzenia [nr umowy, załącznik o incydentach]. Terminy Silver Care liczą się w godzinach zegarowych: zdarzenie w piątek wieczorem nie czeka do poniedziałku.
+Terminy są rekomendacją do wpisania w umowie powierzenia z placówką, w załączniku o incydentach. Terminy Silver Care liczą się w godzinach zegarowych: zdarzenie w piątek wieczorem nie czeka do poniedziałku.
 
 **T0, W i S to trzy różne chwile.** T0 uruchamia szukanie, S zamyka je formalnie, a 72 h z art. 33 ust. 1 biegnie od W. Do 12 godzin szukania to ustalanie faktów, które może poprzedzać W, ale nie przesuwa W, gdy pewność naruszenia była wcześniej (sekcja 8).
 
@@ -107,7 +110,7 @@ Sprawdź po kolei:
 
 **Urządzenie znalezione:**
 - Odłóż je do stacji. Po kilku minutach panel pokaże je jako „w stacji”, a notatki zostaną wysłane.
-- Zapisz krótko w [raporcie zmiany]: które urządzenie, kiedy i gdzie się znalazło.
+- Zapisz krótko w przekazaniu zmiany w Silver Care: które urządzenie, kiedy i gdzie się znalazło.
 
 **Urządzenie nieznalezione:** przekaż Kierownikowi placówki:
 - etykietę urządzenia (np. „Stick 02”);
@@ -121,10 +124,10 @@ Sprawdź po kolei:
 2. **Ustal i zapisz osobno chwilę W**, gdy placówka uzyskała rozsądną pewność naruszenia. To od W biegnie 72 godziny z art. 33 RODO. Jeśli wcześniej było wiadomo, że urządzenie z danymi opuściło placówkę albo zostało skradzione, W jest wcześniejsze niż S i liczy się od tamtej chwili.
    - **Ustal W także wtedy, gdy robisz to później**, np. z relacji personelu, informacji od Silver Care (7.5) albo z ewidencji. Zapisz trzy rzeczy: godzinę W, na jakiej podstawie ją ustalono i kiedy ją ustalono.
    - Brak wcześniejszego zapisu nie przesądza, że W = S. W = S tylko wtedy, gdy pewność naruszenia rzeczywiście pojawiła się dopiero przy stwierdzeniu zaginięcia.
-3. W panelu Silver Care: **Urządzenia → [etykieta] → Unieważnij.** Unieważnienie działa od razu, a historia urządzenia zostaje.
+3. W panelu Silver Care: **Urządzenia → wybrane urządzenie (etykieta, np. „Stick 02”) → Unieważnij.** Unieważnienie działa od razu, a historia urządzenia zostaje.
 4. Unieważnienie nie kasuje notatek na urządzeniu. Zostają zaszyfrowane, a jeśli urządzenie się znajdzie, można je odzyskać (sekcja 9).
 
-Jeśli Kierownik placówki nie ma dostępu do panelu, poproś Silver Care o unieważnienie w imieniu placówki (pisemnie, e-mailem) [do potwierdzenia: uprawnienie Silver Care w rejestrze urządzeń].
+Jeśli Kierownik placówki nie ma dostępu do panelu, urządzenie unieważnia drugi Kierownik placówki. Jeśli żaden nie ma dostępu, placówka prosi Silver Care o unieważnienie w jej imieniu: pisemnie, e-mailem na info@silvercare.space. Silver Care unieważnia urządzenie bez zbędnej zwłoki i potwierdza to e-mailem (uprawnienie wymaga zmiany opisanej w zależnościach wdrożeniowych).
 
 ### 6.3 Zgłoszenie do Silver Care i IOD placówki
 
@@ -143,7 +146,7 @@ Wyślij zgłoszenie według wzoru 12.2. **Nie wpisuj treści notatek ani danych 
 Hasło sieci Wi-Fi urządzeń jest zapisane na każdym urządzeniu w postaci zaszyfrowanej. Zmiana hasła po zgubieniu to środek ostrożności, zalecany w ciągu 7 dni:
 1. Ustal termin z Silver Care na koniec zmiany. **Przed zmianą wszystkie pozostałe urządzenia muszą wysłać notatki** (panel: 0 czekających).
 2. Zmień hasło w routerze stacji.
-3. Silver Care albo przeszkolona osoba wgrywa nowe hasło do pozostałych urządzeń przez USB. [W obecnym firmware zmiana sieci wymaga resetu urządzenia i ponownej konfiguracji, a reset kasuje niewysłane notatki. Dlatego krok 1 jest konieczny, dopóki firmware nie dostanie zmiany sieci bez resetu.]
+3. Silver Care albo przeszkolona osoba wgrywa nowe hasło do pozostałych urządzeń przez USB. W obecnym firmware zmiana sieci wymaga resetu urządzenia i ponownej konfiguracji, a reset kasuje niewysłane notatki. Dlatego krok 1 jest konieczny, dopóki firmware nie dostanie zmiany sieci bez resetu.
 
 ### 6.6 Informacja dla personelu
 
@@ -157,11 +160,11 @@ Personel nagrywa notatki w aplikacji Silver Care na telefonie służbowym, z wyb
 
 1. **Przyjęcie zgłoszenia.** Silver Care potwierdza je bez zbędnej zwłoki, najpóźniej w ciągu 4 godzin zegarowych, także w nocy i w weekend, i nadaje numer. Sprawdza, czy urządzenie jest unieważnione; jeśli nie, od razu przypomina o tym placówce.
 2. **Karta faktów v1 w ciągu 24 godzin zegarowych** (wzór 12.3), a później aktualizacje etapami, gdy pojawiają się nowe fakty (art. 33 ust. 4). Dane pochodzą z rejestru urządzeń, protokołu partii i `audit_logs`. Silver Care nie zna treści niewysłanych notatek. Nie zna ich nikt poza autorem.
-3. **Obserwacja przez 90 dni.** Każda próba połączenia unieważnionym urządzeniem trafia do Kierownika placówki (powiadomienie w aplikacji i e-mail). Silver Care informuje też placówkę bezpośrednio.
+3. **Obserwacja przez 90 dni.** Każda próba połączenia unieważnionym urządzeniem trafia do Kierownika placówki (`A7`: powiadomienie w aplikacji i e-mail). Silver Care informuje też placówkę bezpośrednio.
 4. **Ocena incydentu bezpieczeństwa.** Zgubienie samo w sobie nie jest podatnością. Sygnały ataku ukierunkowanego to: kilka urządzeń naraz, próby użycia tokenu, ślady otwierania obudowy, zgłoszenie od osoby trzeciej. Wtedy Silver Care analizuje zdarzenie. Jeśli wykryje aktywnie wykorzystywaną podatność albo poważny incydent, zgłasza go przez platformę ENISA w ciągu 24 h (CRA art. 14, jeśli Silver Care jest producentem urządzenia).
 5. **Obowiązek podmiotu przetwarzającego.** Jeśli Silver Care pierwsze zauważy naruszenie, np. próbę połączenia unieważnionym urządzeniem albo urządzenie, które długo nie wraca, informuje placówkę bez zbędnej zwłoki, najpóźniej w ciągu 4 godzin zegarowych od wykrycia (art. 33 ust. 2 RODO). Wstępna informacja nie czeka na kartę faktów.
 6. **Wewnętrzny rejestr incydentów Silver Care.** Wpis obejmuje datę, placówkę, urządzenie, tryb zabezpieczeń, przebieg i wnioski. Bez treści notatek i bez danych podopiecznych.
-7. **Urządzenie zastępcze.** Rejestracja, konfiguracja przez USB, wpis w protokole partii i dostawa w ciągu [N dni roboczych].
+7. **Urządzenie zastępcze.** Rejestracja, konfiguracja przez USB, wpis w protokole partii i dostawa w ciągu 3 dni roboczych od zgłoszenia.
 8. **Wnioski.** Raz na kwartał Silver Care przegląda zdarzenia ze wszystkich placówek: ile ich było, jakie miały przyczyny (pralnia, wyniesienie, kradzież) i co poprawić (klips, smycz, uchwyt).
 
 ## 8. Ocena naruszenia: wskazówki dla IOD placówki
@@ -199,7 +202,7 @@ Odłożenie unieważnionego urządzenia do stacji jest bezpieczne. Urządzenie n
 | Sytuacja | Postępowanie |
 |---|---|
 | Kradzież | Unieważnij od razu. Rozważ zgłoszenie kradzieży mienia na policję. W zgłoszeniu nie podawaj treści notatek ani danych podopiecznych. |
-| Pracownik wyniósł urządzenie do domu | Poproś o zwrot najpóźniej na najbliższej zmianie. Zwrot w ciągu [24 h] przy nienaruszonej obudowie traktuj jak odnalezienie, a IOD ocenia zdarzenie. Bez zwrotu postępuj jak przy zgubieniu. |
+| Pracownik wyniósł urządzenie do domu | Poproś o zwrot najpóźniej na najbliższej zmianie. Zwrot w ciągu 24 h przy nienaruszonej obudowie traktuj jak odnalezienie, a IOD ocenia zdarzenie. Bez zwrotu postępuj jak przy zgubieniu. |
 | Urządzenie zabrał podopieczny | Odbierz je spokojnie i z poszanowaniem godności podopiecznego, bez wymuszania. Jeśli się nie da, postępuj jak przy zgubieniu i zaplanuj odbiór. |
 | Urządzenie zniszczone (pralnia, upadek) | Przekaż je Silver Care do utylizacji. Dane są zaszyfrowane, a utylizacja odbywa się z protokołem. Ocena ryzyka dla dostępności z IOD i wpis w rejestrze naruszeń (sekcja 8). |
 | Żadne urządzenie nie wróciło | Sprawdź stację, zasilanie i router. Zgłoś awarię do Silver Care. Nie unieważniaj urządzeń, zanim ich nie policzysz. |
@@ -283,7 +286,7 @@ Osoba kontaktowa: [imię i nazwisko, telefon]
 - RODO: art. 4 pkt 12, art. 28, 32, 33 (ust. 1, 2, 4 i 5), art. 34 (ust. 3 lit. a).
 - Wytyczne EDPB 9/2022 w sprawie zgłaszania naruszeń ochrony danych osobowych oraz 01/2021 z przykładami naruszeń.
 - Cyber Resilience Act (2024/2847), art. 14: zgłaszanie aktywnie wykorzystywanych podatności i poważnych incydentów, jeśli Silver Care jest producentem urządzenia.
-- Umowa powierzenia [nr], załącznik o incydentach.
+- Umowa powierzenia z placówką, załącznik o incydentach (numer umowy w kopii placówki).
 - Wymagania: ALERT-01–12, OPS-01–02 w [VOICE_DEVICES_STATION_REQUIREMENTS.md](../architecture/VOICE_DEVICES_STATION_REQUIREMENTS.md).
 
 ## Historia zmian
@@ -294,3 +297,4 @@ Osoba kontaktowa: [imię i nazwisko, telefon]
 | 1.1 | 2026-11-27 | Po review #347: rozdzielenie W (rozsądna pewność naruszenia, start 72 h z art. 33 ust. 1) od S (formalne stwierdzenie zaginięcia, terminy operacyjne) w diagramie, tabeli, 6.2, sekcji 8 i wzorach 12.2 i 12.4 |
 | 1.2 | 2026-12-01 | Po review #347 i analizie prawnej #348 (#360, P4): zawiadomienie osób (art. 34) równolegle do zgłoszenia do UODO; terminy Silver Care w godzinach zegarowych (4 h przyjęcie i informacja, 24 h karta faktów v1, aktualizacje etapami); szukanie nie wstrzymuje 72 h; karta faktów z oknem danych zagrożonych, poufnością i dostępnością osobno, ID protokołu partii, interfejsami debugowania i formułą o atakach fizycznych; głos osób trzecich w kategoriach danych |
 | 1.3 | 2026-12-03 | Review #347: zawiadomienie z art. 34 obejmuje wszystkie osoby z wysokim ryzykiem (podopieczni lub opiekunowie prawni, personel, odwiedzający) w diagramie, tabeli terminów, 6.4, sekcji 8 i we wpisie do rejestru |
+| 1.4 | 2026-12-07 | #402: kontakty Silver Care (info@silvercare.space), pola placówki jako *uzupełnia placówka* (wypełniona kopia poza publicznym repozytorium), powiązanie z alertami `A6`–`A9`, zależności wdrożeniowe (D6, #326, uprawnienie Silver Care do unieważnienia), unieważnienie przez drugiego Kierownika placówki albo Silver Care, urządzenie zastępcze w 3 dni robocze, zwrot wyniesionego urządzenia w 24 h |

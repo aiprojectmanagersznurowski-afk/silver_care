@@ -30,7 +30,7 @@ W obu placówkach zapisać osobno minuty konfiguracji i minuty pracy na zmianie.
 
 ## RODO i AI Act
 
-- Przed użyciem prawdziwych danych uzgodnić podstawy przetwarzania, zakres danych szczególnych kategorii, dokumentację powierzenia i ewentualnych transferów oraz udokumentować ocenę skutków. Dla każdej produkcyjnej ścieżki STT i LLM potwierdzić faktycznego dostawcę, region i ustawienia retencji. Szczególnie sprawdzić starszą transkrypcję surowego audio, działanie prywatnej redakcji (`VOICE_PRIVATE_REDACT_URL`, `VOICE_PRIVATE_STT_URL`, `VOICE_PRIVATE_STT_TOKEN`) i konfigurację trybu demo. Nieprawidłowy endpoint blokuje także demonstracyjny fallback (`62179874`). [RODO](https://eur-lex.europa.eu/eli/reg/2016/679/oj)
+- Przed użyciem prawdziwych danych uzgodnić podstawy przetwarzania, zakres danych szczególnych kategorii, dokumentację powierzenia i ewentualnych transferów oraz udokumentować ocenę skutków. Dla każdej produkcyjnej ścieżki STT i LLM potwierdzić faktycznego dostawcę, region i ustawienia retencji. Szczególnie sprawdzić starszą transkrypcję surowego audio, działanie prywatnej redakcji (`VOICE_PRIVATE_REDACT_URL`, `VOICE_PRIVATE_STT_URL`, `VOICE_PRIVATE_TOKEN`) i tryb danych `VOICE_DATA_MODE` (ADR-024 wycofał tryb demo). Nieprawidłowy endpoint blokuje także demonstracyjny fallback (`62179874`). [RODO](https://eur-lex.europa.eu/eli/reg/2016/679/oj)
 - Udokumentować przeznaczenie systemu komunikacji i organizacji pracy, ocenę klasyfikacji, przewidziany udział personelu, przeszkolenie użytkowników i zakres obowiązków przejrzystości przed startem. Raport bez danych z notatki pokazuje komunikat o ich braku (`4bad884d`). [AI Act, art. 4, 6 i 50](https://eur-lex.europa.eu/eli/reg/2024/1689)
 
 ## Wznowienie

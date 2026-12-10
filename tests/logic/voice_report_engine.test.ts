@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const completion = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/eu-llm-client', () => ({ callEuLlmCompletionWithProvenance: completion }))
+vi.mock('@/lib/llm-client', () => ({ callLlmCompletion: completion }))
 
 import {
   classifySanitizedVoiceEvent, generateOperationalCategoryReport, prepareSanitizedVoiceEvent,
@@ -33,7 +33,7 @@ describe('Silnik raportów operacyjnych', () => {
   it('korzysta z klasyfikacji tylko dla aktywnych kategorii i trzyma zakres placówki poza raportem rodzinnych @REQ: VOICE-DOCK-REPORTS', async () => {
     completion.mockResolvedValue({
       text: JSON.stringify({ category_codes: ['technical'], behavioral_facts: ['Serwis sprawdził windę.'],
-        operational_facts: ['Serwis sprawdził windę.'] }), model: 'mistral-small-eu', region: 'EU',
+        operational_facts: ['Serwis sprawdził windę.'] }), model: 'groq/llama-3.3-70b-versatile',
     })
     const event = prepareSanitizedVoiceEvent({ source: 'APP_GENERAL', scope: 'facility', residentId: null,
       transcript: 'Serwis sprawdził windę.', registry })
@@ -52,13 +52,13 @@ describe('Silnik raportów operacyjnych', () => {
     expect(completion).not.toHaveBeenCalled()
     completion.mockResolvedValue({ text: JSON.stringify({ no_data: false, summary: 'Sprawdzono oświetlenie.',
       source_quotes: [{ event_id: eventId, quote: 'Wymieniono żarówkę.' }] }),
-    model: 'mistral-small-eu', region: 'EU' })
+    model: 'groq/llama-3.3-70b-versatile' })
     await expect(generateOperationalCategoryReport(category, events, registry)).rejects.toThrow('UNGROUNDED_SOURCE_QUOTE')
     completion.mockResolvedValue({ text: JSON.stringify({ no_data: false, summary: 'Sprawdzono oświetlenie.',
       source_quotes: [{ event_id: eventId, quote: 'Sprawdzono oświetlenie' }] }),
-    model: 'mistral-small-eu', region: 'EU' })
+    model: 'groq/llama-3.3-70b-versatile' })
     expect(await generateOperationalCategoryReport(category, events, registry)).toMatchObject({
-      ai_model: 'mistral-small-eu', content: { no_data: false },
+      ai_model: 'groq/llama-3.3-70b-versatile', content: { no_data: false },
     })
   })
 })

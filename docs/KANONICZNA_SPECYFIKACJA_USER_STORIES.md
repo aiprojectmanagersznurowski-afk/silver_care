@@ -1,6 +1,6 @@
 # 📖 Kanoniczna specyfikacja user stories — Silver Care
 
-> **Wersja:** 2.29 (przełącznik transkrypcji STT UpCloud/Groq, auto-fallback i bezpieczna redakcja — 📝 PROPOZYCJA) · **Ostatnia aktualizacja:** 2026-12-04
+> **Wersja:** 2.31 (Groq jedynym dostawcą AI i dokładna lista endpointów, `NFR-SEC-08` — 📝 PROPOZYCJA) · **Ostatnia aktualizacja:** 2026-12-07
 > **Właściciele:** Darek Rink, Michał Sznurowski
 
 ## Jak czytać i utrzymywać ten dokument
@@ -481,6 +481,32 @@
 - **AC1 (Globalny sign-out):** W ustawieniach profilu użytkownik widzi listę aktywnych urządzeń i posiada przycisk „Wyloguj ze wszystkich urządzeń", który unieważnia wszystkie aktywne tokeny sesyjne w Supabase Auth.
 - **AC2 (Bezpieczeństwo sesji):** Sesje nieaktywne powyżej 30 minut są automatycznie unieważniane (tylko dla ról personelu i adminów).
 
+### [NFR-SEC-07] Skanowanie sekretów w CI i bramka bez sekretów
+🔗 **Kontrakt:** `SEC-AI-CI-SECRETS` · **Status:** 📝 PROPOZYCJA
+
+**User story:** Jako właściciel produktu (Michał, Darek), chcę, żeby CI zatrzymywało zmianę zawierającą klucz lub token, a bramka weryfikacji nie miała dostępu do sekretów repozytorium, aby przypadkowo wklejony sekret nie trafił do publicznego repozytorium i aby kod z pull requesta nie mógł odczytać poświadczeń baz.
+
+**Kryteria akceptacji:**
+- **AC1 (Skan zmian):** Każdy pull request i push przechodzi skan gitleaks wszystkich nowych commitów. Wykrycie sekretu kończy CI błędem, a raport nie wypisuje wartości sekretu.
+- **AC2 (Fałszywy klucz):** Pull request z wstawionym fałszywym kluczem nie przechodzi CI.
+- **AC3 (Jawne wyjątki):** Wyjątki skanera żyją w `.gitleaks.toml` i obejmują wyłącznie zastępcze wartości testowe.
+- **AC4 (Bramka bez sekretów):** Job `verify` w `.github/workflows/ci.yml` dostaje wyłącznie stałe wartości testowe i nie odwołuje się do `secrets.*`.
+- **AC5 (Historia):** Jednorazowy skan całej historii Gita jest wykonany, a wynik (bez wartości sekretów) opisany w #378.
+
+### [NFR-SEC-08] Groq jedynym dostawcą AI, dokładna lista endpointów i jawny tryb danych
+🔗 **Kontrakt:** `SEC-AI-LLM-EGRESS`, `INFRA-EU-REGION`, `INFRA-GROQ-TRANSCRIPTION` · **ADR:** ADR-024 · **Status:** 📝 PROPOZYCJA
+
+**User story:** Jako właściciel produktu (Michał, Darek), chcę, żeby transkrypty i notatki trafiały wyłącznie do zatwierdzonych adresów jednego dostawcy AI z umową powierzenia, a system bez jawnie ustawionego trybu danych w ogóle nie wywoływał modeli zewnętrznych, aby pomyłka w konfiguracji nie wysłała danych podopiecznych do nieznanego dostawcy.
+
+**Kryteria akceptacji:**
+- **AC1 (Dokładna lista):** Dozwolone adresy (schemat, host, ścieżka) z etapami i trybami danych żyją w `AI_EGRESS` w `integration.contract.mjs`. Host `x.eu` ani `eu-x.attacker.com` nie przechodzi tylko dzięki nazwie. Adres Mistrala jest odrzucany.
+- **AC2 (Etap):** Adres z listy użyty na etapie, którego wpis nie obejmuje, jest odrzucany przed wysłaniem żądania.
+- **AC3 (Tryb danych):** `VOICE_DATA_MODE` = `real` albo `synthetic`. Brak wartości lub wartość nieznana oznacza odmowę bez żadnego żądania sieciowego.
+- **AC4 (Mock):** Lokalny mock działa wyłącznie w trybie `synthetic`.
+- **AC5 (Konfiguracja):** Aplikacja nie wczytuje `.env.local` z dysku w czasie działania i czyta wyłącznie 6 zmiennych AI z `AI_ENV`. Wycofane nazwy (`EU_LLM_*`, `MISTRAL_API_KEY`, `ALLOW_DEMO_GROQ_FALLBACK`, `REPORT_LLM_MODEL` i inne) blokuje bramka.
+- **AC6 (Groq):** Groq obsługuje transkrypcję i wszystkie etapy modelu językowego, wyłącznie modelami produkcyjnymi z kontraktu i bez cichego modelu zastępczego (decyzja Michała i Darka z 2026-12-07).
+- **AC7 (Zapis modelu):** `ai_model` w raporcie to model faktycznie użyty w żądaniu (`groq/<model>`), a nie wartość z osobnej zmiennej.
+
 ---
 
 ## 🆕 DOPISANE PO v2.4 (retroaktywnie, na podstawie zrealizowanych Work Orderów)
@@ -728,6 +754,16 @@
 - **AC6 (Audyt):** Rejestracja, unieważnienie i każdy wpis wydania trafiają do `audit_logs`.
 
 > ℹ️ Do 2026-12-04 story miało ID `SC-ADM-24`, nadane dwukrotnie (także „Źródło finansowania pobytu podopiecznego”). Przenumerowane w oknie kontraktowym B1 (#355, decyzja D12 w [VOICE_DEVICES_STATION_REQUIREMENTS.md](architecture/VOICE_DEVICES_STATION_REQUIREMENTS.md)); `VOICE-DEVICE-REGISTRY.source` wskazuje `SC-ADM-26`. Starsze odwołania `SC-ADM-24` w migracjach i testach rejestru urządzeń dotyczą tego story.
+
+#### [SC-ADM-28] Zadania dla grupy z raportu operacyjnego
+🔗 **Kontrakt:** `OPERATIONAL-REPORT-TASK-GROUPS` · **Status:** ✅ WDROŻONE
+
+**User story:** Jako kierownik placówki chcę przejrzeć działania z raportu, poprawić treść i przydzielić wybrane zadania właściwej grupie, aby jej członkowie mogli je wykonać i sprawdzić źródło.
+
+**Kryteria akceptacji:**
+- Działania raportu są propozycjami. Przed zapisem można zmienić treść, wybrać lub zmienić grupę, odrzucić propozycję i zatwierdzić pozostałe wybrane pozycje.
+- Aktywna domyślna grupa kategorii uzupełnia wybór. Przy braku domyślnej grupy wybór aktywnej grupy własnej placówki jest wymagany przed zatwierdzeniem.
+- Zatwierdzone pozycje widać na liście grupy (`/staff/group-tasks`). Odnośnik do źródła respektuje dostęp do raportu. Ponowienie operacji zachowuje jeden zapis na propozycję.
 
 #### [SC-ADM-27] Urządzenie nie wróciło do stacji: SMS do wskazanych numerów
 🔗 **Kontrakt:** `VOICE-DEVICE-CHECKIN`, `VOICE-DEVICE-RETURN-ALERT`; powiadomienia `A6` (SMS), `A7`, `A8`, `A9` (e-mail awaryjny) w `NOTIFICATIONS` · **ADR:** ADR-022, ADR-005 (powiadomienie o sprzęcie, nie o podopiecznym) · **Status:** 📝 PROPOZYCJA
@@ -1214,3 +1250,5 @@
 | 2026-11-22 | 2.27 | Propozycja nagrania ogólnego (`SC-NUR-19`), przypisania fragmentów i wyjątków (`SC-NUR-18`) oraz zamknięcia zmiany (`SC-NUR-20`). Doprecyzowanie istniejących stories nagrań, przekazania i zadań. |
 | 2026-12-04 | 2.28 | Okno kontraktowe B1 (#355, decyzje Michała z 2026-12-04): rejestr urządzeń przenumerowany z `SC-ADM-24` na `SC-ADM-26` (D12); `SC-ADM-27` wskazuje `VOICE-DEVICE-CHECKIN`, `VOICE-DEVICE-RETURN-ALERT` i powiadomienia A6–A8; `SC-NUR-17` wskazuje `VOICE-DEVICE-SECURITY` i `VOICE-DEVICE-FIRMWARE-UPDATE`, a `AC11` mówi, że placówka nie wstrzymuje aktualizacji bezpieczeństwa. Po review #390: e-mail awaryjny `A9` przy nieudanym SMS-ie (`SC-ADM-27/AC8`). |
 | 2026-12-04 | 2.29 | SC-SUP-07 (#414): globalny wybór transkrypcji UpCloud lub Groq, automatyczny fallback i zatrzymanie przetwarzania przed modelem przy błędzie redakcji. |
+| 2026-12-04 | 2.30 | Propozycja `NFR-SEC-07` (#378, `SEC-AI-CI-SECRETS`): skan sekretów gitleaks w CI, bramka `verify` bez `secrets.*`, jednorazowy skan historii. |
+| 2026-12-07 | 2.31 | Propozycja `NFR-SEC-08` (#377, `SEC-AI-LLM-EGRESS`, ADR-024): Groq jedynym dostawcą AI, dokładna lista endpointów per etap i tryb danych `VOICE_DATA_MODE`, 6 zmiennych AI z `AI_ENV`, prawdziwy model w `ai_model`, bez wczytywania `.env` w czasie działania. |
