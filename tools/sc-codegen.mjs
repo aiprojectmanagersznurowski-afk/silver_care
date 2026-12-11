@@ -66,6 +66,7 @@ files['packages/contracts/src/generated/voice.ts'] = BANNER
   + emit('PROMPT_VERSION', voice.PROMPT_VERSION)
   + (voice.CAPTURE_SOURCES ? emit('CAPTURE_SOURCES', voice.CAPTURE_SOURCES) : '')
   + (voice.RESIDENT_ASSIGNMENT ? emit('RESIDENT_ASSIGNMENT', voice.RESIDENT_ASSIGNMENT) : '')
+  + (voice.STT_SPEECH_GATE ? emit('STT_SPEECH_GATE', voice.STT_SPEECH_GATE) : '')
   + (voice.OPERATIONAL_REPORT_ENGINE ? emit('OPERATIONAL_REPORT_ENGINE', voice.OPERATIONAL_REPORT_ENGINE) : '');
 
 files['packages/contracts/src/generated/integration.ts'] = BANNER

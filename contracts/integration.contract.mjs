@@ -42,7 +42,7 @@ export const PROVIDERS = [
     zeroRetention: true,
     stages: ['TRANSCRIBE', 'CLASSIFY', 'GENERATE', 'HANDOVER_STRUCTURE', 'TASK_PROPOSE'],
     allowedModels: { TRANSCRIBE: ['whisper-large-v3'], LLM: ['llama-3.3-70b-versatile'] },
-    desc: 'GroqCloud (OpenAI-compatible API). Whisper do transkrypcji i model językowy do etapów CLASSIFY, GENERATE, HANDOVER_STRUCTURE i TASK_PROPOSE. Adresy wyłącznie z AI_EGRESS, zmienne wyłącznie z AI_ENV.',
+    desc: 'GroqCloud (OpenAI-compatible API). Whisper Large v3 (whisper-large-v3, pełny model, nie Turbo — #413) do transkrypcji i model językowy do etapów CLASSIFY, GENERATE, HANDOVER_STRUCTURE i TASK_PROPOSE. Adresy wyłącznie z AI_EGRESS, zmienne wyłącznie z AI_ENV.',
   },
   /**
    * PRIVATE_EOG_VPS — własna infrastruktura AI Silver Care w EOG (SC-SUP-07, SUP-GLOBAL-AI-CONFIG).

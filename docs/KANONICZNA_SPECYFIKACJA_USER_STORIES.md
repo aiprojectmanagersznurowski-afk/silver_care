@@ -1,6 +1,6 @@
 # 📖 Kanoniczna specyfikacja user stories — Silver Care
 
-> **Wersja:** 2.32 (jakość nagrania na urządzeniu, `SC-NUR-17/AC12` — 📝 PROPOZYCJA, brak REQ) · **Ostatnia aktualizacja:** 2026-12-10
+> **Wersja:** 2.33 (brak mowy to nie notatka, `SC-NUR-02/AC5` — 📝 PROPOZYCJA) · **Ostatnia aktualizacja:** 2026-12-11
 > **Właściciele:** Darek Rink, Michał Sznurowski
 
 ## Jak czytać i utrzymywać ten dokument
@@ -234,7 +234,7 @@
 - **AC1 (Uprawnienia multi-tenant):** Personel widzi wyłącznie seniorów ze swojej placówki (wymuszane przez RLS na `organization_id`).
 
 ### [SC-NUR-02] Asystent głosowy (Dyktafon AI)
-🔗 **Kontrakt:** `VOICE-DRAFT-ISOLATION` (AC1), `VOICE-ZERO-GUESSING` (AC2), `VOICE-RETENTION` (AC3), `VOICE-FOLLOWUP` (P2), `VOICE-MEDICAL-STRIP` (P1, P3) · **Status:** ✅
+🔗 **Kontrakt:** `VOICE-DRAFT-ISOLATION` (AC1), `VOICE-ZERO-GUESSING` (AC2), `VOICE-RETENTION` (AC3), `VOICE-STT-NO-FABRICATION` (AC5, 📝 PROPOZYCJA), `VOICE-FOLLOWUP` (P2), `VOICE-MEDICAL-STRIP` (P1, P3) · **Status:** ✅
 
 **User story:** Jako Pielęgniarka, chcę podyktować raport o seniorze do brudnopisu (`daily_logs`). Asystent AI rozdziela treść na brudnopis personelu i wersję bezpieczną dla rodziny. Asystent AI ma poinformować personel, jeśli jakiś podopieczny nie został zaraportowany lub brakuje danych.
 
@@ -251,6 +251,7 @@
 - **AC2 (Nagranie o podopiecznym):** Aplikacja przekazuje UUID podopiecznego wybranego przed nagraniem. Ten tryb wymaga `resident_id` i zachowuje przypisanie z aplikacji. Jednoznaczne fragmenty z karty trafiają do prywatnego potoku. Fragment ze sprzeczną wzmianką czeka w kolejce „Fragmenty do sprawdzenia”, gdzie kierownik placówki albo kierownik właściwej zmiany potwierdza wybrane przypisanie lub wyłącza fragment z przetwarzania. Ponowienie wysyłki zachowuje pierwotne źródło i nie powiela efektów przetwarzania. Tryb nagrania ogólnego opisuje `SC-NUR-19`. Model otrzymuje anonimową treść, a system łączy wynik z właściwym podopiecznym przed zapisem.
 - **AC3 (Retencja):** Surowe zapisy w tabelach `voice_draft_notes` mają ustawiony TTL (czas życia) na 30 dni, po czym są automatycznie usuwane przez bazodanowego Crona.
 - **AC4 (Retencja konfigurowalna i pliki audio — 📝 2026-11-17):** Nagrania z aplikacji i z urządzeń są zapisywane w prywatnym buckecie `voice-recordings` (UE). Retencję ustawia kierownik placówki albo super admin dla danej placówki, w zakresie 7–90 dni, domyślnie 30 dni. Cron usuwa po terminie i plik, i wiersz `voice_draft_notes`; zatwierdzone raporty zostają. Zmiana retencji trafia do `audit_logs`. Decyzja Michała z 2026-11-17; kontrakt: `VOICE_RETENTION`, zasób `voice_retention_settings`.
+- **AC5 (Brak mowy to nie notatka, 📝 PROPOZYCJA, decyzja Michała z 2026-12-04):** Gdy w nagraniu nie ma rozpoznanej mowy (cisza, szum, zbyt cichy głos), system nie zapisuje żadnego tekstu notatki. Personel widzi „Brak rozpoznanej mowy” i może odsłuchać nagranie. Typowe frazy, które model transkrypcji dopisuje na ciszy („Dziękuję.”, „Dzięki za oglądanie!”), nie trafiają do brudnopisu ani do raportu. Dotyczy nagrań z aplikacji i z urządzeń (`SC-NUR-17`, `SC-NUR-19`). Próg i lista fraz: `STT_SPEECH_GATE` w kontrakcie. Źródło: #413.
 
 > ⚖️ **Rozstrzygnięcie (ADR-006, ADR-007):** trzy strumienie `MEDICAL` / `DISCOMFORT` / `BEHAVIORAL` rozdzielane **przed** wejściem do modelu generującego; dane medyczne nigdy nie trafiają do promptu raportu dla bliskich.
 
@@ -1254,3 +1255,4 @@
 | 2026-12-04 | 2.30 | Propozycja `NFR-SEC-07` (#378, `SEC-AI-CI-SECRETS`): skan sekretów gitleaks w CI, bramka `verify` bez `secrets.*`, jednorazowy skan historii. |
 | 2026-12-07 | 2.31 | Propozycja `NFR-SEC-08` (#377, `SEC-AI-LLM-EGRESS`, ADR-024): Groq jedynym dostawcą AI, dokładna lista endpointów per etap i tryb danych `VOICE_DATA_MODE`, 6 zmiennych AI z `AI_ENV`, prawdziwy model w `ai_model`, bez wczytywania `.env` w czasie działania. |
 | 2026-12-07 | 2.32 | `SC-NUR-17/AC12` (📝 PROPOZYCJA, brak REQ, decyzja Michała z 2026-12-04): jakość nagrania na urządzeniu — bez gubienia dźwięku przy zapisie, wzmocnienie mikrofonu w torze analogowym z pomiaru, bez kliknięć przycisku. Pomiar: `R10` gubił 675 ms na 10 s, po poprawce 0–14 ms. Firmware: silver-care-devices#28. |
+| 2026-12-07 | 2.33 | `SC-NUR-02/AC5` (📝 PROPOZYCJA, decyzja Michała z 2026-12-04, #413): brak rozpoznanej mowy jest jawnym stanem, a frazy wymyślane przez model na ciszy nie trafiają do notatek. Nowe wymaganie `VOICE-STT-NO-FABRICATION`, stała `STT_SPEECH_GATE`, model Groq `whisper-large-v3`. Po review #428: sam filtr fraz tylko na danych syntetycznych; dostawca bez `no_speech_prob` (UpCloud) przed prawdziwymi danymi wymaga sygnału braku mowy i próby ciszy oraz cichej mowy. |
