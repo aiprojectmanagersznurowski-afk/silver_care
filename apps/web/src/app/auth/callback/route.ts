@@ -5,6 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { resolveRelativeRole } from '@/lib/onboarding'
 import { evaluateOAuthInviteClaim } from '@/lib/invite-authorization'
 import { getRequestOrigin } from '@/lib/url-helper'
+import { errorCodeForLog } from '@/lib/log-safe'
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
@@ -152,7 +153,7 @@ export async function GET(request: Request) {
           .insert(consentInserts)
 
         if (consentError) {
-          console.error('Consent ledger error:', consentError)
+          console.error('[AUTH_CALLBACK] consent_failed', errorCodeForLog(consentError))
         }
       }
 
@@ -184,7 +185,7 @@ export async function GET(request: Request) {
       return response
 
     } catch (e: unknown) {
-      console.error('Error during family oauth flow:', e)
+      console.error('[AUTH_CALLBACK] family_oauth_failed', errorCodeForLog(e))
       const message = e instanceof Error ? e.message : 'Błąd rejestracji'
       const errResponse = NextResponse.redirect(`${origin}/login?error=${encodeURIComponent(message)}`)
       errResponse.cookies.delete('invite_token')

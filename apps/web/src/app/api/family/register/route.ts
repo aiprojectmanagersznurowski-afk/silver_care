@@ -2,6 +2,7 @@ import { assertTargetOrgFeatureForApi } from '@/lib/feature-flags'
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { validateInvitationState, determineConsentsForRole, resolveRelativeRole } from '@/lib/onboarding';
+import { errorCodeForLog } from '@/lib/log-safe';
 
 export async function POST(request: Request) {
   try {
@@ -64,7 +65,7 @@ export async function POST(request: Request) {
     });
 
     if (createError) {
-      console.error(`[REGISTER] User creation error:`, createError);
+      console.error('[REGISTER] create_user_failed', errorCodeForLog(createError));
       return NextResponse.json(
         { error: createError.message || 'Wystąpił błąd przy tworzeniu konta (np. konto z tym adresem e-mail już istnieje).' },
         { status: 400 }
@@ -84,7 +85,7 @@ export async function POST(request: Request) {
       });
 
     if (linkError) {
-      console.error(`[REGISTER] Link error:`, linkError);
+      console.error('[REGISTER] link_failed', errorCodeForLog(linkError));
       return NextResponse.json(
         { error: 'Konto utworzone, ale wystąpił błąd przypisania do podopiecznego.' },
         { status: 500 }
@@ -106,7 +107,7 @@ export async function POST(request: Request) {
         .insert(consentInserts);
 
       if (consentError) {
-        console.error(`[REGISTER] Consent ledger error:`, consentError);
+        console.error('[REGISTER] consent_failed', errorCodeForLog(consentError));
       }
     }
 
@@ -118,7 +119,7 @@ export async function POST(request: Request) {
       .is('claimed_at', null);
 
     if (consumeError) {
-      console.error(`[REGISTER] Consume error:`, consumeError);
+      console.error('[REGISTER] consume_failed', errorCodeForLog(consumeError));
     }
 
     // 7. Wpis audytowy bez PII (SEC-NO-PII-LOGS)
@@ -138,7 +139,7 @@ export async function POST(request: Request) {
       role: userRole,
     });
   } catch (error: unknown) {
-    console.error('[REGISTER] Uncaught error:', error);
+    console.error('[REGISTER] unexpected', errorCodeForLog(error));
     return NextResponse.json({ error: 'Wystąpił nieoczekiwany błąd serwera' }, { status: 500 });
   }
 }

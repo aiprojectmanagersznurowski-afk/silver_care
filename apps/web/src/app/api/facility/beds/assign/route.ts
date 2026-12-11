@@ -3,6 +3,7 @@ import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { isImpersonationSessionActive } from '@/lib/impersonation-guards'
+import { errorCodeForLog } from '@/lib/log-safe'
 
 export async function POST(request: Request) {
   try {
@@ -77,7 +78,7 @@ export async function POST(request: Request) {
       })
 
       if (transferError) {
-        console.error('Failed to transfer bed assignment:', transferError)
+        console.error('[BED_ASSIGN] transfer_failed', errorCodeForLog(transferError))
         return NextResponse.json({ error: 'Błąd podczas przenoszenia: ' + transferError.message }, { status: 500 })
       }
     } else {
@@ -90,7 +91,7 @@ export async function POST(request: Request) {
         })
 
       if (assignError) {
-        console.error('Failed to assign bed:', assignError)
+        console.error('[BED_ASSIGN] assign_failed', errorCodeForLog(assignError))
         return NextResponse.json({ error: 'Błąd podczas przypisywania: ' + assignError.message }, { status: 500 })
       }
     }
@@ -110,7 +111,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ success: true })
   } catch (error: unknown) {
-    console.error('API error:', error)
+    console.error('[BED_ASSIGN] unexpected', errorCodeForLog(error))
     return NextResponse.json({ error: 'Wystąpił nieoczekiwany błąd serwera' }, { status: 500 })
   }
 }

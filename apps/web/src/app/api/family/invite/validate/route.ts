@@ -2,6 +2,7 @@ import { assertTargetOrgFeatureForApi } from '@/lib/feature-flags'
 import { NextResponse, NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { validateInvitationState } from '@/lib/onboarding';
+import { errorCodeForLog } from '@/lib/log-safe';
 
 export async function GET(request: NextRequest) {
   try {
@@ -41,7 +42,7 @@ export async function GET(request: NextRequest) {
       ...validation,
     });
   } catch (error: unknown) {
-    console.error('[INVITE_VALIDATE] Error:', error);
+    console.error('[INVITE_VALIDATE] unexpected', errorCodeForLog(error));
     return NextResponse.json(
       {
         valid: false,

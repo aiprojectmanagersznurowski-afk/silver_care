@@ -5,6 +5,7 @@ import { format, isSameDay } from 'date-fns';
 import { pl } from 'date-fns/locale';
 import { ChatBubble, ChatComposer, ChatDateSeparator, ChatSendButton, CHAT_SCROLL_AREA } from './patterns/Chat';
 import { MessageCircle } from 'lucide-react'
+import { errorCodeForLog } from '@/lib/log-safe'
 
 interface FamilyMessageFormProps {
   residentId: string;
@@ -39,7 +40,7 @@ export function FamilyMessageForm({ residentId }: FamilyMessageFormProps) {
         }
       }
     } catch (e) {
-      console.error(e);
+      console.error('[FAMILY_MESSAGE_FORM] load_failed', errorCodeForLog(e));
     } finally {
       setLoadingHistory(false);
     }

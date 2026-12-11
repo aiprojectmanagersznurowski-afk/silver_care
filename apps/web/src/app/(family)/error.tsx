@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react'
 import { AlertCircle, RotateCcw } from 'lucide-react'
+import { errorCodeForLog } from '@/lib/log-safe'
 
 export default function FamilyError({
   error,
@@ -11,7 +12,7 @@ export default function FamilyError({
   reset: () => void
 }) {
   useEffect(() => {
-    console.error('Family Portal Error:', error)
+    console.error('[FAMILY_PORTAL] render_failed', errorCodeForLog(error), error.digest)
   }, [error])
 
   return (

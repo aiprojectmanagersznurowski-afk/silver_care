@@ -8,6 +8,7 @@ import { useSendFamilyMessage } from '../hooks/useSendFamilyMessage';
 import { format, isSameDay } from 'date-fns';
 import { pl } from 'date-fns/locale';
 import { Textarea } from '@/components/ui/textarea'
+import { errorCodeForLog } from '@/lib/log-safe'
 
 interface Message {
   id: string;
@@ -35,7 +36,7 @@ export function CommunicationWidget({ residentId }: { residentId?: string }) {
         setMessages(relevant);
       }
     } catch (e) {
-      console.error(e);
+      console.error('[COMMUNICATION_WIDGET] load_failed', errorCodeForLog(e));
     }
   };
 

@@ -1,6 +1,6 @@
 # 📖 Kanoniczna specyfikacja user stories — Silver Care
 
-> **Wersja:** 2.32 (brak mowy to nie notatka, `SC-NUR-02/AC5` — 📝 PROPOZYCJA) · **Ostatnia aktualizacja:** 2026-12-10
+> **Wersja:** 2.33 (brak mowy to nie notatka, `SC-NUR-02/AC5` — 📝 PROPOZYCJA) · **Ostatnia aktualizacja:** 2026-12-11
 > **Właściciele:** Darek Rink, Michał Sznurowski
 
 ## Jak czytać i utrzymywać ten dokument
@@ -950,6 +950,7 @@
 - **AC9 (Restart nie kasuje notatek):** Restart, wyłączenie ani rozładowanie nie usuwa zapisanych notatek. Nagranie trafia do zaszyfrowanej pamięci w trakcie mówienia, a po starcie urządzenie odtwarza kolejkę i licznik z tej pamięci. Nagranie przerwane restartem zostaje do miejsca przerwania.
 - **AC10 (Przypadkowe kliknięcie):** Pojedyncze kliknięcie przycisku zasilania nie restartuje urządzenia, tylko wybudza ekran (M5PM1 `SINGLE_RST_DIS`, ustawiane przy każdym starcie).
 - **AC11 (Aktualizacje, 📝 PROPOZYCJA, decyzja Michała z 2026-11-26):** Urządzenie w stacji instaluje aktualizacje oprogramowania przez Wi-Fi z Silver Care, bez udziału opiekunki i tylko wtedy, gdy są podpisane przez Silver Care. Nieudana aktualizacja wraca do poprzedniej wersji, a notatki na urządzeniu zostają. Placówka nie może wstrzymać aktualizacji bezpieczeństwa; wydanie wstrzymuje wyłącznie Silver Care (decyzja Michała z 2026-12-04, CRA). REQ: `VOICE-DEVICE-FIRMWARE-UPDATE`. Szczegóły: [VOICE_DEVICES_STATION_REQUIREMENTS.md](architecture/VOICE_DEVICES_STATION_REQUIREMENTS.md), sekcja 3.7.
+- **AC12 (Jakość nagrania, 📝 PROPOZYCJA, decyzja Michała z 2026-12-04):** Urządzenie nie gubi dźwięku w trakcie nagrywania: zapis na pamięć nie przerywa odczytu mikrofonu, więc w notatce nie ma przerw ani trzasków. Wzmocnienie mikrofonu siedzi w torze analogowym, a jego wartość wynika z pomiaru mowy z odległości noszenia na piersi. Kliknięcie przycisku na początku i na końcu nie trafia do nagrania. **brak REQ** — żadne wymaganie kontraktu nie obejmuje dziś ciągłości zapisu, wzmocnienia ani kliknięć przycisku (`VOICE-DEVICE-INGEST` dotyczy odbioru i potwierdzania nagrań); własne wymaganie powstanie w oknie kontraktowym. Szczegóły: silver-care-devices#28.
 
 #### [SC-NUR-18] Przypisanie fragmentów i kolejka wyjątków
 🔗 **Kontrakt:** `VOICE-RESIDENT-ASSIGN`, `VOICE-ZERO-GUESSING` · **ADR:** ADR-006, ADR-022 · **Status:** 📝 PROPOZYCJA
@@ -1253,4 +1254,5 @@
 | 2026-12-04 | 2.29 | SC-SUP-07 (#414): globalny wybór transkrypcji UpCloud lub Groq, automatyczny fallback i zatrzymanie przetwarzania przed modelem przy błędzie redakcji. |
 | 2026-12-04 | 2.30 | Propozycja `NFR-SEC-07` (#378, `SEC-AI-CI-SECRETS`): skan sekretów gitleaks w CI, bramka `verify` bez `secrets.*`, jednorazowy skan historii. |
 | 2026-12-07 | 2.31 | Propozycja `NFR-SEC-08` (#377, `SEC-AI-LLM-EGRESS`, ADR-024): Groq jedynym dostawcą AI, dokładna lista endpointów per etap i tryb danych `VOICE_DATA_MODE`, 6 zmiennych AI z `AI_ENV`, prawdziwy model w `ai_model`, bez wczytywania `.env` w czasie działania. |
-| 2026-12-07 | 2.32 | `SC-NUR-02/AC5` (📝 PROPOZYCJA, decyzja Michała z 2026-12-04, #413): brak rozpoznanej mowy jest jawnym stanem, a frazy wymyślane przez model na ciszy nie trafiają do notatek. Nowe wymaganie `VOICE-STT-NO-FABRICATION`, stała `STT_SPEECH_GATE`, model Groq `whisper-large-v3`. Po review #428: sam filtr fraz tylko na danych syntetycznych; dostawca bez `no_speech_prob` (UpCloud) przed prawdziwymi danymi wymaga sygnału braku mowy i próby ciszy oraz cichej mowy. |
+| 2026-12-07 | 2.32 | `SC-NUR-17/AC12` (📝 PROPOZYCJA, brak REQ, decyzja Michała z 2026-12-04): jakość nagrania na urządzeniu — bez gubienia dźwięku przy zapisie, wzmocnienie mikrofonu w torze analogowym z pomiaru, bez kliknięć przycisku. Pomiar: `R10` gubił 675 ms na 10 s, po poprawce 0–14 ms. Firmware: silver-care-devices#28. |
+| 2026-12-07 | 2.33 | `SC-NUR-02/AC5` (📝 PROPOZYCJA, decyzja Michała z 2026-12-04, #413): brak rozpoznanej mowy jest jawnym stanem, a frazy wymyślane przez model na ciszy nie trafiają do notatek. Nowe wymaganie `VOICE-STT-NO-FABRICATION`, stała `STT_SPEECH_GATE`, model Groq `whisper-large-v3`. Po review #428: sam filtr fraz tylko na danych syntetycznych; dostawca bez `no_speech_prob` (UpCloud) przed prawdziwymi danymi wymaga sygnału braku mowy i próby ciszy oraz cichej mowy. |

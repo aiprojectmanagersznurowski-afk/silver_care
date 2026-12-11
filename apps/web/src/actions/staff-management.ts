@@ -7,6 +7,7 @@ import {
   logStaffAction,
   StaffActionResult
 } from '@/lib/staff-management-helpers'
+import { errorCodeForLog } from '@/lib/log-safe'
 
 export async function resetStaffPasswordAction(formData: FormData): Promise<StaffActionResult> {
   try {
@@ -58,7 +59,7 @@ export async function resetStaffPasswordAction(formData: FormData): Promise<Staf
         : 'Wysłano link do resetu hasła na adres e-mail pracownika.'
     }
   } catch (err: unknown) {
-    console.error('Błąd w resetStaffPasswordAction:', err)
+    console.error('[STAFF_PASSWORD_RESET] unexpected', errorCodeForLog(err))
     return { error: err instanceof Error ? err.message : 'Wystąpił nieoczekiwany błąd podczas resetu hasła.' }
   }
 }
@@ -106,7 +107,7 @@ export async function suspendStaffAction(formData: FormData): Promise<StaffActio
     revalidatePath('/admin/staff')
     return { success: true, message: 'Konto pracownika zostało pomyślnie zawieszone.' }
   } catch (err: unknown) {
-    console.error('Błąd w suspendStaffAction:', err)
+    console.error('[STAFF_SUSPEND] unexpected', errorCodeForLog(err))
     return { error: err instanceof Error ? err.message : 'Wystąpił nieoczekiwany błąd podczas zawieszania konta.' }
   }
 }
@@ -145,7 +146,7 @@ export async function restoreStaffAction(formData: FormData): Promise<StaffActio
     revalidatePath('/admin/staff')
     return { success: true, message: 'Konto pracownika zostało pomyślnie przywrócone.' }
   } catch (err: unknown) {
-    console.error('Błąd w restoreStaffAction:', err)
+    console.error('[STAFF_RESTORE] unexpected', errorCodeForLog(err))
     return { error: err instanceof Error ? err.message : 'Wystąpił nieoczekiwany błąd podczas przywracania konta.' }
   }
 }
