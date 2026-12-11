@@ -102,6 +102,8 @@ Osiem sprzeczności znalezionych w dokumentach źródłowych, rozstrzygniętych 
 
 ## ADR-009 — Dostawca transkrypcji: Groq, wyjątek od reguły EOG ✅
 
+> **Rozszerzony przez ADR-024 (2026-12-07).** Groq obsługuje także etapy modelu językowego. Wyjątek od reguły EOG obejmuje wszystkie etapy AI.
+
 **Kontekst.** Potok głosowy z ADR-006/ADR-007 potrzebuje dostawcy transkrypcji audio. Padła propozycja Groq (nie mylić z Grok/xAI — dwie różne firmy, Grok nie ma umowy powierzenia i jest pod dochodzeniem trzech europejskich regulatorów, więc odpadł bez dalszej analizy).
 
 **Napięcie.** `INFRA-EU-REGION` wymaga, żeby dane nie opuszczały EOG. Groq ma umowę powierzenia i opcję zerowej retencji, ale podstawowa infrastruktura jest w USA — transfer odbywa się na bazie standardowych klauzul umownych, nie fizycznej rezydencji w Europie.
@@ -232,6 +234,8 @@ Obniżenie priorytetu obu naraz cicho pozbawiłoby impersonację super administr
 ---
 
 ## ADR-015 — Groq jako tymczasowy dostawca CLASSIFY/GENERATE na czas demo, przed podpisaniem DPA ⚠️
+
+> **Zastąpiony przez ADR-024 (2026-12-07).** Groq obsługuje etapy LLM jako dostawca z umową, a nie jako wyjątek demo.
 
 **Kontekst.** ADR-009 zatwierdza Groq wyłącznie dla etapu `TRANSCRIBE` (surowe audio), z podpisanym DPA i SCC. Klasyfikacja strumieni i generowanie raportu dla bliskich (`CLASSIFY`, `GENERATE`) pozostają w infrastrukturze UE (Mistral AI) — PR #38 usunął nawet cichy fallback do Groq na tych etapach i zastąpił go jawnym błędem przy braku klucza EU.
 
@@ -502,3 +506,41 @@ sequenceDiagram
 **Konsekwencje.**
 - Przekazanie zmiany (`shift_handover`) pozostaje w osobnym przepływie `SC-NUR-12` (nie jest nadpisywane przez generatory operacyjne w `#304`).
 - Zasoby `voice_sanitized_events`, `organization_report_configs`, `operational_reports` oraz wymaganie `VOICE-DOCK-REPORTS` i `OPERATIONAL_REPORT_ENGINE` stają się częścią kontraktu (`R36-operational-reports`).
+
+---
+
+## ADR-024 — Groq jedynym zewnętrznym dostawcą AI, dokładna lista endpointów i jawny tryb danych (Status: PRZYJĘTY — Michał i Darek, 2026-12-07; zastępuje ADR-015 i część ADR-021 o Groq) ✅
+
+**Kontekst.** Audyt SEC-AI-001 (2026-12-03, #377) wykazał trzy słabości klienta modeli językowych:
+- „europejskość" endpointu oceniano po końcówce nazwy hosta, więc `x.eu` albo `eu-x.attacker.com` przechodziły kontrolę,
+- blokady pilotażu zależały od `VOICE_REAL_DATA_PILOT === 'true'`, a brak zmiennej albo literówka wyłączały je bez śladu,
+- aplikacja w czasie działania wczytywała `.env.local` z dysku, więc konfiguracja mogła pochodzić z pliku zamiast ze środowiska.
+
+Równolegle:
+- 2026-12-03 Michał i Darek zdecydowali o Groq dla danych rzeczywistych w pilotażu (#365);
+- 2026-12-04 Michał uznał warunki z #365 (zerowa retencja, ocena transferu, umowa) za spełnione;
+- 2026-12-07 Michał i Darek zrezygnowali z Mistrala. To decyzja biznesowa właścicieli produktu: Mistral nie może przetwarzać danych medycznych.
+
+Konfiguracja AI urosła do 13 zmiennych (`EU_LLM_*`, `MISTRAL_API_KEY`, `ALLOW_DEMO_GROQ_FALLBACK`, `REPORT_LLM_MODEL` i inne). Część z nich dawała nieprawdziwy zapis: `/api/voice/process` zapisywał w `daily_reports.ai_model` nazwę modelu Mistrala także wtedy, gdy raport wygenerował Groq.
+
+**Decyzja (Michał i Darek, 2026-12-07).**
+1. **Groq jest jedynym zewnętrznym dostawcą AI:** transkrypcja (TRANSCRIBE) i etapy modelu językowego (CLASSIFY, GENERATE, HANDOVER_STRUCTURE, TASK_PROPOSE). Podstawą jest Groq Customer DPA z 15.10.2025 (SCC, moduły 2 i 3) na koncie firmowym, z globalną zerową retencją. Wpis `PROVIDERS.GROQ` obejmuje wszystkie te etapy, a wpis `GROQ_DEMO_LLM` znika.
+2. **Wyłącznie modele produkcyjne Groq** z `PROVIDERS.GROQ.allowedModels`, bo DPA nie obejmuje usług Beta ani modeli preview. Bez cichego modelu zastępczego przy błędzie.
+3. **Wywołania wychodzą wyłącznie na dokładne adresy z `AI_EGRESS`** (schemat, host, ścieżka) dla wymienionych etapów i trybów danych.
+4. **Tryb danych to `VOICE_DATA_MODE`** = `real` albo `synthetic`. Brak wartości albo wartość nieznana oznacza odmowę każdego wywołania zewnętrznego modelu. Decyzja z 2026-12-07: `real` w Preview, na stagingu i na produkcji (#378).
+5. **Konfiguracja AI to 6 zmiennych z `AI_ENV`:** `GROQ_API_KEY`, `GROQ_LLM_MODEL`, `VOICE_DATA_MODE`, `VOICE_PRIVATE_STT_URL`, `VOICE_PRIVATE_REDACT_URL`, `VOICE_PRIVATE_TOKEN`. Nazwy z `AI_ENV.retired` blokuje bramka. Konfiguracja pochodzi wyłącznie ze środowiska procesu.
+6. **`ai_model` raportu to model faktycznie użyty** w żądaniu, w postaci `groq/<model>`.
+7. **Ocena transferu przez kancelarię nie blokuje wdrożenia.** Pytania o DPA Groq w #348 uzupełniają DPIA.
+
+**Granica MDR bez zmian.** Raport dla bliskich (GENERATE) powstaje wyłącznie z transkryptu po REDACT (ADR-007). Treść MEDICAL trafia do modelu tylko na etapach przekazania zmiany i propozycji zadań, czyli na ścieżce personelu (ADR-021).
+
+**Konsekwencje.**
+- **Dane szczególnej kategorii** idą na wszystkich etapach AI do USA na SCC, bez regionu UE. Rejestr podmiotów przetwarzających i DPIA muszą to mówić wprost.
+- **Jeden dostawca to jeden punkt awarii.** Awaria albo limit Groq zatrzymuje generowanie raportów. Brak raportu jest jawną informacją, bez wymyślonej treści.
+- **Każdy nowy dostawca, model albo adres** wymaga okna kontraktowego.
+- **W Vercelu:**
+  - przed wdrożeniem trzeba ustawić `VOICE_DATA_MODE` i `VOICE_PRIVATE_TOKEN`,
+  - po wdrożeniu trzeba usunąć zmienne z `AI_ENV.retired`,
+  - klucz Mistrala trzeba unieważnić.
+- **Starsze wiersze `daily_reports.ai_model`** z nazwą modelu Mistrala mogą dotyczyć raportów wygenerowanych przez Groq. Nie poprawiamy ich wstecz, bo nie da się ustalić, które są błędne.
+

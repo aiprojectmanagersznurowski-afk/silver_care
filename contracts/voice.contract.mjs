@@ -163,6 +163,45 @@ export const VOICE_RETENTION = {
   status: 'STABLE',
 };
 
+/**
+ * Bramka mowy po etapie TRANSCRIBE (VOICE-STT-NO-FABRICATION, SC-NUR-02/AC5, #413, decyzja Michała z 2026-12-04).
+ * Whisper na ciszy i niezrozumiałym dźwięku zwraca frazy z danych uczących („Dziękuję.”,
+ * „Dzięki za oglądanie!”). W notatce personelu byłby to sfabrykowany fakt, więc brak mowy
+ * jest jawnym stanem NO_SPEECH, a nie tekstem. Pomiar na 44 nagraniach StickS3: segmenty
+ * z mową miały no_speech_prob 0,01–0,09, wymyślone 0,60–0,75; jeden przypadek (0,30)
+ * łapie dopiero lista fraz — dlatego dwa filtry naraz.
+ * Fraza porównywana jest z całym transkryptem po normalizacji (małe litery, bez interpunkcji
+ * i nadmiarowych spacji): pojedyncze „dziękuję” w środku notatki zostaje.
+ */
+export const STT_SPEECH_GATE = {
+  stage: 'TRANSCRIBE',
+  providers: ['GROQ', 'PRIVATE_EOG_VPS'],
+  request: { responseFormat: 'verbose_json', temperature: 0 },
+  noSpeechProbMax: 0.5,
+  // Sam filtr fraz przepuści każdą wymyśloną frazę spoza listy (review #428): tylko dane syntetyczne.
+  missingNoSpeechProb: { mode: 'PHRASE_FILTER_ONLY', allowedData: 'SYNTHETIC_ONLY' },
+  // Dostawca bez no_speech_prob dostaje prawdziwe nagrania dopiero po spełnieniu obu warunków.
+  realDataAcceptance: {
+    noSpeechSignal: ['no_speech_prob w każdym segmencie', 'udokumentowany VAD (np. faster-whisper vad_filter) przed modelem'],
+    trial: ['cisza', 'cicha mowa z odległości noszenia na piersi'],
+    pendingFor: ['PRIVATE_EOG_VPS'],
+  },
+  phraseMatch: 'WHOLE_TRANSCRIPT_NORMALIZED',
+  hallucinationPhrases: [
+    'dziękuję',
+    'dziękuję bardzo',
+    'dzięki',
+    'dzięki za oglądanie',
+    'dziękuję za oglądanie',
+    'dziękuję za uwagę',
+    'napisy stworzone przez społeczność amara.org',
+    'zapraszam do subskrypcji',
+  ],
+  noSpeechState: 'NO_SPEECH',
+  logCode: 'VOICE_STT_NO_SPEECH',
+  status: 'PROPOSED',
+};
+
 /** Metadane pochodzenia treści AI, wymagane do audytu (SC-NUR-03/AC1). */
 export const AI_PROVENANCE_FIELDS = ['ai_model', 'ai_prompt_version', 'ai_generated_at', 'approved_by', 'approved_at'];
 
@@ -251,5 +290,32 @@ export const OPERATIONAL_REPORT_ENGINE = {
     reportApprove: 'OPERATIONAL_REPORT_APPROVED',
   },
   status: 'STABLE',
+};
+
+/**
+ * Grupy zadaniowe i obieg zadań z działań raportów operacyjnych (SC-ADM-28, OPERATIONAL-REPORT-TASK-GROUPS).
+ */
+export const OPERATIONAL_REPORT_TASK_GROUPS = {
+  moduleKey: 'module_voice_and_reports',
+  groupResource: 'operational_task_groups',
+  memberResource: 'operational_task_group_members',
+  proposalResource: 'operational_report_action_proposals',
+  taskResource: 'operational_group_tasks',
+  adminGroupsRoute: '/admin/groups',
+  staffQueueRoute: '/staff/group-tasks',
+  proposalStatuses: ['PENDING', 'CREATED', 'REJECTED'],
+  taskStatuses: ['OPEN', 'IN_PROGRESS', 'DONE'],
+  maxActionTextLength: 500,
+  retentionDays: 365,
+  writePathPolicy: 'RPC_ONLY',
+  auditActions: {
+    groupUpserted: 'OPERATIONAL_TASK_GROUP_UPSERTED',
+    groupArchived: 'OPERATIONAL_TASK_GROUP_ARCHIVED',
+    memberAdded: 'OPERATIONAL_TASK_GROUP_MEMBER_ADDED',
+    memberRemoved: 'OPERATIONAL_TASK_GROUP_MEMBER_REMOVED',
+    proposalsDecided: 'OPERATIONAL_REPORT_PROPOSALS_DECIDED',
+    taskClaimed: 'OPERATIONAL_GROUP_TASK_CLAIMED',
+    taskCompleted: 'OPERATIONAL_GROUP_TASK_COMPLETED',
+  },
 };
 

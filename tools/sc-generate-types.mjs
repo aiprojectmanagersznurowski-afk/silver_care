@@ -2,12 +2,21 @@ import postgres from 'postgres'
 import fs from 'fs'
 import path from 'path'
 import dotenv from 'dotenv'
+import { assertSyntheticTarget } from './lib/synthetic-target.mjs'
 
 dotenv.config({ path: '.env.local' })
 
 const dbUrl = process.env.DATABASE_URL
 if (!dbUrl) {
   console.error('Brak DATABASE_URL w .env.local')
+  process.exit(1)
+}
+
+// SEC-DEV-TARGET-GUARD (#375): wyłącznie lokalny Supabase, sprawdzane przed połączeniem.
+try {
+  assertSyntheticTarget({ dbUrl: dbUrl, need: ['db'] })
+} catch (err) {
+  console.error(err.message)
   process.exit(1)
 }
 

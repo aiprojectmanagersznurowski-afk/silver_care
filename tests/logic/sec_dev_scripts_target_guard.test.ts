@@ -20,6 +20,12 @@ const REMOTE_DB = 'postgresql://postgres:TajneHaslo123@baza-zdalna.invalid:6543/
 type Target = 'api' | 'db'
 const SCRIPTS: { path: string; target: Target; args?: string[] }[] = [
   { path: 'scripts/seed_bi_demo.mjs', target: 'db' },
+  { path: 'scripts/seed_demo_messages.mjs', target: 'db' },
+  { path: 'tools/sc-check-users.mjs', target: 'api' },
+  { path: 'tools/sc-generate-types.mjs', target: 'db' },
+  { path: 'scripts/rehash-national-id.mjs', target: 'db' },
+  { path: 'scripts/migrate-resident-photos.mjs', target: 'api' },
+  { path: 'tools/sc-set-super-admin.mjs', target: 'api', args: ['osoba.syntetyczna@example.test'] },
 ]
 
 const REMOVED = ['scripts/apply_bi_migrations.mjs', 'scripts/apply_migration_mfa.mjs']

@@ -288,6 +288,50 @@ export const RESIDENT_ASSIGNMENT = {
   "status": "STABLE"
 } as const;
 
+export const STT_SPEECH_GATE = {
+  "stage": "TRANSCRIBE",
+  "providers": [
+    "GROQ",
+    "PRIVATE_EOG_VPS"
+  ],
+  "request": {
+    "responseFormat": "verbose_json",
+    "temperature": 0
+  },
+  "noSpeechProbMax": 0.5,
+  "missingNoSpeechProb": {
+    "mode": "PHRASE_FILTER_ONLY",
+    "allowedData": "SYNTHETIC_ONLY"
+  },
+  "realDataAcceptance": {
+    "noSpeechSignal": [
+      "no_speech_prob w każdym segmencie",
+      "udokumentowany VAD (np. faster-whisper vad_filter) przed modelem"
+    ],
+    "trial": [
+      "cisza",
+      "cicha mowa z odległości noszenia na piersi"
+    ],
+    "pendingFor": [
+      "PRIVATE_EOG_VPS"
+    ]
+  },
+  "phraseMatch": "WHOLE_TRANSCRIPT_NORMALIZED",
+  "hallucinationPhrases": [
+    "dziękuję",
+    "dziękuję bardzo",
+    "dzięki",
+    "dzięki za oglądanie",
+    "dziękuję za oglądanie",
+    "dziękuję za uwagę",
+    "napisy stworzone przez społeczność amara.org",
+    "zapraszam do subskrypcji"
+  ],
+  "noSpeechState": "NO_SPEECH",
+  "logCode": "VOICE_STT_NO_SPEECH",
+  "status": "PROPOSED"
+} as const;
+
 export const OPERATIONAL_REPORT_ENGINE = {
   "moduleKey": "module_voice_and_reports",
   "delegationFlagKey": "allow_org_admin_report_config",

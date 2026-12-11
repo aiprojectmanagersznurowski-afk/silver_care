@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { isImpersonationSessionActive, safeGetCookieStore } from '@/lib/impersonation-guards'
 import { generateSecureTemporaryPassword } from '@/lib/staff-helpers'
 import { getAppRole } from '@/lib/auth/app-role'
+import { errorCodeForLog } from '@/lib/log-safe'
 
 export type UserStatusMode = 'deactivate' | 'activate' | 'hard_delete'
 export type ValidRole = typeof ROLES[number]['id']
@@ -80,7 +81,7 @@ export async function executeUserCreation(
   })
 
   if (createErr || !createdData?.user) {
-    console.error('Błąd tworzenia użytkownika:', createErr)
+    console.error('[IAM_USER_CREATE] create_failed', errorCodeForLog(createErr))
     return { error: 'Błąd tworzenia użytkownika: ' + (createErr?.message || 'Nieznany błąd') }
   }
 
@@ -94,7 +95,7 @@ export async function executeUserCreation(
   })
 
   if (rpcErr) {
-    console.error('Błąd audytu przy tworzeniu użytkownika:', rpcErr)
+    console.error('[IAM_USER_CREATE] audit_failed', errorCodeForLog(rpcErr))
   }
 
   return {
@@ -137,7 +138,7 @@ export async function executeUserStatusChange(
       performed_by: callerUserId,
       payload: { target_user_id: targetUserId, previous_role: targetRole, mode: 'deactivate' }
     })
-    if (auditErr) console.error('Błąd audytu deaktywacji użytkownika:', auditErr)
+    if (auditErr) console.error('[IAM_USER_DEACTIVATE] audit_failed', errorCodeForLog(auditErr))
   } else if (mode === 'activate') {
     const { error: updateErr } = await adminClient.auth.admin.updateUserById(targetUserId, {
       ban_duration: 'none',
@@ -154,7 +155,7 @@ export async function executeUserStatusChange(
       performed_by: callerUserId,
       payload: { target_user_id: targetUserId, role: targetRole, mode: 'activate' }
     })
-    if (auditErr) console.error('Błąd audytu aktywacji użytkownika:', auditErr)
+    if (auditErr) console.error('[IAM_USER_ACTIVATE] audit_failed', errorCodeForLog(auditErr))
   } else if (mode === 'hard_delete') {
     const { error: auditErr } = await adminClient.from('audit_logs').insert({
       organization_id: targetOrgId,
@@ -162,7 +163,7 @@ export async function executeUserStatusChange(
       performed_by: callerUserId,
       payload: { target_user_id: targetUserId, previous_role: targetRole, mode: 'hard_delete' }
     })
-    if (auditErr) console.error('Błąd audytu usunięcia użytkownika:', auditErr)
+    if (auditErr) console.error('[IAM_USER_DELETE] audit_failed', errorCodeForLog(auditErr))
 
     const { error: deleteErr } = await adminClient.auth.admin.deleteUser(targetUserId)
     if (deleteErr) return { error: 'Błąd usuwania użytkownika: ' + deleteErr.message }

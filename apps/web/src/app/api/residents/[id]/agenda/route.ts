@@ -2,6 +2,7 @@ import { assertOrgFeatureForApi } from '@/lib/feature-flags'
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { mergeAndSortAgenda, AgendaItem } from '@/lib/agenda';
+import { errorCodeForLog } from '@/lib/log-safe';
 
 export async function GET(
   _request: Request,
@@ -33,7 +34,7 @@ export async function GET(
       .or(`resident_id.eq.${id},resident_id.is.null`);
 
     if (error) {
-      console.error(`Agenda API error: ${error.message}`);
+      console.error('[AGENDA] query_failed', error.code);
       return NextResponse.json({ error: 'Błąd podczas pobierania agendy' }, { status: 500 });
     }
 
@@ -53,7 +54,7 @@ export async function GET(
 
     return NextResponse.json({ agenda: sortedAgenda });
   } catch (error: unknown) {
-    console.error('API error:', error);
+    console.error('[AGENDA] unexpected', errorCodeForLog(error));
     return NextResponse.json({ error: 'Wewnętrzny błąd serwera' }, { status: 500 });
   }
 }

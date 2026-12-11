@@ -56,14 +56,9 @@ const ENV_KEYS = [
   'CRON_SECRET',
   'VOICE_PRIVATE_STT_URL',
   'VOICE_PRIVATE_REDACT_URL',
-  'VOICE_PRIVATE_REDACT_TOKEN',
-  'VOICE_PRIVATE_STT_TOKEN',
-  'MISTRAL_API_KEY',
-  'EU_LLM_API_KEY',
-  'EU_LLM_ENDPOINT',
+  'VOICE_PRIVATE_TOKEN',
   'GROQ_API_KEY',
-  'ALLOW_DEMO_GROQ_FALLBACK',
-  'VOICE_REAL_DATA_PILOT',
+  'GROQ_LLM_MODEL',
 ] as const
 
 function mockAuthenticatedNurse() {
@@ -203,13 +198,13 @@ describe('Przełącznik transkrypcji STT (UpCloud / Groq), czasy segmentów i be
     expect(resNoUrl.status).toBeGreaterThanOrEqual(500)
     expect(calledUrls).toHaveLength(0)
 
-    // 2. Brak VOICE_PRIVATE_STT_TOKEN -> 0 żądań do Groq
+    // 2. Brak VOICE_PRIVATE_TOKEN -> 0 żądań do Groq
     process.env.VOICE_PRIVATE_STT_URL = 'https://185.70.199.41.sslip.io/v1/private/stt'
     await expect(transcribeSpeechWithRouting(audio)).rejects.toThrow('VOICE_STT_CONFIGURATION')
     expect(calledUrls).toHaveLength(0)
 
     // 3. Awaria 503 na UpCloud przy wyłączonym fallbacku -> 0 żądań do Groq
-    process.env.VOICE_PRIVATE_STT_TOKEN = 'upcloud-token'
+    process.env.VOICE_PRIVATE_TOKEN = 'upcloud-token'
     await expect(transcribeSpeechWithRouting(audio)).rejects.toThrow('VOICE_STT_UNAVAILABLE')
     mockAuthenticatedNurse()
     const formDown = new FormData()
@@ -251,7 +246,7 @@ describe('Przełącznik transkrypcji STT (UpCloud / Groq), czasy segmentów i be
     await expect(redactTranscriptPrivately('Tekst do redakcji.')).rejects.toThrow('VOICE_REDACTION_CONFIGURATION')
 
     process.env.VOICE_PRIVATE_REDACT_URL = 'https://185.70.199.41.sslip.io/v1/private/redact'
-    process.env.VOICE_PRIVATE_STT_TOKEN = 'upcloud-token'
+    process.env.VOICE_PRIVATE_TOKEN = 'upcloud-token'
     const redactFetcher = vi.fn(async () => Response.json({ redacted_transcript: 'Zredagowany tekst.' }))
     expect(await redactTranscriptPrivately('Tekst do redakcji.', { fetcher: redactFetcher as unknown as typeof fetch }))
       .toBe('Zredagowany tekst.')
@@ -316,7 +311,7 @@ describe('Przełącznik transkrypcji STT (UpCloud / Groq), czasy segmentów i be
     expect(spyCfg).not.toHaveBeenCalled()
 
     process.env.VOICE_PRIVATE_STT_URL = 'https://185.70.199.41.sslip.io/v1/private/stt'
-    process.env.VOICE_PRIVATE_STT_TOKEN = 'upcloud-token'
+    process.env.VOICE_PRIVATE_TOKEN = 'upcloud-token'
 
     // 2. HTTP 4xx (400, 401, 422, 429) -> kończy próbę na UpCloud, 0 żądań do Groq
     for (const status of [400, 401, 422, 429]) {
@@ -375,10 +370,8 @@ describe('Przełącznik transkrypcji STT (UpCloud / Groq), czasy segmentów i be
   it('regresja fail-closed: po nieudanej redakcji syntetycznego imienia, nazwiska i adresu zatrzymuje zadanie, a LLM otrzymuje zero żądań @REQ: SUP-GLOBAL-AI-CONFIG @REQ: VOICE-MEDICAL-STRIP', async () => {
     process.env.VOICE_PRIVATE_STT_URL = 'https://185.70.199.41.sslip.io/v1/private/stt'
     process.env.VOICE_PRIVATE_REDACT_URL = 'https://185.70.199.41.sslip.io/v1/private/redact'
-    process.env.VOICE_PRIVATE_STT_TOKEN = 'upcloud-token'
-    process.env.MISTRAL_API_KEY = 'mistral-eu-key'
+    process.env.VOICE_PRIVATE_TOKEN = 'upcloud-token'
     process.env.GROQ_API_KEY = 'groq-key'
-    process.env.ALLOW_DEMO_GROQ_FALLBACK = 'true'
     setPlatformAiConfigTestOverride({ sttProvider: 'private_vps', autoFallbackEnabled: true })
 
     const llmRequests: string[] = []
@@ -452,11 +445,11 @@ describe('Przełącznik transkrypcji STT (UpCloud / Groq), czasy segmentów i be
 
   it('zwraca diagnostykę zmiennych env wyłącznie jako boolean i bada /health prywatnego VPS po stronie serwera @REQ: SUP-GLOBAL-AI-CONFIG', async () => {
     process.env.VOICE_PRIVATE_STT_URL = 'https://185.70.199.41.sslip.io/v1/private/stt'
-    process.env.VOICE_PRIVATE_STT_TOKEN = 'super-secret-bearer-123456'
+    process.env.VOICE_PRIVATE_TOKEN = 'super-secret-bearer-123456'
 
     const diag = getPlatformAiDiagnostics()
     expect(diag.voicePrivateSttUrl).toBe(true)
-    expect(diag.voicePrivateSttToken).toBe(true)
+    expect(diag.voicePrivateToken).toBe(true)
     expect(diag.groqApiKey).toBe(false)
     expect(JSON.stringify(diag)).not.toContain('super-secret-bearer-123456')
 

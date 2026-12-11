@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
+import { errorCodeForLog } from '@/lib/log-safe'
 
 export function PwaRegister() {
   useEffect(() => {
@@ -11,7 +12,7 @@ export function PwaRegister() {
             console.log('Service Worker registered with scope:', registration.scope)
           },
           (err) => {
-            console.error('Service Worker registration failed:', err)
+            console.error('[PWA] sw_register_failed', errorCodeForLog(err))
           }
         )
       })

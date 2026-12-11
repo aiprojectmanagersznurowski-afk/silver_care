@@ -576,6 +576,23 @@ export const REQUIREMENTS = [
     ]
   },
   {
+    "id": "VOICE-STT-NO-FABRICATION",
+    "status": "TODO",
+    "risk": "HIGH",
+    "source": "SC-NUR-02/AC5, SC-NUR-17, SC-NUR-19, #413",
+    "domain": "voice",
+    "statement": "Transkrypcja nie zamienia ciszy ani niezrozumiałego dźwięku w tekst notatki: brak mowy jest jawnym stanem, a nie sfabrykowanym faktem.",
+    "acceptance": [
+      "Etap TRANSCRIBE u każdego dostawcy z STT_SPEECH_GATE.providers prosi o segmenty z metrykami (verbose_json) przy temperature 0, a model Groq pochodzi z allowedModels wpisu GROQ",
+      "Segment z no_speech_prob powyżej STT_SPEECH_GATE.noSpeechProbMax jest odrzucany przed złożeniem transkryptu",
+      "Transkrypt, który po normalizacji jest w całości frazą z STT_SPEECH_GATE.hallucinationPhrases albo jest pusty lub składa się z samej interpunkcji, jest odrzucany",
+      "Segment bez no_speech_prob przechodzi wyłącznie filtr fraz (missingNoSpeechProb), bez zgadywania wartości, i tylko na danych syntetycznych",
+      "Dostawca bez no_speech_prob (STT_SPEECH_GATE.realDataAcceptance.pendingFor) nie przetwarza prawdziwych nagrań, dopóki nie ma udokumentowanego sygnału braku mowy (no_speech_prob albo VAD przed modelem) i nie przejdzie próby ciszy oraz cichej mowy",
+      "Nagranie bez rozpoznanej mowy dostaje stan NO_SPEECH: nie powstaje tekst notatki ani zdarzenie dla dalszych etapów (ASSIGN, CLASSIFY, GENERATE), a personel widzi „Brak rozpoznanej mowy” z możliwością odsłuchu",
+      "Odrzucenie trafia do logów wyłącznie jako kod VOICE_STT_NO_SPEECH z identyfikatorem nagrania, bez treści transkryptu"
+    ]
+  },
+  {
     "id": "VOICE-OFFLINE",
     "status": "TODO",
     "risk": "MEDIUM",
@@ -774,6 +791,19 @@ export const REQUIREMENTS = [
       "Trigger niemutowalności voice_sanitized_events blokuje ręczną edycję treści, zezwalając wyłącznie na wyzerowanie draft_note_id (ON DELETE SET NULL) przy retencji voice_draft_notes, kaskadowe usunięcie przy wymazaniu podopiecznego (RODO art. 17) oraz usunięcie po upływie retencji placówki (cleanup_expired_operational_reports, domyślnie 365 dni); wymazanie podopiecznego cofa powiązany raport operacyjny do status = DRAFT (lub no_data: true przy utracie wszystkich źródeł)",
       "Przy braku zdarzeń w okresie raportu generator zwraca jawny komunikat o braku danych bez fabrykowania faktów, a fakty operacyjne/placówkowe nie są wstrzykiwane do raportu rodzinnego daily_reports",
       "Dopuszczone fakty o podopiecznym z APP_GENERAL i DEVICE mogą zasilać wspólny szkic rodzinny wyłącznie po decyzji uprawnionego personelu, według REPORT-APPROVAL"
+    ]
+  },
+  {
+    "id": "OPERATIONAL-REPORT-TASK-GROUPS",
+    "status": "TODO",
+    "risk": "HIGH",
+    "source": "SC-ADM-28",
+    "domain": "reports",
+    "statement": "Działania z raportu operacyjnego są propozycjami, które Kierownik placówki może edytować, przypisać do aktywnej grupy zadaniowej własnej placówki lub odrzucić; zatwierdzone zadania trafiają atomowo do kolejki grupy z linkiem do raportu źródłowego i ochroną przed duplikacją.",
+    "acceptance": [
+      "Kierownik placówki zarządza grupami zadaniowymi i członkostwem personelu własnej placówki na trasie /admin/groups (archiwizacja grupy blokuje nowe przydziały i zachowuje dotychczasowe zadania); konfiguracja kategorii może wskazywać opcjonalną domyślną grupę własnej placówki",
+      "Propozycje działań raportu mają niezmienny identyfikator i wersję źródła; ponowienie lub równoczesny zapis na tym samym identyfikatorze propozycji nie tworzy duplikatu zadania (unikalność w bazie i atomowe RPC), a blokada przy wymaganej regeneracji chroni nieaktualną wersję",
+      "Członek grupy widzi zadania przypisane do swoich grup na trasie /staff/group-tasks, może przejąć zadanie do realizacji i oznaczyć je jako wykonane; link źródłowy prowadzi do /admin/reports/operational/[id] lub /staff/reports/operational/[id] zgodnie z uprawnieniami odbiorcy"
     ]
   },
   {
@@ -1102,31 +1132,35 @@ export const REQUIREMENTS = [
     "id": "INFRA-GROQ-TRANSCRIPTION",
     "status": "TODO",
     "risk": "HIGH",
-    "source": "ADR-009",
+    "source": "ADR-009, ADR-024",
     "domain": "infra",
-    "statement": "Transkrypcja surowego audio odbywa się przez Groq (USA, transfer na bazie SCC) wyłącznie na etapie TRANSCRIBE, przed redakcją danych medycznych.",
+    "statement": "Groq (USA, transfer na SCC z Customer DPA) jest jedynym zewnętrznym dostawcą AI: transkrypcja surowego audio (TRANSCRIBE) oraz etapy modelu językowego CLASSIFY, GENERATE, HANDOVER_STRUCTURE i TASK_PROPOSE.",
     "acceptance": [
       "Klucz GROQ_API_KEY występuje wyłącznie po stronie serwera, nigdy w warstwie klienta",
       "Zerowa retencja jest ręcznie potwierdzona i włączona w panelu Groq przed pierwszym wdrożeniem produkcyjnym — nie zakładana jako domyślna",
-      "Model generujący raport dla bliskich działa w infrastrukturze UE, nie w Groq",
+      "Raport dla bliskich (GENERATE) powstaje w Groq wyłącznie z transkryptu po REDACT; treść MEDICAL trafia do modelu tylko na etapach HANDOVER_STRUCTURE i TASK_PROPOSE (ścieżka personelu)",
+      "Kod wywołuje wyłącznie modele z PROVIDERS.GROQ.allowedModels; odpowiedź 404 albo inny błąd kończy się błędem, bez próby modelu zastępczego",
       "Przekroczenie darmowego limitu (2000 żądań/dzień, 8h audio/dzień) jest monitorowane, żeby uniknąć nieplanowanych kosztów"
     ]
   },
   {
-    "id": "INFRA-GROQ-DEMO-INTERIM",
+    "id": "SEC-AI-LLM-EGRESS",
     "status": "TODO",
     "risk": "HIGH",
-    "source": "ADR-015, ADR-021",
+    "source": "NFR-SEC-08, audyt SEC-AI-001 (#377), ADR-024",
     "domain": "infra",
-    "statement": "Gdy brak klucza modelu EU, CLASSIFY, GENERATE oraz etapy przekazania zmiany (HANDOVER_STRUCTURE, TASK_PROPOSE) mogą tymczasowo korzystać z Groq wyłącznie w jawnie włączonym trybie demo (ALLOW_DEMO_GROQ_FALLBACK=true), przed podpisaniem DPA, ograniczone do danych syntetycznych.",
+    "statement": "Wywołania zewnętrznych modeli AI wychodzą wyłącznie na dokładne adresy z AI_EGRESS dla danego etapu i jawnie zatwierdzonego trybu danych, z konfiguracją wyłącznie ze zmiennych AI_ENV; brak lub nieznany tryb oznacza odmowę.",
     "acceptance": [
-      "Sama obecność GROQ_API_KEY nie aktywuje trybu demo — wymagana osobna zmienna ALLOW_DEMO_GROQ_FALLBACK=true",
-      "Klucz EU ma pierwszeństwo nad trybem demo, jeśli oba są obecne",
-      "Nieprawidłowy EU_LLM_ENDPOINT nadal kończy się błędem [EU-LLM-REGION] niezależnie od trybu demo",
-      "Każde użycie trybu demo zostawia ślad w logu serwera bez PII i bez treści promptu",
-      "Wpis GROQ_DEMO_LLM w PROVIDERS ma transferMechanism, exceptionApprovedBy i exceptionReason zgodnie z R22",
-      "Ta sama ścieżka kodu dla każdej organizacji — dostawca modelu wynika wyłącznie z konfiguracji, bez rozgałęzień „organizacja demo”",
-      "Treść MEDICAL z nagrania przekazania może trafić do modelu tylko na etapach HANDOVER_STRUCTURE i TASK_PROPOSE, nigdy na etapie GENERATE raportu dla bliskich"
+      "Lista AI_EGRESS w integration.contract.mjs określa schemat, host i ścieżkę każdego dozwolonego endpointu oraz etapy i tryby danych, a kod importuje ją z @silvercare/contracts",
+      "Host kończący się na .eu (np. x.eu) ani host z przedrostkiem eu-/europe- (np. eu-x.attacker.com) nie jest dozwolony, jeśli dokładnego adresu nie ma na liście; adres api.mistral.ai jest odrzucany na każdym etapie",
+      "Endpoint z listy użyty na etapie, którego wpis nie obejmuje, jest odrzucany przed wysłaniem żądania",
+      "Tryb danych pochodzi ze zmiennej VOICE_DATA_MODE o wartości real albo synthetic; brak zmiennej albo wartość nieznana kończy się odmową bez żadnego żądania sieciowego",
+      "Lokalny mock (localhost, 127.0.0.1) jest dozwolony wyłącznie w trybie synthetic",
+      "Kod aplikacji czyta wyłącznie zmienne AI z AI_ENV.vars; żadna nazwa z AI_ENV.retired nie występuje w apps/ (reguła bramki ai-env-allowlist)",
+      "Pole ai_model raportu (daily_reports i raporty operacyjne) zawiera model faktycznie użyty w żądaniu, w postaci groq/<model>; nazwa modelu nie pochodzi z osobnej zmiennej środowiskowej",
+      "Ta sama ścieżka kodu dla każdej organizacji i obu trybów danych — dostawca i model wynikają wyłącznie z kontraktu i AI_ENV, bez rozgałęzień „demo”",
+      "Log wywołania modelu zawiera wyłącznie kody techniczne i status HTTP, bez PII, bez treści promptu i bez treści odpowiedzi",
+      "Kod aplikacji nie wczytuje plików .env z dysku w czasie działania — konfiguracja pochodzi wyłącznie ze środowiska procesu"
     ]
   }
 ] as const;

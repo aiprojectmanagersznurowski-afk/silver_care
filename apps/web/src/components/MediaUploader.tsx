@@ -6,6 +6,7 @@ import { ImagePlus, Loader2, Check, AlertCircle, Sparkles } from 'lucide-react'
 import { Button } from './ui/button'
 import { toast } from 'sonner'
 import { optimizeImageForUpload } from '@/lib/image-optimizer'
+import { errorCodeForLog } from '@/lib/log-safe'
 
 export function MediaUploader({ residentId }: { residentId: string }) {
   const [status, setStatus] = useState<'idle' | 'compressing' | 'uploading' | 'success' | 'error'>('idle')
@@ -65,7 +66,7 @@ export function MediaUploader({ residentId }: { residentId: string }) {
         setStatusMessage(null)
       }, 4000)
     } catch (error: unknown) {
-      console.error('Błąd wgrywania zdjęcia:', error)
+      console.error('[MEDIA_UPLOAD] upload_failed', errorCodeForLog(error))
       setStatus('error')
       const err = error instanceof Error ? error.message : 'Nie udało się wgrać zdjęcia. Spróbuj ponownie.'
       setErrorMessage(err)

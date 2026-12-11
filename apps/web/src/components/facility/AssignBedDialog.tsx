@@ -15,6 +15,7 @@ import {
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { formatPersonName } from '@/lib/person-name'
+import { errorCodeForLog } from '@/lib/log-safe'
 
 interface AssignBedDialogProps {
   bedId: string
@@ -52,7 +53,7 @@ export default function AssignBedDialog({ bedId, onAssigned, open: openProp, onO
             setResidents(data.residents || [])
           }
         } catch (err) {
-          console.error('Failed to fetch list', err)
+          console.error('[ASSIGN_BED_DIALOG] load_failed', errorCodeForLog(err))
         } finally {
           setIsFetching(false)
         }

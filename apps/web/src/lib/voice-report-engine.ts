@@ -1,6 +1,6 @@
 import { CAPTURE_SOURCES, OPERATIONAL_REPORT_ENGINE, PROMPT_VERSION } from '@silvercare/contracts/src/generated/voice'
 import { validateNoMedicalDataInReport, validateReportText } from '@silvercare/contracts/src/validation'
-import { callEuLlmCompletionWithProvenance } from '@/lib/eu-llm-client'
+import { callLlmCompletion } from '@/lib/llm-client'
 import { redactVoiceTranscript, sanitizeReportAndVerifySafety } from '@/lib/voice-redactor'
 
 type CaptureSource = (typeof CAPTURE_SOURCES)[number]['id']
@@ -111,7 +111,7 @@ export async function classifySanitizedVoiceEvent(
     label: safeReportText(label, registry),
     hint: classifierHint ? safeReportText(classifierHint, registry) : '',
   }))
-  const completion = await callEuLlmCompletionWithProvenance([
+  const completion = await callLlmCompletion([
     { role: 'system', content: 'Klasyfikuj wyłącznie dane wejściowe. Zwróć JSON z tablicami category_codes, behavioral_facts, operational_facts. Fakty podawaj jako dokładne cytaty. Każdy cytat należy do jednej grupy.' },
     { role: 'user', content: JSON.stringify({ categories: config, scope: event.scope, note: safeReportText(event.sanitizedTranscript, registry) }) },
   ])
@@ -174,7 +174,7 @@ export async function generateOperationalCategoryReport(
     return { content, ai_model: noDataModel, ai_prompt_version: noDataModel }
   }
   const safeEvents = events.map(({ id, sanitizedText }) => ({ id, sanitizedText: safeReportText(sanitizedText, registry) }))
-  const completion = await callEuLlmCompletionWithProvenance([
+  const completion = await callLlmCompletion([
     { role: 'system', content: 'Zwróć JSON wyłącznie na podstawie zdarzeń wejściowych. Pola obowiązkowe: no_data=false i summary. Dołącz tylko wskazane sekcje. Każdy cytat ma event_id oraz dokładny quote z danego zdarzenia. W pozostałych sekcjach zwracaj tablice tekstu.' },
     { role: 'user', content: JSON.stringify({ category: safeReportText(category.label, registry),
       sections: category.allowedSections, events: safeEvents }) },
