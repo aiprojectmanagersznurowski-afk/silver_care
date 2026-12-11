@@ -142,7 +142,7 @@ Dla znanego błędu przejściowego etap przyjętego audio wraca do przetworzenia
 ### 6.2a. Harmonogram cykliczny (produkcja i staging) oraz weryfikacja po wdrożeniu
 
 - **Produkcja (`main` → `www.silvercare.space`):** harmonogram definiuje `apps/web/vercel.json` (`crons`: `/api/cron/process-voice-captures` co 2 minuty oraz `/api/cron/process-outbox` co 5 minut). Vercel automatycznie dołącza nagłówek `Authorization: Bearer <CRON_SECRET>` ze zmiennej `CRON_SECRET` środowiska `Production`.
-- **Staging (`staging` → `silver-care-staging.vercel.app`):** wdrożenia `Preview` na Vercelu nie uruchamiają `crons` z `vercel.json` i są chronione przez Vercel Deployment Protection (`302`). Kolejki na stagingu wywołuje workflow `.github/workflows/staging-cron.yml` (`schedule` co 5 minut oraz ręczne `workflow_dispatch`), który wykonuje do 10 przebiegów drenażu kolejki na cykl, przekazując `CRON_SECRET` i `VERCEL_AUTOMATION_BYPASS_SECRET` z GitHub Environment `staging`.
+- **Staging (`staging` → `silver-care-staging.vercel.app`):** wdrożenia `Preview` na Vercelu nie uruchamiają `crons` z `vercel.json` i są chronione przez Vercel Deployment Protection (`302`). Kolejki na stagingu wywołuje workflow `.github/workflows/staging-cron.yml` (`schedule` co 5 minut oraz ręczne `workflow_dispatch`), który wykonuje do 3 przebiegów drenażu kolejki na cykl i wywołuje outbox także po błędzie kolejki głosowej, przekazując `CRON_SECRET` i `VERCEL_AUTOMATION_BYPASS_SECRET` z GitHub Environment `staging`.
 - **Jak sprawdzić działanie po wdrożeniu:**
   1. Potwierdź tryb fail-closed (oba endpointy bez `Authorization` muszą zwrócić `HTTP 401`):
      ```bash

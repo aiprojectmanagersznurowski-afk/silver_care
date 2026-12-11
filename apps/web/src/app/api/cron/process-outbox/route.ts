@@ -240,9 +240,8 @@ export async function GET(request: Request) {
     }
 
     return NextResponse.json({ success: true, processed: records.length })
-  } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Server error'
-    console.error('Błąd procesu outbox:', message)
-    return NextResponse.json({ error: message }, { status: 500 })
+  } catch {
+    console.error('[OUTBOX_PROCESSING_FAILED]')
+    return NextResponse.json({ error: 'OUTBOX_PROCESSING_FAILED' }, { status: 500 })
   }
 }
