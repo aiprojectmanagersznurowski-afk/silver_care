@@ -19,7 +19,7 @@
  */
 
 import { execFileSync, execSync } from 'node:child_process';
-import { BOARD, determineReviewer, determineAuthor, formatHandoffComment, ensureClosesKeyword } from './lib/sdlc-handoff-core.mjs';
+import { BOARD, determineReviewer, determineAuthor, formatHandoffComment, buildPrHandoffEditArgs } from './lib/sdlc-handoff-core.mjs';
 
 const args = process.argv.slice(2);
 if (args.length === 0 || !/^\d+$/.test(args[0])) {
@@ -109,12 +109,12 @@ function run() {
   console.log(`  ✓ przypisane do @${reviewer.github}, status „${BOARD.inReview}”, komentarz dodany`);
 
   if (pr) {
-    console.log(`\n▸ Krok 4/4: PR #${pr} — recenzent i „Closes #${issue}”`);
+    console.log(`\n▸ Krok 4/4: PR #${pr} — recenzent, przypisanie i „Closes #${issue}”`);
     const body = ghJson('pr', 'view', pr, '--repo', BOARD.repo, '--json', 'body').body || '';
-    gh('pr', 'edit', pr, '--repo', BOARD.repo, '--add-reviewer', reviewer.github, '--body', ensureClosesKeyword(body, issue));
+    gh(...buildPrHandoffEditArgs({ pr, reviewer, body, issue }));
     console.log('  ✓ gotowe');
   } else {
-    console.log(`\n▸ Krok 4/4: pominięty (bez --pr). Pamiętaj: recenzent @${reviewer.github} na PR i „Closes #${issue}” w opisie.`);
+    console.log(`\n▸ Krok 4/4: pominięty (bez --pr). Pamiętaj: przypisz @${reviewer.github} jako recenzenta i assignee na PR oraz „Closes #${issue}” w opisie.`);
   }
 
   console.log(`\n🎉 Przekazano. NIE scalaj sam — scala @${reviewer.github} po review.`);

@@ -1,0 +1,18 @@
+# Konfiguracja gitleaks (SEC-AI-CI-SECRETS, #378).
+# Reguły domyślne gitleaksa + wyjątki WYŁĄCZNIE dla jawnych wartości zastępczych w testach i CI.
+# Nie dodawaj tu katalogów kodu (apps/, packages/, supabase/, tools/, scripts/, .github/):
+# test tests/logic/ci_secret_scan.test.ts to blokuje. Prawdziwy sekret w commicie = rotacja, nie wyjątek.
+
+title = "Silver Care gitleaks"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Jawne wartości zastępcze używane w testach i w CI"
+regexTarget = "match"
+regexes = [
+  '''dummy-anon-key''',
+  '''ci-test-salt-32-chars-long-secret''',
+  '''(?i)(test|fake|dummy|placeholder|example)[-_][A-Za-z0-9_-]*''',
+]

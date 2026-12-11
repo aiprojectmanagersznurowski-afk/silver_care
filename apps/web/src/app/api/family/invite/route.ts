@@ -11,6 +11,7 @@ import {
   getBaseUrlFromRequest,
   sendFamilyInviteEmail
 } from '@/lib/family-invite-helpers'
+import { errorCodeForLog } from '@/lib/log-safe'
 
 export async function POST(request: Request) {
   try {
@@ -84,7 +85,7 @@ export async function POST(request: Request) {
       .single()
 
     if (error) {
-      console.error(`Invite insertion error:`, error)
+      console.error('[FAMILY_INVITE] insert_failed', errorCodeForLog(error))
       return NextResponse.json({ error: error.message }, { status: 500 })
     }
 
@@ -107,7 +108,7 @@ export async function POST(request: Request) {
       })
     )
   } catch (error: unknown) {
-    console.error('API error:', error)
+    console.error('[FAMILY_INVITE_CREATE] unexpected', errorCodeForLog(error))
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Wystąpił błąd serwera' }, { status: 500 })
   }
 }
@@ -195,7 +196,7 @@ export async function PATCH(request: Request) {
 
     return NextResponse.json({ error: 'Nieznana akcja' }, { status: 400 })
   } catch (error: unknown) {
-    console.error('API error:', error)
+    console.error('[FAMILY_INVITE_UPDATE] unexpected', errorCodeForLog(error))
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Wystąpił błąd serwera' }, { status: 500 })
   }
 }

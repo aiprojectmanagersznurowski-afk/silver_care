@@ -12,6 +12,7 @@ import {
   type SystemAlertInput,
   type SystemAlertRecord,
 } from '@/lib/system-status-helpers'
+import { errorCodeForLog } from '@/lib/log-safe'
 
 const ALLOWED_STAFF_ROLES = ['super_admin', 'org_admin', 'nurse'] as const
 
@@ -36,13 +37,13 @@ export async function getSystemAlertsAction(): Promise<{ alerts: SystemAlertReco
       .order('created_at', { ascending: false })
 
     if (error) {
-      console.error('Błąd pobierania alertów systemowych:', error)
+      console.error('[SYSTEM_ALERTS] load_failed', errorCodeForLog(error))
       return { alerts: [], error: 'Błąd pobierania alertów systemowych' }
     }
 
     return { alerts: (data as SystemAlertRecord[]) || [] }
   } catch (err: unknown) {
-    console.error('Wyjątek podczas pobierania alertów:', err)
+    console.error('[SYSTEM_ALERTS] load_unexpected', errorCodeForLog(err))
     return { alerts: [], error: 'Błąd pobierania alertów systemowych' }
   }
 }
@@ -80,7 +81,7 @@ export async function publishSystemAlertAction(input: SystemAlertInput) {
     .single()
 
   if (insertErr || !alert) {
-    console.error('Błąd publikacji alertu systemowego:', insertErr)
+    console.error('[SYSTEM_ALERTS] publish_failed', errorCodeForLog(insertErr))
     return {
       error: 'Nie udało się opublikować alertu systemowego. Spróbuj ponownie później.',
       status: 500,
@@ -155,7 +156,7 @@ export async function resolveSystemAlertAction(alertId: string) {
     .single()
 
   if (updateErr || !updated) {
-    console.error('Błąd zamykania alertu systemowego:', updateErr)
+    console.error('[SYSTEM_ALERTS] close_failed', errorCodeForLog(updateErr))
     return {
       error: 'Nie udało się zamknąć alertu. Rekord nie istnieje lub brak uprawnień.',
       status: 500,

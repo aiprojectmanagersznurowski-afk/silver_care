@@ -15,6 +15,7 @@ import {
   buildPostMortemSanitizationTasks,
 } from '@/lib/discharge-helpers'
 import type { Json, TablesInsert } from '@/types/database.types'
+import { errorCodeForLog } from '@/lib/log-safe'
 
 export interface DischargeResidentResult {
   success: boolean
@@ -110,7 +111,7 @@ export async function dischargeResidentAction(payload: DischargePayloadInput): P
       .eq('id', activeAssignment.id)
       .is('unassigned_at', null)
     if (bedErr) {
-      console.error('[DISCHARGE_BED_UNASSIGN_FAIL]', bedErr.message)
+      console.error('[DISCHARGE_BED_UNASSIGN_FAIL]', errorCodeForLog(bedErr))
       return { success: false, error: `Błąd podczas zwalniania łóżka: ${bedErr.message}` }
     }
   }
@@ -137,7 +138,7 @@ export async function dischargeResidentAction(payload: DischargePayloadInput): P
   }
   const { error: eventsErr } = await adminClient.from('resident_events').insert(eventsToInsert)
   if (eventsErr) {
-    console.error('[DISCHARGE_EVENTS_INSERT_FAIL]', eventsErr.message)
+    console.error('[DISCHARGE_EVENTS_INSERT_FAIL]', errorCodeForLog(eventsErr))
     return { success: false, error: `Błąd podczas zapisu zdarzenia pobytu: ${eventsErr.message}` }
   }
 

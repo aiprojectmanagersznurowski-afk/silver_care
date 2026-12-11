@@ -4,6 +4,7 @@ import { isImpersonationSessionActive } from '@/lib/impersonation-guards'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { cookies } from 'next/headers'
 import { getAppRole, getAppOrganizationId } from '@/lib/auth/app-role'
+import { errorCodeForLog } from '@/lib/log-safe'
 
 export interface StaffActionResult {
   success?: boolean
@@ -110,7 +111,7 @@ export async function logStaffAction(
         }
       })
     } catch (auditErr) {
-      console.error('Błąd rejestracji audytu personelu:', auditErr)
+      console.error('[STAFF_AUDIT] insert_failed', errorCodeForLog(auditErr))
     }
   }
 }

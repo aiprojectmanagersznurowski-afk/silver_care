@@ -4,6 +4,8 @@
  * Wzorce zakazane w kodzie. Każdy wynika z rozstrzygniętego ADR, a nie z gustu.
  * Reguła bez uzasadnienia w kontrakcie nie ma tu czego szukać.
  */
+import { AI_ENV } from '../contracts/integration.contract.mjs';
+
 export const config = {
   contractsDir: 'contracts',
   generatedTsDir: 'packages/contracts/src/generated',
@@ -75,6 +77,20 @@ export const config = {
 
     // ── ADR-008: brak danych osobowych w logach ────────────────────────────
     {
+      // #385: cały obiekt błędu albo jego message niesie treść z Supabase Auth, PostgREST i dostawców
+      // (adres e-mail, wartości z zapytania). Logujemy nazwę i kod błędu, np. errorCodeForLog(err) albo error.code.
+      // Dług z 2026-12-04 spłacony w #385: allowIn obejmuje tylko testy i dokumentację i nie może urosnąć
+      // (tests/logic/sec_error_object_logging_rule.test.ts).
+      id: 'adr008-error-object-logging',
+      re: 'console\\.(log|info|warn|error|debug)\\s*\\((?:[^)]*,)?\\s*(?:'
+        + '(?:err|error|e|ex|exception|reason|[a-z][A-Za-z]*(?:Err|Error))\\s*\\)'
+        + '|[A-Za-z_]\\w*\\.message\\s*\\)'
+        + '|[^)]*\\$\\{\\s*[A-Za-z_]\\w*\\.message\\s*\\})',
+      appliesTo: '\\.(ts|tsx)$',
+      allowIn: ['/tests/', '.test.', 'docs/', 'e2e/'],
+      msg: 'ADR-008 / NFR-SEC-01: cały obiekt błędu albo jego message w logu (może zawierać adres lub dane z zapytania). Loguj nazwę i kod błędu, np. errorCodeForLog(err) albo error.code.',
+    },
+    {
       id: 'adr008-pii-logging',
       // Negatywne spojrzenie w przód przepuszcza residentId i resident_id — logowanie
       // samego UUID jest wprost zalecane przez NFR-SEC-01/AC2. Blokujemy residentData,
@@ -139,6 +155,9 @@ export const config = {
     { id: 'skipped-test', re: '\\b(it|test|describe)\\.(skip|only)\\b', appliesTo: '\\.(ts|tsx)$', msg: 'Test pominięty albo wyizolowany. Bramka pominięta nie liczy się jako zaliczona.' },
     { id: 'service-role-in-client', re: 'SUPABASE_SERVICE_ROLE_KEY|service_role', appliesTo: 'apps/.*/(components|app)/.*\\.(ts|tsx)$', allowIn: ['supabase/functions/', '/lib/server/', 'route.ts'], msg: 'Klucz service_role omija RLS. W warstwie klienta oznacza wyciek dostępu do wszystkich placówek.' },
     { id: 'hardcoded-secret', re: '(api[_-]?key|secret|token)\\s*[:=]\\s*[\'"][A-Za-z0-9_\\-]{16,}[\'"]', appliesTo: '\\.(ts|tsx|js|mjs)$', allowIn: ['/tests/', '.test.', 'example'], msg: 'Sekret w kodzie. Używaj menedżera sekretów — to typowy błąd narzędzi agentowych.' },
+    // ADR-024 (#377): konfiguracja AI to wyłącznie zmienne z AI_ENV.vars. Wycofane nazwy (Mistral, tryb demo Groq,
+    // osobne tokeny VPS, REPORT_LLM_MODEL zapisujący w raporcie nie ten model) nie wracają do kodu aplikacji.
+    { id: 'ai-env-allowlist', re: `\\b(?:${AI_ENV.retired.join('|')})\\b`, appliesTo: '(?:^|/)(?:apps|supabase/functions)/.*\\.(ts|tsx|js|mjs)$', allowIn: ['/tests/', '.test.'], msg: 'ADR-024: wycofana zmienna konfiguracji AI. Używaj wyłącznie zmiennych z AI_ENV.vars (integration.contract.mjs): GROQ_API_KEY, GROQ_LLM_MODEL, VOICE_DATA_MODE, VOICE_PRIVATE_STT_URL, VOICE_PRIVATE_REDACT_URL, VOICE_PRIVATE_TOKEN.' },
     { id: 'hex-color', re: '#[0-9a-fA-F]{6}\\b', appliesTo: 'apps/.*/(components|app)/.*\\.(tsx)$', allowIn: ['tailwind.config', 'globals.css', 'tokens'], msg: 'NFR-UI-01: kolor zaszyty w komponencie. Używaj tokenów design systemu „Ciepłe Zaufanie".' },
     // ADR-017 pkt 4: kolor wyłącznie z tokenów kontraktu; surowa paleta Tailwind omija kontrakt i może nieść ocenę
     { id: 'ui-raw-palette', re: '\\b(?:bg|text|border|ring|fill|stroke|from|to|via|outline|decoration|divide|accent|caret|placeholder|shadow)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)(?:-(?:50|[1-9]00|950))?(?:\\/\\d+)?\\b', appliesTo: 'apps/.*/(components|app|lib)/.*\\.(tsx|ts)$', allowIn: ['globals.css', 'tokens'], msg: 'ADR-017: surowa paleta Tailwind (np. bg-amber-500). Używaj tokenów kontraktu: primary, muted, foreground, destructive (wyłącznie błąd techniczny).' },

@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { errorCodeForLog } from '@/lib/log-safe'
 
 interface ManageResidentBedDialogProps {
   residentId: string
@@ -75,7 +76,7 @@ export function ManageResidentBedDialog({ residentId, currentBedLabel, currentRo
             setBeds(bedsData.beds || [])
           }
         } catch (err) {
-          console.error('Failed to fetch data', err)
+          console.error('[MANAGE_BED_DIALOG] load_failed', errorCodeForLog(err))
         } finally {
           setIsFetching(false)
         }

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { errorCodeForLog } from '@/lib/log-safe';
 
 export interface DailyReportContent {
   text?: string;
@@ -48,7 +49,7 @@ export function useLatestReport(residentId: string | undefined) {
       })
       .catch((err) => {
         if (mounted) {
-          console.error(err);
+          console.error('[USE_LATEST_REPORT] load_failed', errorCodeForLog(err));
           setError(err.message || 'Wystąpił błąd');
           setLoading(false);
         }

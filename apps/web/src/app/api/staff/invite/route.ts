@@ -7,6 +7,7 @@ import { isImpersonationSessionActive } from '@/lib/impersonation-guards'
 import { renderStaffInviteEmail } from '@/lib/notification-templates'
 import { getRequestOrigin } from '@/lib/url-helper'
 import { roleLabel } from '@/lib/auth/role-labels'
+import { errorCodeForLog } from '@/lib/log-safe'
 
 export async function POST(request: Request) {
   try {
@@ -75,7 +76,7 @@ export async function POST(request: Request) {
       // Jeśli użytkownik już istnieje, spróbujmy mimo to wygenerować link 
       // (Supabase na to pozwala dla unconfirmed users lub wyśle magic link)
       if (createError.code !== 'user_already_exists') {
-        console.error(`Create user error:`, createError)
+        console.error('[STAFF_INVITE] create_user_failed', errorCodeForLog(createError))
         return NextResponse.json({ error: 'Nie udało się utworzyć konta: ' + createError.message }, { status: 500 })
       }
     }
@@ -90,7 +91,7 @@ export async function POST(request: Request) {
     })
 
     if (error) {
-      console.error(`Invite error:`, error)
+      console.error('[STAFF_INVITE] invite_failed', errorCodeForLog(error))
       return NextResponse.json({ error: error.message }, { status: 500 })
     }
 
@@ -130,7 +131,7 @@ export async function POST(request: Request) {
           })
         })
       } catch (mailErr) {
-        console.error('Błąd wysyłki e-maila zaproszenia pracownika:', mailErr)
+        console.error('[STAFF_INVITE] mail_send_failed', errorCodeForLog(mailErr))
       }
     }
 

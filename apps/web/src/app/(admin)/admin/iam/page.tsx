@@ -7,6 +7,7 @@ import { IamManagementClient, UserItem, AuditLogItem } from '@/components/IamMan
 import { PageHeader } from '@/components/patterns/PageHeader'
 import { getAppRole } from '@/lib/auth/app-role'
 import { getCurrentUser } from '@/lib/supabase/current-user'
+import { errorCodeForLog } from '@/lib/log-safe'
 
 export default async function IamPage() {
   const supabase = await createClient()
@@ -32,7 +33,7 @@ export default async function IamPage() {
     const { data: userData, error: userError } = await adminClient.auth.admin.listUsers()
 
     if (userError) {
-      console.error('Błąd pobierania użytkowników:', userError)
+      console.error('[IAM_PAGE] users_load_failed', errorCodeForLog(userError))
       errorMessage = userError.message
     } else {
       users = (userData?.users || []).map(u => {
@@ -59,7 +60,7 @@ export default async function IamPage() {
       .limit(50)
 
     if (logsError) {
-      console.error('Błąd pobierania logów audytowych IAM:', logsError)
+      console.error('[IAM_PAGE] audit_load_failed', errorCodeForLog(logsError))
     } else {
       auditLogs = (logsData || []) as AuditLogItem[]
     }

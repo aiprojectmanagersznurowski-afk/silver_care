@@ -1,6 +1,7 @@
 import { assertOrgFeatureForApi } from '@/lib/feature-flags'
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { errorCodeForLog } from '@/lib/log-safe';
 
 export async function GET(request: Request) {
   const supabase = await createClient();
@@ -114,7 +115,7 @@ export async function POST(request: Request) {
       });
 
     if (insertError) {
-      console.error(insertError);
+      console.error('[STAFF_MESSAGE] insert_failed', errorCodeForLog(insertError));
       return NextResponse.json({ error: 'Failed to send message (RLS or DB error)' }, { status: 403 });
     }
 

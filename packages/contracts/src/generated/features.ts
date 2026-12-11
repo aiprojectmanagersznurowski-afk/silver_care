@@ -55,7 +55,9 @@ export const FEATURE_FLAGS = [
     "routes": [
       "/voice",
       "/staff/reports",
-      "/admin/reports"
+      "/staff/group-tasks",
+      "/admin/reports",
+      "/admin/groups"
     ],
     "apiPrefixes": [
       "/api/voice"

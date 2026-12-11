@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { cookies } from 'next/headers'
 import { isImpersonationSessionActive } from '@/lib/impersonation-guards'
+import { errorCodeForLog } from '@/lib/log-safe'
 
 export async function POST(request: Request) {
   try {
@@ -52,7 +53,7 @@ export async function POST(request: Request) {
       .eq('id', bed_id)
 
     if (updateError) {
-      console.error('Failed to update bed status:', updateError)
+      console.error('[BED_DEACTIVATE] update_failed', errorCodeForLog(updateError))
       // Check for trigger error when deactivating active bed
       if (updateError.message?.includes('Cannot deactivate a bed that has an active assignment')) {
         return NextResponse.json({ error: 'Nie można dezaktywować łóżka z przypisanym podopiecznym' }, { status: 400 })
@@ -74,7 +75,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ success: true })
   } catch (error: unknown) {
-    console.error('API error:', error)
+    console.error('[BED_DEACTIVATE] unexpected', errorCodeForLog(error))
     return NextResponse.json({ error: 'Wystąpił nieoczekiwany błąd serwera' }, { status: 500 })
   }
 }

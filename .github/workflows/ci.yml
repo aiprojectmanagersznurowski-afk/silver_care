@@ -16,15 +16,75 @@ jobs:
     if: github.event_name == 'pull_request' && (github.base_ref == 'staging' || github.base_ref == 'codex/nowe-zmiany')
     uses: ./.github/workflows/db-promotion.yml
 
+  # Skan sekretów (SEC-AI-CI-SECRETS, #378). Repozytorium jest publiczne: każdy nowy commit
+  # z pull requesta albo pusha przechodzi gitleaks. Raport nie wypisuje wartości (--redact).
+  secret-scan:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: '8.30.1'
+      GITLEAKS_SHA256: '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install gitleaks (pinned version and checksum)
+        run: |
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${archive}"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/$archive" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      # Fałszywy klucz powstaje w locie, więc nie leży w repozytorium i nie psuje skanu historii.
+      - name: Self-test on a generated fake key
+        run: |
+          dir="$RUNNER_TEMP/gitleaks-selftest"
+          mkdir -p "$dir"
+          fake="ghp_$(head -c 4096 /dev/urandom | tr -dc 'A-Za-z0-9' | head -c 36)"
+          printf 'GITLEAKS_SELFTEST=%s\n' "$fake" > "$dir/leak.env"
+          report="$RUNNER_TEMP/gitleaks-selftest.json"
+          # Dedykowany kod 42 = wykrycie. Kod 1 albo inny oznacza awarię skanera, a nie sukces samotestu (review #426).
+          set +e
+          gitleaks dir "$dir" --no-banner --redact --exit-code 42 --report-format json --report-path "$report"
+          code=$?
+          set -e
+          if [[ $code -ne 42 ]] || ! jq -e 'any(.[]; .RuleID == "github-pat" and (.File | endswith("leak.env")))' "$report" > /dev/null; then
+            echo "::error::Skaner nie wykrył fałszywego klucza (kod wyjścia: $code)."
+            exit 1
+          fi
+
+      - name: Scan new commits
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+        run: |
+          if [[ "$EVENT_NAME" == pull_request ]]; then
+            range="$PR_BASE..$PR_HEAD"
+          elif [[ -n "$PUSH_BEFORE" && ! "$PUSH_BEFORE" =~ ^0+$ ]] && git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null; then
+            range="$PUSH_BEFORE..$PUSH_AFTER"
+          else
+            range="-1 $PUSH_AFTER"
+          fi
+          gitleaks git . --log-opts="$range" --config .gitleaks.toml --no-banner --redact --exit-code 1
+
   verify:
     name: Silver Care Verification & Gate
     needs: database
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    # Wyłącznie stałe wartości testowe: verify wykonuje kod z pull requesta, więc nie dostaje
+    # sekretów repozytorium (SEC-AI-CI-SECRETS, test: tests/logic/ci_secret_scan.test.ts).
     env:
-      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://example.supabase.co' }}
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'dummy-anon-key' }}
-      PESEL_HASH_SALT: ${{ secrets.PESEL_HASH_SALT || 'ci-test-salt-32-chars-long-secret' }}
+      NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co'
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'dummy-anon-key'
+      PESEL_HASH_SALT: 'ci-test-salt-32-chars-long-secret'
 
     steps:
       - name: Require promotion database checks
@@ -65,8 +125,8 @@ jobs:
   # bezpośrednich zależności sprawdzamy jawnie (test: tests/logic/ci_push_pipeline.test.ts).
   deploy:
     name: Vercel Deploy
-    needs: verify
-    if: ${{ !cancelled() && needs.verify.result == 'success' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging') }}
+    needs: [verify, secret-scan]
+    if: ${{ !cancelled() && needs.verify.result == 'success' && needs.secret-scan.result == 'success' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging') }}
     outputs:
       url: ${{ steps.deploy.outputs.url }}
     runs-on: ubuntu-latest

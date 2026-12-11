@@ -1,12 +1,14 @@
 import {
   parseSpeechSegments,
   readPrivateSpeech,
+  readRedactionConfiguration,
   readSpeechConfiguration,
   redactPrivately,
   type PrivateSpeechSegment,
   type SpeechConfiguration,
 } from '@/lib/voice-private-speech'
 import { getPlatformAiConfig, type PlatformAiConfigInput } from '@/lib/platform-ai-config'
+import { aiEgressUrl, assertAiEgress, readVoiceDataMode } from '@/lib/ai-egress'
 
 function extensionFromMime(mimeType: string): string {
   const lower = mimeType.toLowerCase()
@@ -25,6 +27,9 @@ function isTransientSttFailure(err: unknown): boolean {
 }
 
 async function transcribeWithGroqSegments(audio: Blob, fetcher: typeof fetch = fetch): Promise<PrivateSpeechSegment[]> {
+  // SEC-AI-LLM-EGRESS: tryb danych i adres z listy, zanim powstanie żądanie.
+  const groqSttUrl = aiEgressUrl('GROQ_STT')
+  assertAiEgress('TRANSCRIBE', groqSttUrl, readVoiceDataMode())
   const apiKey = process.env.GROQ_API_KEY
   if (!apiKey) throw new Error('VOICE_STT_CONFIGURATION')
   if (!audio || audio.size === 0) throw new Error('VOICE_STT_RESPONSE_INVALID')
@@ -35,7 +40,7 @@ async function transcribeWithGroqSegments(audio: Blob, fetcher: typeof fetch = f
   formData.append('language', 'pl')
   formData.append('response_format', 'verbose_json')
 
-  const response = await fetcher('https://api.groq.com/openai/v1/audio/transcriptions', {
+  const response = await fetcher(groqSttUrl, {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}` },
     body: formData,
@@ -120,4 +125,34 @@ export async function redactTranscriptPrivately(
 ): Promise<string> {
   // Brak obejścia deterministycznego: nieudana redakcja zatrzymuje zadanie przed LLM (fail-closed)
   return redactPrivately(options?.speechConfig, rawInput, options?.fetcher ?? fetch)
+}
+
+export interface VoiceQueueReadiness {
+  transcribe: boolean
+  redact: boolean
+}
+
+function configured(read: () => unknown): boolean {
+  try {
+    read()
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Gotowość etapów kolejki głosowej sprawdzana PRZED pobraniem zadania (#434). Bez tego brakująca
+ * zmienna zużywa próbę w każdym przebiegu crona, a po pięciu próbach nagranie dostaje FAILED.
+ * Błąd konfiguracji UpCloud nie uruchamia fallbacku do Groq (SUP-GLOBAL-AI-CONFIG), więc przy
+ * dostawcy private_vps liczy się wyłącznie jego konfiguracja.
+ */
+export async function readVoiceQueueReadiness(): Promise<VoiceQueueReadiness> {
+  const active = await getPlatformAiConfig()
+  return {
+    transcribe: active.sttProvider === 'groq'
+      ? Boolean(process.env.GROQ_API_KEY?.trim())
+      : configured(readSpeechConfiguration),
+    redact: configured(() => readRedactionConfiguration()),
+  }
 }
