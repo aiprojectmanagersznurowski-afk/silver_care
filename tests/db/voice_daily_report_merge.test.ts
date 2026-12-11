@@ -79,6 +79,16 @@ describe('Mergowanie raportów dobowych z notatki ogólnej i notatki podopieczne
         behavioralFacts: ['Wieczorem rozmawiała z bliskimi.'],
       })
 
+      const generalFirst = order === 'nagranie ogólne najpierw'
+      const lateAuthor = generalFirst ? appAuthor : author
+      const [medicalDraft] = await tx`INSERT INTO public.voice_draft_notes (resident_id, nurse_id, audio_url, transcript, created_at)
+        VALUES (${resident}, ${appAuthor}, 'local-pending-storage', 'Odnotowano odmowę przyjęcia leków.', ${generatedAt}) RETURNING id`
+      const [draft] = await tx`INSERT INTO public.voice_draft_notes (resident_id, nurse_id, audio_url, transcript, created_at)
+        VALUES (${resident}, ${appAuthor}, 'local-pending-storage', 'Po południu spacerowała po ogrodzie.', ${generatedAt})
+        RETURNING id`
+      const [lateDraft] = await tx`INSERT INTO public.voice_draft_notes (resident_id, nurse_id, audio_url, transcript, created_at)
+        VALUES (${resident}, ${lateAuthor}, 'local-pending-storage', 'Jedna późna notatka.', ${generatedAt}) RETURNING id`
+
       await tx`SET LOCAL ROLE authenticated`
       const assumeNurse = (id: string) => tx`SELECT set_config('request.jwt.claims', ${JSON.stringify({
         sub: id, role: 'authenticated', aal: 'aal2', session_id: randomUUID(),
@@ -89,12 +99,9 @@ describe('Mergowanie raportów dobowych z notatki ogólnej i notatki podopieczne
         const [result] = await tx`SELECT public.review_voice_family_facts(${id}, true) AS report_id`
         return result.report_id
       }
-      const generalFirst = order === 'nagranie ogólne najpierw'
       const firstReportId = generalFirst ? await review(segment1) : null
 
       await assumeNurse(appAuthor)
-      const [medicalDraft] = await tx`INSERT INTO public.voice_draft_notes (resident_id, nurse_id, audio_url, transcript, created_at)
-        VALUES (${resident}, ${appAuthor}, 'local-pending-storage', 'Odnotowano odmowę przyjęcia leków.', ${generatedAt}) RETURNING id`
       const [medical] = await tx`SELECT public.process_voice_draft_atomic(
         ${medicalDraft.id}, ${resident}, ${appAuthor},
         '{"medication_event":"refused"}'::jsonb,
@@ -105,9 +112,6 @@ describe('Mergowanie raportów dobowych z notatki ogólnej i notatki podopieczne
       if (!generalFirst) {
         expect(await tx`SELECT id FROM public.daily_reports WHERE resident_id = ${resident}`).toEqual([])
       }
-      const [draft] = await tx`INSERT INTO public.voice_draft_notes (resident_id, nurse_id, audio_url, transcript, created_at)
-        VALUES (${resident}, ${appAuthor}, 'local-pending-storage', 'Po południu spacerowała po ogrodzie.', ${generatedAt})
-        RETURNING id`
 
       const [appRes] = await tx`SELECT public.process_voice_draft_atomic(
         ${draft.id},
@@ -155,10 +159,7 @@ describe('Mergowanie raportów dobowych z notatki ogólnej i notatki podopieczne
 
       await tx`UPDATE public.daily_reports SET status = 'PUBLISHED' WHERE id = ${reportId}`
       await tx`SET LOCAL ROLE authenticated`
-      const lateAuthor = generalFirst ? appAuthor : author
       await assumeNurse(lateAuthor)
-      const [lateDraft] = await tx`INSERT INTO public.voice_draft_notes (resident_id, nurse_id, audio_url, transcript, created_at)
-        VALUES (${resident}, ${lateAuthor}, 'local-pending-storage', 'Jedna późna notatka.', ${generatedAt}) RETURNING id`
       const [late] = await tx`SELECT public.process_voice_draft_atomic(
         ${lateDraft.id}, ${resident}, ${lateAuthor}, '{"medication_event":"missed"}'::jsonb,
         '{"text":"Późna notatka"}'::jsonb, 'test', 'test', ${generatedAt}
@@ -599,6 +600,11 @@ describe('Mergowanie raportów dobowych z notatki ogólnej i notatki podopieczne
         VALUES (${resident}, ${nurse}, '{"text":"Szkic sprzed tygodnia."}'::jsonb, 'DRAFT', true, ${weekAgo}, ${weekAgo})
         RETURNING id`
 
+      const [foreignDraft] = await tx`
+        INSERT INTO public.voice_draft_notes (resident_id, nurse_id, audio_url, transcript)
+        VALUES (${otherResident}, ${nurse}, 'local-pending-storage', 'Syntetyczna notatka w innej placówce.')
+        RETURNING id`
+
       await tx`SET LOCAL ROLE authenticated`
       await tx`SELECT set_config('request.jwt.claims', ${JSON.stringify({
         sub: nurse, role: 'authenticated', aal: 'aal2', session_id: randomUUID(),
@@ -606,9 +612,17 @@ describe('Mergowanie raportów dobowych z notatki ogólnej i notatki podopieczne
       })}, true)`
 
       const [draft] = await tx`
-        INSERT INTO public.voice_draft_notes (resident_id, nurse_id, audio_url, transcript)
-        VALUES (${resident}, ${nurse}, 'local-pending-storage', 'Dzisiejsza notatka.')
-        RETURNING id`
+        INSERT INTO public.voice_draft_notes (resident_id, nurse_id, audio_url, transcript, created_at)
+        VALUES (${resident}, ${nurse}, 'local-pending-storage', 'Dzisiejsza notatka.', now() + interval '1 second')
+        RETURNING id, created_at`
+      const [serverTime] = await tx`SELECT now() AS created_at`
+      expect(draft.created_at).toEqual(serverTime.created_at)
+
+      const [editedDraft] = await tx`
+        UPDATE public.voice_draft_notes SET transcript = 'Poprawiona syntetyczna notatka.', created_at = now() + interval '1 second'
+        WHERE id = ${draft.id}
+        RETURNING created_at`
+      expect(editedDraft.created_at).toEqual(draft.created_at)
 
       // Próba przekazania daty sprzed tygodnia w p_ai_generated_at nie może dopisać do starego szkicu.
       const [res] = await tx`SELECT public.process_voice_draft_atomic(
@@ -622,8 +636,6 @@ describe('Mergowanie raportów dobowych z notatki ogólnej i notatki podopieczne
       expect(res.result.report_id).not.toBe(oldDraftReport.id)
 
       // Próba wywołania dla podopiecznego z innej placówki jest odrzucana (42501).
-      const [foreignDraft] = await tx`
-        SELECT gen_random_uuid() AS id`
       await tx.savepoint(async (scope) => {
         await expect(scope`SELECT public.process_voice_draft_atomic(
           ${foreignDraft.id}, ${otherResident}, ${nurse}, '{}'::jsonb, '{}'::jsonb

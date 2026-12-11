@@ -8,6 +8,29 @@
 -- 3. Spójna granica retencji szkiców (COALESCE(retention_days, 30) z voice_retention_settings)
 --    w private.shift_task_voice_source_current oraz public.sync_voice_task_suggestions.
 
+-- Direct writes by signed-in users cannot set or move the server receipt time.
+CREATE FUNCTION private.set_voice_draft_receipt_time()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        NEW.created_at := pg_catalog.now();
+    ELSE
+        NEW.created_at := OLD.created_at;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION private.set_voice_draft_receipt_time() FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE TRIGGER voice_draft_server_receipt_time
+BEFORE INSERT OR UPDATE OF created_at ON public.voice_draft_notes
+FOR EACH ROW WHEN (current_user = 'authenticated')
+EXECUTE FUNCTION private.set_voice_draft_receipt_time();
+
 CREATE OR REPLACE FUNCTION public.process_voice_draft_atomic(
     p_draft_id UUID,
     p_resident_id UUID,
