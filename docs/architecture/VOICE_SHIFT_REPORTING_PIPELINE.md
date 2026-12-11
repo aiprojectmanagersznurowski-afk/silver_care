@@ -139,6 +139,19 @@ Odpowiedź ma pola `capture` (transkrypcja i segmentacja), `projection` (fakty z
 
 Dla znanego błędu przejściowego etap przyjętego audio wraca do przetworzenia do wyczerpania limitu pięciu prób. Nieprawidłowa integralność, pusty plik lub przekroczenie limitu pliku workera 25 MiB ustawia `FAILED`. Sprawdź stan po `captureId` w `voice_captures` oraz metadane zdarzenia `VOICE_CAPTURE_RECEIVED`. Po `SEGMENTED` sprawdź wynik przypisania fragmentu. Do diagnostyki wystarczają identyfikatory, stany i kody błędów.
 
+### 6.2a. Harmonogram cykliczny (produkcja i staging) oraz weryfikacja po wdrożeniu
+
+- **Produkcja (`main` → `www.silvercare.space`):** harmonogram definiuje `apps/web/vercel.json` (`crons`: `/api/cron/process-voice-captures` co 2 minuty oraz `/api/cron/process-outbox` co 5 minut). Vercel automatycznie dołącza nagłówek `Authorization: Bearer <CRON_SECRET>` ze zmiennej `CRON_SECRET` środowiska `Production`.
+- **Staging (`staging` → `silver-care-staging.vercel.app`):** wdrożenia `Preview` na Vercelu nie uruchamiają `crons` z `vercel.json` i są chronione przez Vercel Deployment Protection (`302`). Kolejki na stagingu wywołuje workflow `.github/workflows/staging-cron.yml` (`schedule` co 5 minut oraz ręczne `workflow_dispatch`), który wykonuje do 3 przebiegów drenażu kolejki na cykl i wywołuje outbox także po błędzie kolejki głosowej, przekazując `CRON_SECRET` i `VERCEL_AUTOMATION_BYPASS_SECRET` z GitHub Environment `staging`.
+- **Jak sprawdzić działanie po wdrożeniu:**
+  1. Potwierdź tryb fail-closed (oba endpointy bez `Authorization` muszą zwrócić `HTTP 401`):
+     ```bash
+     curl -sS -o /dev/null -w "%{http_code}\n" https://www.silvercare.space/api/cron/process-voice-captures
+     curl -sS -o /dev/null -w "%{http_code}\n" https://www.silvercare.space/api/cron/process-outbox
+     ```
+  2. Na produkcji sprawdź logi wywołań w panelu **Vercel → `silver-care` → Settings → Cron Jobs / Logs** (`HTTP 200`).
+  3. Na stagingu sprawdź historię uruchomień w **GitHub → Actions → Staging Cron** lub wyzwól przebieg ręcznie: `gh workflow run staging-cron.yml --ref staging`.
+
 ### 6.3. Wejście pliku ze stacji
 
 Integrację prowadź na granicy **prywatny Supabase Storage plus rejestracja pliku po stronie serwera**. Stacja lub jej zaufany serwis integracyjny dostarcza plik, a backend Silver Care wykonuje rejestrację z uprawnieniami `service_role`. W docelowym protokole firmware korzysta z tokenu urządzenia i podpisanego adresu zapisu. Klucz usługi pozostaje w backendzie.

@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { canNotifyFamilyOfReport } from '@/lib/report-consent'
@@ -5,6 +6,7 @@ import { renderReportPublishedEmail, renderReportPublishedSms } from '@/lib/noti
 import { renderCapacityExceededEmail, selectCapacityRecipients, CapacityNotificationId } from '@/lib/capacity-notifications'
 
 export const dynamic = 'force-dynamic'
+const digest = (key: string) => createHash('sha256').update(key).digest()
 
 interface OutboxRecord {
   id: string
@@ -72,14 +74,12 @@ async function deliverCapacityExceeded(
 }
 
 export async function GET(request: Request) {
+  const secret = process.env.CRON_SECRET
+  const supplied = request.headers.get('authorization') ?? ''
+  if (!secret || !timingSafeEqual(digest(supplied), digest(`Bearer ${secret}`))) {
+    return NextResponse.json({ error: 'UNAUTHORIZED' }, { status: 401 })
+  }
   try {
-    const authHeader = request.headers.get('authorization')
-    if (
-      process.env.CRON_SECRET &&
-      authHeader !== `Bearer ${process.env.CRON_SECRET}`
-    ) {
-      return new NextResponse('Unauthorized', { status: 401 })
-    }
 
     const adminClient = createAdminClient()
 
@@ -240,9 +240,8 @@ export async function GET(request: Request) {
     }
 
     return NextResponse.json({ success: true, processed: records.length })
-  } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Server error'
-    console.error('Błąd procesu outbox:', message)
-    return NextResponse.json({ error: message }, { status: 500 })
+  } catch {
+    console.error('[OUTBOX_PROCESSING_FAILED]')
+    return NextResponse.json({ error: 'OUTBOX_PROCESSING_FAILED' }, { status: 500 })
   }
 }

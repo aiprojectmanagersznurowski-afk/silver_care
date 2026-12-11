@@ -1,0 +1,72 @@
+name: Staging Cron
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: staging-cron
+  cancel-in-progress: false
+
+jobs:
+  process_queues:
+    name: Staging Voice & Outbox Cron
+    if: github.ref == 'refs/heads/staging'
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 10
+    env:
+      STAGING_BASE_URL: https://silver-care-staging.vercel.app
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+
+    steps:
+      - name: Sprawdź obecność wymaganych sekretów środowiska staging
+        id: preflight
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::error::Brak sekretu CRON_SECRET w GitHub Environment 'staging'"
+            exit 1
+          fi
+          if [ -z "$VERCEL_AUTOMATION_BYPASS_SECRET" ]; then
+            echo "::error::Brak sekretu VERCEL_AUTOMATION_BYPASS_SECRET w GitHub Environment 'staging'"
+            exit 1
+          fi
+
+      - name: Przetwórz kolejkę nagrań głosowych i retencję (/api/cron/process-voice-captures)
+        run: |
+          set -euo pipefail
+          for pass in $(seq 1 3); do
+            code=$(curl -sS --max-time 125 -o /tmp/voice_cron.json -w "%{http_code}" \
+              -H "x-vercel-protection-bypass: $VERCEL_AUTOMATION_BYPASS_SECRET" \
+              -H "Authorization: Bearer $CRON_SECRET" \
+              "$STAGING_BASE_URL/api/cron/process-voice-captures")
+            body=$(cat /tmp/voice_cron.json)
+            rm -f /tmp/voice_cron.json
+            retention=$(printf '%s' "$body" | jq -r 'if type == "object" and (.retention | IN("processed", "idle", "skipped", "failed")) then .retention else "unknown" end' 2>/dev/null) || retention=unknown
+            echo "Przebieg #$pass: HTTP $code, retencja: $retention"
+            if [ "$code" != "200" ]; then
+              echo "::error::process-voice-captures zwrócił HTTP $code"
+              exit 1
+            fi
+            if ! printf '%s' "$body" | grep -q '"processed"'; then
+              echo "Kolejka głosowa opróżniona (brak zadań w stanie processed)."
+              break
+            fi
+          done
+
+      - name: Przetwórz kolejkę powiadomień (/api/cron/process-outbox)
+        if: ${{ !cancelled() && steps.preflight.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          code=$(curl -sS --max-time 125 -o /tmp/outbox_cron.json -w "%{http_code}" \
+            -H "x-vercel-protection-bypass: $VERCEL_AUTOMATION_BYPASS_SECRET" \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$STAGING_BASE_URL/api/cron/process-outbox")
+          rm -f /tmp/outbox_cron.json
+          echo "Outbox: HTTP $code"
+          if [ "$code" != "200" ]; then
+            echo "::error::process-outbox zwrócił HTTP $code"
+            exit 1
+          fi

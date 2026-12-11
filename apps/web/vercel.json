@@ -1,5 +1,15 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "git": { "deploymentEnabled": false },
-  "regions": ["fra1"]
+  "regions": ["fra1"],
+  "crons": [
+    {
+      "path": "/api/cron/process-voice-captures",
+      "schedule": "*/2 * * * *"
+    },
+    {
+      "path": "/api/cron/process-outbox",
+      "schedule": "*/5 * * * *"
+    }
+  ]
 }
