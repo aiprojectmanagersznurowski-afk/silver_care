@@ -17,6 +17,7 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { planPhotoMove, summarizePlan } from './lib/resident-photo-migration.mjs';
+import { assertSyntheticTarget } from '../tools/lib/synthetic-target.mjs';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 dotenv.config({ path: path.resolve(rootDir, '.env.local') });
@@ -29,6 +30,14 @@ if (!url || !key) {
   console.error('Brak NEXT_PUBLIC_SUPABASE_URL/SUPABASE_URL albo SUPABASE_SERVICE_ROLE_KEY w .env.local');
   process.exit(1);
 }
+// SEC-DEV-TARGET-GUARD (#375): wyłącznie lokalny Supabase, sprawdzane przed połączeniem.
+try {
+  assertSyntheticTarget({ apiUrl: url, need: ['api'] });
+} catch (err) {
+  console.error(err.message);
+  process.exit(1);
+}
+
 const apply = process.argv.includes('--apply');
 const supabase = createClient(url, key, { auth: { persistSession: false } });
 

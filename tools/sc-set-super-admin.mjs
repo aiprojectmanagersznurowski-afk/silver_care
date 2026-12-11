@@ -17,6 +17,7 @@
 import dotenv from 'dotenv';
 dotenv.config({ path: '.env.local' });
 import { createRequire } from 'module';
+import { assertSyntheticTarget } from './lib/synthetic-target.mjs';
 
 const require = createRequire(import.meta.url);
 const { createClient } = require('../apps/web/node_modules/@supabase/supabase-js');
@@ -34,6 +35,14 @@ const targetEmail = process.argv[2]?.trim().toLowerCase();
 if (!targetEmail) {
   console.log('Użycie: node tools/sc-set-super-admin.mjs <adres-email>');
   console.log('Przykład: node tools/sc-set-super-admin.mjs admin@twojadomena.pl');
+  process.exit(1);
+}
+
+// SEC-DEV-TARGET-GUARD (#375): wyłącznie lokalny Supabase, sprawdzane przed połączeniem.
+try {
+  assertSyntheticTarget({ apiUrl: supabaseUrl, need: ['api'] });
+} catch (err) {
+  console.error(err.message);
   process.exit(1);
 }
 
