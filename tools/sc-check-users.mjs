@@ -1,6 +1,7 @@
 import dotenv from 'dotenv';
 dotenv.config({ path: '.env.local' });
 import { createRequire } from 'module';
+import { assertSyntheticTarget } from './lib/synthetic-target.mjs';
 const require = createRequire(import.meta.url);
 const { createClient } = require('../apps/web/node_modules/@supabase/supabase-js');
 
@@ -9,6 +10,14 @@ const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 if (!url || !key) {
   console.error('Brak NEXT_PUBLIC_SUPABASE_URL lub SUPABASE_SERVICE_ROLE_KEY');
+  process.exit(1);
+}
+
+// SEC-DEV-TARGET-GUARD (#375): wyłącznie lokalny Supabase, sprawdzane przed połączeniem.
+try {
+  assertSyntheticTarget({ apiUrl: url, need: ['api'] });
+} catch (err) {
+  console.error(err.message);
   process.exit(1);
 }
 
