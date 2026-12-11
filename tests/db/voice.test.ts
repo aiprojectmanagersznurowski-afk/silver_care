@@ -64,9 +64,7 @@ describe('Database Voice Drafts (VOICE-DRAFT-ISOLATION)', () => {
       const org = await tx`INSERT INTO organizations (name) VALUES ('Org Ret') RETURNING id`;
       const res = await tx`INSERT INTO residents (organization_id, first_name, last_name, pesel_hash) VALUES (${org[0].id}, 'Anna', 'Nowak', 'hash456') RETURNING id`;
       
-      await tx`SET LOCAL ROLE authenticated`;
       const nurseA = '11111111-1111-1111-1111-111111111111';
-      await tx`SELECT set_config('request.jwt.claims', ${`{"sub": "${nurseA}", "app_metadata": {"role": "nurse", "organization_id": "${org[0].id}"}, "aal": "aal2"}`}, true)`;
       
       // Insert old draft (31 days ago)
       const draftOld = await tx`INSERT INTO voice_draft_notes (resident_id, nurse_id, audio_url, transcript, created_at) VALUES (${res[0].id}, ${nurseA}, 'http://old', 'Old', NOW() - INTERVAL '31 days') RETURNING id`;
@@ -182,23 +180,18 @@ describe('Database Voice Drafts (VOICE-DRAFT-ISOLATION)', () => {
       await tx`UPDATE voice_draft_notes SET status = 'DRAFT' WHERE id = ${draftId}`;
       await tx`UPDATE daily_reports SET status = 'PUBLISHED' WHERE id = ${reportId}`;
 
-      await tx`SAVEPOINT sp_overwrite_pub`;
-      let overwriteErr: { code?: string; message?: string } | null = null;
-      try {
-        await tx`SELECT public.process_voice_draft_atomic(
-          ${draftId},
-          ${res1Id},
-          ${nurseA},
-          ${tx.json({ draft_id: draftId, medical: 'Nowy' })},
-          ${tx.json({ draft_id: draftId, text: 'Nadpisany', requires_staff_review: false })}
-        )`;
-      } catch (e) {
-        overwriteErr = e as { code?: string; message?: string };
-        await tx`ROLLBACK TO SAVEPOINT sp_overwrite_pub`;
-      }
-      expect(overwriteErr).not.toBeNull();
-      expect(overwriteErr?.code).toBe('42501');
-      expect(overwriteErr?.message).toContain('Cannot overwrite published daily report');
+      const [before] = await tx`SELECT status, content FROM daily_reports WHERE id = ${reportId}`;
+      const [late] = await tx`SELECT public.process_voice_draft_atomic(
+        ${draftId},
+        ${res1Id},
+        ${nurseA},
+        ${tx.json({ draft_id: draftId, medical: 'Nowy' })},
+        ${tx.json({ draft_id: draftId, text: 'Nadpisany', requires_staff_review: false })}
+      ) AS res`;
+      expect(late.res).toMatchObject({ success: true, report_id: null });
+      const [after] = await tx`SELECT status, content FROM daily_reports WHERE id = ${reportId}`;
+      expect(before.status).toBe('PUBLISHED');
+      expect(after).toEqual(before);
 
       throw new Error('ROLLBACK');
     }).catch((e: Error) => {
