@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Check, Loader2 } from 'lucide-react'
 import { StatusBadge } from '@/components/patterns/StatusBadge'
+import { errorCodeForLog } from '@/lib/log-safe'
 
 interface ResidentZsnCheckboxProps {
   residentId: string
@@ -48,7 +49,7 @@ export function ResidentZsnCheckbox({
       }
     } catch (err) {
       setChecked(!nextValue)
-      console.error('Network error updating ZSN:', err)
+      console.error('[RESIDENT_ZSN] update_failed', errorCodeForLog(err))
     } finally {
       setLoading(false)
     }

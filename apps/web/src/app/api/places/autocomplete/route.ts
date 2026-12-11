@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { errorCodeForLog } from '@/lib/log-safe'
 
 /**
  * @REQ: ORG-PROVISION
@@ -82,7 +83,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ predictions })
   } catch (error) {
-    console.error('[Places API] Internal error:', error)
+    console.error('[PLACES_AUTOCOMPLETE] unexpected', errorCodeForLog(error))
     return NextResponse.json(
       { error: 'Wystąpił nieoczekiwany błąd podczas autouzupełniania adresu' },
       { status: 500 }

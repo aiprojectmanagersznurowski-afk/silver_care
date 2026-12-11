@@ -1,6 +1,7 @@
 'use server'
 
 import { createAdminClient } from '@/lib/supabase/admin'
+import { errorCodeForLog } from '@/lib/log-safe'
 import {
   isValidRole,
   safeRevalidateIam,
@@ -50,7 +51,7 @@ export async function updateUserRoleAction(formData: FormData) {
   })
 
   if (rpcErr) {
-    console.error('Błąd rejestracji audytu zmiany roli:', rpcErr)
+    console.error('[IAM_ROLE_UPDATE] audit_failed', errorCodeForLog(rpcErr))
     return { error: 'Błąd audytu: ' + rpcErr.message }
   }
 
@@ -66,7 +67,7 @@ export async function updateUserRoleAction(formData: FormData) {
   })
 
   if (updateErr) {
-    console.error('Błąd aktualizacji roli:', updateErr)
+    console.error('[IAM_ROLE_UPDATE] update_failed', errorCodeForLog(updateErr))
     return { error: 'Błąd aktualizacji użytkownika: ' + updateErr.message }
   }
 
@@ -150,13 +151,13 @@ export async function resetUserPasswordAction(formData: FormData) {
   })
 
   if (rpcErr) {
-    console.error('Błąd audytu przy resecie hasła:', rpcErr)
+    console.error('[IAM_PASSWORD_RESET] audit_failed', errorCodeForLog(rpcErr))
   }
 
   const { error: resetErr } = await supabase.auth.resetPasswordForEmail(targetEmail)
 
   if (resetErr) {
-    console.error('Błąd wysyłania linku resetującego przez Supabase:', resetErr)
+    console.error('[IAM_PASSWORD_RESET] send_failed', errorCodeForLog(resetErr))
     return { error: 'Błąd wysyłania linku resetującego: ' + resetErr.message }
   }
 

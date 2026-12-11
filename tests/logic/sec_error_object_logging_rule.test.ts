@@ -15,23 +15,7 @@ const { checkWrite, kkConfig } = guard
 const FILE = 'apps/web/src/app/api/example/route.ts'
 const RULE = 'adr008-error-object-logging'
 
-const DEBT_2026_12_04 = [
-  'actions/iam.ts', 'actions/impersonation.ts', 'actions/organizations.ts', 'actions/resident-lifecycle.ts',
-  'actions/staff-management.ts', 'actions/system-status.ts',
-  'app/(admin)/admin/facility/FacilityManagementScreen.tsx', 'app/(admin)/admin/iam/page.tsx',
-  'app/(admin)/admin/organizations/page.tsx', 'app/(admin)/admin/staff/page.tsx',
-  'app/(admin)/error.tsx', 'app/(family)/error.tsx', 'app/(staff)/error.tsx',
-  'app/api/admin/messages/route.ts', 'app/api/facility/beds/assign/route.ts', 'app/api/facility/beds/deactivate/route.ts',
-  'app/api/facility/beds/unassign/route.ts', 'app/api/family/invite/route.ts', 'app/api/family/invite/validate/route.ts',
-  'app/api/family/register/route.ts', 'app/api/messages/route.ts', 'app/api/places/autocomplete/route.ts',
-  'app/api/residents/[id]/agenda/route.ts', 'app/api/residents/[id]/report/latest/route.ts',
-  'app/api/staff/invite/route.ts', 'app/auth/callback/route.ts',
-  'components/CommunicationWidget.tsx', 'components/FamilyMessageForm.tsx', 'components/ManageResidentBedDialog.tsx',
-  'components/MediaUploader.tsx', 'components/PwaRegister.tsx', 'components/ResidentZsnCheckbox.tsx',
-  'components/facility/AssignBedDialog.tsx', 'components/facility/BedList.tsx',
-  'hooks/useAgenda.ts', 'hooks/useLatestReport.ts',
-  'lib/api-errors.ts', 'lib/iam-actions-helpers.ts', 'lib/staff-management-helpers.ts',
-].map((path) => `apps/web/src/${path}`)
+const DEBT_2026_12_04: string[] = []
 
 const ALWAYS_ALLOWED = ['/tests/', '.test.', 'docs/', 'e2e/']
 
@@ -88,7 +72,6 @@ describe('Reguła adr008-error-object-logging (@REQ: SEC-NO-PII-LOGS)', () => {
     }
   })
 })
-
 // Review #387 (Darek, 2026-12-04): skan w verify.sh nie może powielać w logu CI treści linii,
 // w której reguła znalazła adres albo sekret. Wynik: ścieżka, numer linii i identyfikator reguły.
 describe('Wynik skanu reguł w verify.sh bez treści kodu (@REQ: SEC-NO-PII-LOGS)', () => {

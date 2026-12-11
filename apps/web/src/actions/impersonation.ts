@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { getAppRole } from '@/lib/auth/app-role'
+import { errorCodeForLog } from '@/lib/log-safe'
 
 export interface ImpersonationSession {
   targetAdminId: string
@@ -39,7 +40,7 @@ export async function startImpersonationAction(formData: FormData): Promise<void
   })
 
   if (rpcErr) {
-    console.error('Błąd log_impersonation_start:', rpcErr)
+    console.error('[IMPERSONATION] audit_start_failed', errorCodeForLog(rpcErr))
     throw new Error('Błąd rejestracji audytu: ' + rpcErr.message)
   }
 
